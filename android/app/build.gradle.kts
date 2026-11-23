@@ -1,0 +1,80 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// Ин қиматҳо ҳангоми сохтан аз GitHub дода мешаванд (-PSERVER_URL=... ва ғ.)
+fun prop(name: String, def: String) = (project.findProperty(name) as String?)?.takeIf { it.isNotBlank() } ?: def
+val serverUrl = prop("SERVER_URL", "https://arabic-lessons.example.workers.dev").trimEnd('/')
+val appId = prop("APP_ID", "tj.arabic.lessons")
+val appName = prop("APP_NAME", "Дарсҳои арабӣ")
+val keystore = System.getenv("KEYSTORE_FILE")
+
+android {
+    namespace = "tj.arabic.lessons"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = appId
+        minSdk = 26
+        targetSdk = 36
+        versionCode = prop("VERSION_CODE", "1").toInt()
+        versionName = prop("VERSION_NAME", "1.0")
+        buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
+        resValue("string", "app_name", appName)
+    }
+
+    signingConfigs {
+        if (keystore != null) {
+            create("upload") {
+                storeFile = file(keystore)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (keystore != null) signingConfig = signingConfigs.getByName("upload")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+}
+
+dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2025.06.01")
+    implementation(composeBom)
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended:1.7.8")
+    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.1")
+    implementation("androidx.media3:media3-exoplayer:1.7.1")
+    implementation("androidx.media3:media3-session:1.7.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+}

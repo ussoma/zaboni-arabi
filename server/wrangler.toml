@@ -1,0 +1,16 @@
+name = "arabic-lessons"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "arabic-lessons"
+database_id = "REPLACE_WITH_D1_ID"
+
+[[r2_buckets]]
+binding = "AUDIO"
+bucket_name = "arabic-lessons-audio"

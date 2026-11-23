@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="tg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Панели админ · Дарсҳои забони арабӣ</title>
+<meta name="robots" content="noindex">
+<style>
+  :root{--bg:#f6f1e7;--card:#fffdf8;--ink:#1d2a26;--muted:#6b7a74;--green:#0f5c4a;--green2:#13785f;--gold:#c8943b;--line:#e6dccb;--red:#b6402a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  button,input,textarea,select{font:inherit;color:inherit}
+  .hide{display:none!important}
+  .top{background:var(--green);color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+  .top h1{font-size:17px;margin:0;flex:1}
+  .top button{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:10px;padding:8px 12px;cursor:pointer}
+  main{max-width:820px;margin:0 auto;padding:18px 14px 80px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+  .btn{border:0;border-radius:11px;padding:10px 14px;font-weight:600;cursor:pointer;background:var(--green);color:#fff}
+  .btn.sec{background:#efe7d6;color:var(--ink)}
+  .btn.ghost{background:none;color:var(--green);padding:8px 10px}
+  .btn.danger{background:#f6e1dc;color:var(--red)}
+  .btn:disabled{opacity:.5;cursor:default}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .grow{flex:1}
+  label.f{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:12px 0 5px}
+  input[type=text],input[type=password],input[type=number],textarea,select{width:100%;border:1.5px solid var(--line);border-radius:11px;padding:10px 12px;background:#fff}
+  input:focus,textarea:focus,select:focus{outline:none;border-color:var(--green2)}
+  textarea{resize:vertical;min-height:60px}
+
+  /* login */
+  .login{max-width:360px;margin:12vh auto;text-align:center}
+  .login .ar{font-family:serif;font-size:38px;color:var(--gold)}
+  .login .card{text-align:left}
+
+  /* chapters */
+  .ch-head{display:flex;align-items:center;gap:8px}
+  .ch-head h2{font-size:17px;margin:0;flex:1}
+  .icon{border:0;background:none;cursor:pointer;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:var(--muted)}
+  .icon:hover{background:#f1ebdf}
+  .lessons{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+  .lesson{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer}
+  .lesson:hover{border-color:var(--green2)}
+  .lnum{width:32px;height:32px;border-radius:9px;background:#eef4f1;color:var(--green);display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
+  .ltitle{font-weight:600}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:3px}
+  .tag{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:#f1ece1;color:var(--muted)}
+  .tag.ok{background:#e2f1ea;color:var(--green)}
+  .tag.warn{background:#fbecd0;color:#8a6420}
+  .empty{color:var(--muted);font-size:14px;padding:6px 2px}
+
+  /* editor */
+  .back{margin-bottom:10px}
+  .audio-box{border:2px dashed var(--line);border-radius:14px;padding:14px;text-align:center;background:#fffcf5}
+  .audio-box audio{width:100%;margin-top:10px}
+  .prog{height:8px;background:#ece5d6;border-radius:8px;overflow:hidden;margin-top:10px}
+  .prog i{display:block;height:100%;background:var(--green);width:0;transition:width .2s}
+  .q{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px;background:#fff}
+  .qtop{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .qtop b{flex:1;font-size:14px;color:var(--muted)}
+  .opt{display:flex;align-items:center;gap:8px;margin-top:7px}
+  .opt input[type=radio]{width:22px;height:22px;accent-color:#1f8a5b;flex:none}
+  .opt input[type=text].correct{border-color:#1f8a5b;background:#eef8f2}
+  .hint{font-size:12.5px;color:var(--muted);margin-top:6px}
+  .switch{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+  .switch input{width:22px;height:22px;accent-color:var(--green)}
+  .savebar{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:18px 0 10px;display:flex;gap:10px}
+  .savebar .btn{flex:1;padding:14px}
+
+  .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,120px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;z-index:50;transition:transform .25s;max-width:90%}
+  .toast.show{transform:translate(-50%,0)}
+  .toast.bad{background:var(--red)}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:grid;place-items:center;z-index:40;padding:16px}
+  .modal .card{width:100%;max-width:420px;margin:0}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<section id="vLogin" class="login hide">
+  <div class="ar">لوحة الإدارة</div>
+  <h2>Панели админ</h2>
+  <form class="card" id="loginForm">
+    <label class="f" for="pw">Парол</label>
+    <input type="password" id="pw" autocomplete="current-password" required>
+    <button class="btn" style="width:100%;margin-top:14px">Даромадан</button>
+  </form>
+</section>
+
+<!-- APP -->
+<div id="vApp" class="hide">
+  <div class="top">
+    <h1 id="appTitle">Панели админ</h1>
+    <button id="btnSettings">Танзимот</button>
+    <button id="btnLogout">Баромадан</button>
+  </div>
+  <main>
+    <!-- list -->
+    <section id="vList">
+      <div class="row" style="margin-bottom:14px">
+        <div class="grow" id="summary" style="color:var(--muted)"></div>
+        <button class="btn" id="btnAddChapter">+ Боби нав</button>
+      </div>
+      <div id="chapters"></div>
+    </section>
+
+    <!-- editor -->
+    <section id="vEdit" class="hide">
+      <button class="btn ghost back" id="btnBack">← Ба рӯйхат</button>
+      <div class="card">
+        <label class="f" for="eTitle" style="margin-top:0">Номи дарс</label>
+        <input type="text" id="eTitle" placeholder="Масалан: Ҳарфҳои ب ت ث">
+        <label class="f" for="eDesc">Тавсиф (ихтиёрӣ)</label>
+        <textarea id="eDesc" placeholder="Дар ин дарс чӣ меомӯзем"></textarea>
+        <div class="row">
+          <div class="grow">
+            <label class="f" for="eChapter">Боб</label>
+            <select id="eChapter"></select>
+          </div>
+          <div style="width:150px">
+            <label class="f" for="ePass">Барои гузаштан, %</label>
+            <input type="number" id="ePass" min="0" max="100" step="5">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 10px">Аудиои дарс</h3>
+        <div class="audio-box">
+          <div id="audioInfo" class="empty">Аудио ҳанӯз бор нашудааст</div>
+          <audio id="audioPrev" controls preload="none" class="hide"></audio>
+          <div class="prog hide" id="upProg"><i></i></div>
+          <input type="file" id="audioFile" accept="audio/*,.mp3,.m4a,.aac,.ogg,.wav" hidden>
+          <button class="btn sec" id="btnAudio" style="margin-top:12px">Интихоби файли аудио</button>
+          <div class="hint">MP3 ё M4A. Файл фавран ба сервер бор мешавад.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row"><h3 style="margin:0" class="grow">Тест</h3><span id="qCount" class="tag"></span></div>
+        <div class="hint">Ҷавоби дурустро бо доира ✓ қайд кунед. Корбар дарси навбатиро танҳо баъди супоридани ин тест мекушояд.</div>
+        <div id="questions"></div>
+        <button class="btn sec" id="btnAddQ" style="margin-top:12px;width:100%">+ Илова кардани савол</button>
+      </div>
+
+      <div class="card">
+        <label class="switch"><input type="checkbox" id="ePub"> <span><b>Нашр шавад</b><br><span class="hint">Пас аз нашр дарс дар барномаи ҳамаи корбарон пайдо мешавад</span></span></label>
+      </div>
+
+      <div class="savebar">
+        <button class="btn danger" id="btnDelLesson" style="flex:0 0 auto">Нест кардан</button>
+        <button class="btn" id="btnSave">Нигоҳ доштан</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="modal hide" id="modal"><div class="card" id="modalCard"></div></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const fmtDur = (s) => { s = Math.round(s || 0); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = String(s%60).padStart(2,"0"); return h ? `${h}:${String(m).padStart(2,"0")}:${x}` : `${m}:${x}`; };
+const fmtMB = (b) => (b / 1048576).toFixed(1) + " МБ";
+
+let KEY = null;
+try { KEY = localStorage.getItem("admin_key"); } catch {}
+let DATA = null, editing = null, questions = [];
+
+function toast(msg, bad) {
+  const t = $("toast"); t.textContent = msg; t.className = "toast show" + (bad ? " bad" : "");
+  clearTimeout(t._t); t._t = setTimeout(() => (t.className = "toast"), 2600);
+}
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { "content-type": "application/json", "x-admin-key": KEY || "", ...(opts.headers || {}) } });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401) { logout(); throw new Error("Пароли нодуруст"); }
+  if (!r.ok) throw new Error(d.error || "Хато " + r.status);
+  return d;
+}
+
+/* modal helpers (no alert/confirm) */
+function ask({ title, text = "", input = null, ok = "Хуб", danger = false }) {
+  return new Promise((res) => {
+    $("modalCard").innerHTML = `<h3 style="margin:0 0 6px">${esc(title)}</h3>${text ? `<p style="color:var(--muted);margin:0 0 6px">${esc(text)}</p>` : ""}
+      ${input !== null ? `<input type="text" id="mIn" value="${esc(input)}">` : ""}
+      <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn sec" id="mNo">Бекор</button><button class="btn ${danger ? "danger" : ""}" id="mOk">${esc(ok)}</button></div>`;
+    $("modal").classList.remove("hide");
+    const inp = $("mIn"); if (inp) { inp.focus(); inp.select(); inp.onkeydown = (e) => e.key === "Enter" && $("mOk").click(); }
+    const done = (v) => { $("modal").classList.add("hide"); res(v); };
+    $("mNo").onclick = () => done(null);
+    $("mOk").onclick = () => done(inp ? inp.value.trim() || null : true);
+  });
+}
+
+/* auth */
+function show(v) { ["vLogin", "vApp"].forEach((x) => $(x).classList.toggle("hide", x !== v)); }
+function logout() { KEY = null; try { localStorage.removeItem("admin_key"); } catch {} show("vLogin"); }
+$("loginForm").onsubmit = async (e) => {
+  e.preventDefault(); KEY = $("pw").value;
+  try { await api("/api/admin/login", { method: "POST" }); try { localStorage.setItem("admin_key", KEY); } catch {} $("pw").value = ""; start(); }
+  catch (er) { toast(er.message, true); }
+};
+$("btnLogout").onclick = logout;
+
+/* list */
+async function load() { DATA = await api("/api/admin/content"); $("appTitle").textContent = DATA.app_title || "Панели админ"; }
+async function start() { show("vApp"); await load(); renderList(); }
+
+function renderList() {
+  $("vList").classList.remove("hide"); $("vEdit").classList.add("hide");
+  let n = 0, pub = 0;
+  const html = DATA.chapters.map((c, ci) => {
+    const ls = c.lessons.map((l) => {
+      n++; if (l.published) pub++;
+      const tags = [
+        l.published ? `<span class="tag ok">Нашр шуд</span>` : `<span class="tag">Сиёҳнавис</span>`,
+        l.audio ? `<span class="tag">${fmtDur(l.duration)} · ${fmtMB(l.audio_size)}</span>` : `<span class="tag warn">Аудио нест</span>`,
+        l.questions.length ? `<span class="tag">${l.questions.length} савол</span>` : `<span class="tag warn">Тест нест</span>`,
+      ].join("");
+      return `<div class="lesson" data-lesson="${l.id}"><div class="lnum">${n}</div><div class="grow"><div class="ltitle">${esc(l.title)}</div><div class="tags">${tags}</div></div>
+        <button class="icon" data-lup="${l.id}" title="Боло">▲</button><button class="icon" data-ldown="${l.id}" title="Поён">▼</button></div>`;
+    }).join("");
+    return `<div class="card"><div class="ch-head"><h2>${esc(c.title)}</h2>
+      <button class="icon" data-cup="${c.id}" title="Боло" ${ci === 0 ? "disabled" : ""}>▲</button>
+      <button class="icon" data-cdown="${c.id}" title="Поён" ${ci === DATA.chapters.length - 1 ? "disabled" : ""}>▼</button>
+      <button class="icon" data-cren="${c.id}" title="Иваз кардани ном">✎</button>
+      <button class="icon" data-cdel="${c.id}" title="Нест кардан">🗑</button></div>
+      <div class="lessons">${ls || `<div class="empty">Дар ин боб ҳоло дарс нест</div>`}</div>
+      <button class="btn ghost" data-addl="${c.id}" style="margin-top:6px">+ Дарси нав</button></div>`;
+  }).join("");
+  $("chapters").innerHTML = html || `<div class="card empty">Аввал боби нав созед, масалан «Алифбо». Баъд ба он дарс илова кунед.</div>`;
+  $("summary").textContent = `${DATA.chapters.length} боб · ${n} дарс · ${pub} нашр шуд`;
+}
+
+$("btnAddChapter").onclick = async () => {
+  const t = await ask({ title: "Боби нав", input: "", ok: "Сохтан" }); if (!t) return;
+  try { await api("/api/admin/chapters", { method: "POST", body: JSON.stringify({ title: t }) }); await load(); renderList(); toast("Боб сохта шуд"); } catch (e) { toast(e.message, true); }
+};
+
+async function moveIn(list, id, dir, kind) {
+  const ids = list.map((x) => x.id), i = ids.indexOf(id), j = i + dir;
+  if (j < 0 || j >= ids.length) return;
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  await api("/api/admin/reorder", { method: "POST", body: JSON.stringify({ [kind]: ids }) });
+  await load(); renderList();
+}
+
+$("chapters").onclick = async (e) => {
+  const b = e.target.closest("button, .lesson"); if (!b) return;
+  const d = b.dataset;
+  try {
+    if (d.cup || d.cdown) return moveIn(DATA.chapters, +(d.cup || d.cdown), d.cup ? -1 : 1, "chapters");
+    if (d.lup || d.ldown) {
+      e.stopPropagation();
+      const id = +(d.lup || d.ldown);
+      const ch = DATA.chapters.find((c) => c.lessons.some((l) => l.id === id));
+      return moveIn(ch.lessons, id, d.lup ? -1 : 1, "lessons");
+    }
+    if (d.cren) {
+      const c = DATA.chapters.find((x) => x.id == d.cren);
+      const t = await ask({ title: "Номи боб", input: c.title, ok: "Нигоҳ доштан" }); if (!t) return;
+      await api(`/api/admin/chapters/${c.id}`, { method: "PUT", body: JSON.stringify({ title: t }) }); await load(); renderList(); return;
+    }
+    if (d.cdel) {
+      const c = DATA.chapters.find((x) => x.id == d.cdel);
+      const ok = await ask({ title: `«${c.title}» нест карда шавад?`, text: `Ҳамаи ${c.lessons.length} дарс, аудио ва тестҳои он низ нест мешаванд. Инро баргардондан мумкин нест.`, ok: "Нест кардан", danger: true });
+      if (!ok) return;
+      await api(`/api/admin/chapters/${c.id}`, { method: "DELETE" }); await load(); renderList(); toast("Нест шуд"); return;
+    }
+    if (d.addl) {
+      const t = await ask({ title: "Дарси нав", input: "", ok: "Сохтан" }); if (!t) return;
+      const r = await api("/api/admin/lessons", { method: "POST", body: JSON.stringify({ chapter_id: +d.addl, title: t, pass_percent: 70 }) });
+      await load(); openEditor(r.id); return;
+    }
+    if (d.lesson) openEditor(+d.lesson);
+  } catch (er) { toast(er.message, true); }
+};
+
+/* settings */
+$("btnSettings").onclick = async () => {
+  const t = await ask({ title: "Номи барнома", text: "Ин ном дар болои барнома нишон дода мешавад.", input: DATA.app_title || "", ok: "Нигоҳ доштан" });
+  if (!t) return;
+  try { await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ app_title: t }) }); await load(); toast("Нигоҳ дошта шуд"); } catch (e) { toast(e.message, true); }
+};
+
+/* editor */
+function findLesson(id) { for (const c of DATA.chapters) for (const l of c.lessons) if (l.id === id) return { l, c }; }
+
+function openEditor(id) {
+  const { l, c } = findLesson(id);
+  editing = l;
+  questions = l.questions.map((q) => ({ text: q.text, options: [...q.options], correct: q.correct }));
+  $("vList").classList.add("hide"); $("vEdit").classList.remove("hide"); window.scrollTo(0, 0);
+  $("eTitle").value = l.title; $("eDesc").value = l.description || ""; $("ePass").value = l.pass_percent; $("ePub").checked = l.published;
+  $("eChapter").innerHTML = DATA.chapters.map((x) => `<option value="${x.id}" ${x.id === c.id ? "selected" : ""}>${esc(x.title)}</option>`).join("");
+  renderAudio(); renderQs();
+}
+$("btnBack").onclick = async () => { await load(); renderList(); };
+
+function renderAudio() {
+  const l = editing, p = $("audioPrev");
+  if (l.audio) {
+    $("audioInfo").innerHTML = `<b>Аудио бор шудааст</b> · ${fmtDur(l.duration)} · ${fmtMB(l.audio_size)}`;
+    p.src = l.audio; p.classList.remove("hide"); $("btnAudio").textContent = "Иваз кардани аудио";
+  } else {
+    $("audioInfo").textContent = "Аудио ҳанӯз бор нашудааст"; p.removeAttribute("src"); p.classList.add("hide"); $("btnAudio").textContent = "Интихоби файли аудио";
+  }
+}
+
+function probeDuration(file) {
+  return new Promise((res) => {
+    const a = new Audio(); const u = URL.createObjectURL(file);
+    a.preload = "metadata"; a.src = u;
+    a.onloadedmetadata = () => { res(isFinite(a.duration) ? a.duration : 0); URL.revokeObjectURL(u); };
+    a.onerror = () => { res(0); URL.revokeObjectURL(u); };
+    setTimeout(() => res(0), 15000);
+  });
+}
+
+$("btnAudio").onclick = () => $("audioFile").click();
+$("audioFile").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const dur = await probeDuration(f);
+  const type = f.type || (/\.m4a$/i.test(f.name) ? "audio/mp4" : "audio/mpeg");
+  const bar = $("upProg"), btn = $("btnAudio");
+  bar.classList.remove("hide"); bar.firstElementChild.style.width = "0"; btn.disabled = true;
+  $("audioInfo").textContent = `Бор шуда истодааст: ${f.name} (${fmtMB(f.size)})`;
+  try {
+    await new Promise((res, rej) => {
+      const x = new XMLHttpRequest();
+      x.open("PUT", `/api/admin/lessons/${editing.id}/audio`);
+      x.setRequestHeader("content-type", type); x.setRequestHeader("x-admin-key", KEY); x.setRequestHeader("x-duration", String(Math.round(dur)));
+      x.upload.onprogress = (ev) => ev.lengthComputable && (bar.firstElementChild.style.width = (ev.loaded / ev.total * 100) + "%");
+      x.onload = () => { let d = {}; try { d = JSON.parse(x.responseText); } catch {} x.status < 300 ? res(d) : rej(new Error(d.error || "Хато " + x.status)); };
+      x.onerror = () => rej(new Error("Пайвастшавӣ қатъ шуд"));
+      x.send(f);
+    });
+    await load(); editing = findLesson(editing.id).l; renderAudio(); toast("Аудио бор шуд ✓");
+  } catch (er) { toast(er.message, true); renderAudio(); }
+  bar.classList.add("hide"); btn.disabled = false;
+};
+
+function renderQs() {
+  $("qCount").textContent = questions.length ? `${questions.length} савол` : "Савол нест";
+  $("questions").innerHTML = questions.map((q, i) => `
+    <div class="q" data-q="${i}">
+      <div class="qtop"><b>Саволи ${i + 1}</b>
+        <button class="icon" data-qup="${i}" ${i === 0 ? "disabled" : ""}>▲</button>
+        <button class="icon" data-qdown="${i}" ${i === questions.length - 1 ? "disabled" : ""}>▼</button>
+        <button class="icon" data-qdel="${i}" title="Нест кардан">🗑</button></div>
+      <textarea data-qtext="${i}" placeholder="Матни савол, масалан: Ин ҳарф чӣ ном дорад: ب" rows="2">${esc(q.text)}</textarea>
+      ${q.options.map((o, k) => `<div class="opt">
+          <input type="radio" name="c${i}" data-correct="${i}:${k}" ${q.correct === k ? "checked" : ""} title="Ҷавоби дуруст">
+          <input type="text" class="${q.correct === k ? "correct" : ""}" data-opt="${i}:${k}" value="${esc(o)}" placeholder="Ҷавоби ${k + 1}" dir="auto">
+          <button class="icon" data-odel="${i}:${k}" ${q.options.length <= 2 ? "disabled" : ""}>✕</button></div>`).join("")}
+      <button class="btn ghost" data-oadd="${i}">+ Ҷавоб</button>
+    </div>`).join("");
+}
+$("btnAddQ").onclick = () => { questions.push({ text: "", options: ["", "", ""], correct: -1 }); renderQs(); const t = document.querySelector(`[data-qtext="${questions.length - 1}"]`); t && t.focus(); };
+$("questions").oninput = (e) => {
+  const d = e.target.dataset;
+  if (d.qtext !== undefined) questions[+d.qtext].text = e.target.value;
+  if (d.opt) { const [i, k] = d.opt.split(":").map(Number); questions[i].options[k] = e.target.value; }
+};
+$("questions").onchange = (e) => {
+  const d = e.target.dataset;
+  if (d.correct) { const [i, k] = d.correct.split(":").map(Number); questions[i].correct = k; renderQs(); }
+};
+$("questions").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+  if (d.qdel !== undefined) { questions.splice(+d.qdel, 1); renderQs(); }
+  if (d.qup !== undefined) { const i = +d.qup; [questions[i - 1], questions[i]] = [questions[i], questions[i - 1]]; renderQs(); }
+  if (d.qdown !== undefined) { const i = +d.qdown; [questions[i + 1], questions[i]] = [questions[i], questions[i + 1]]; renderQs(); }
+  if (d.oadd !== undefined) { questions[+d.oadd].options.push(""); renderQs(); }
+  if (d.odel) { const [i, k] = d.odel.split(":").map(Number); const q = questions[i]; q.options.splice(k, 1); if (q.correct === k) q.correct = -1; else if (q.correct > k) q.correct--; renderQs(); }
+};
+
+$("btnSave").onclick = async () => {
+  const btn = $("btnSave"); btn.disabled = true;
+  try {
+    // drop fully empty answer fields, keep the correct one aligned
+    const qs = questions.map((q) => {
+      const opts = [], map = {};
+      q.options.forEach((o, k) => { if (o.trim()) { map[k] = opts.length; opts.push(o.trim()); } });
+      return { text: q.text, options: opts, correct: map[q.correct] ?? -1 };
+    });
+    await api(`/api/admin/lessons/${editing.id}/questions`, { method: "PUT", body: JSON.stringify(qs) });
+    await api(`/api/admin/lessons/${editing.id}`, { method: "PUT", body: JSON.stringify({
+      title: $("eTitle").value, description: $("eDesc").value, pass_percent: +$("ePass").value,
+      chapter_id: +$("eChapter").value, published: $("ePub").checked }) });
+    await load(); openEditor(editing.id); toast("Нигоҳ дошта шуд ✓");
+  } catch (e) { toast(e.message, true); }
+  btn.disabled = false;
+};
+
+$("btnDelLesson").onclick = async () => {
+  const ok = await ask({ title: `«${editing.title}» нест карда шавад?`, text: "Аудио ва тести ин дарс низ нест мешаванд.", ok: "Нест кардан", danger: true });
+  if (!ok) return;
+  try { await api(`/api/admin/lessons/${editing.id}`, { method: "DELETE" }); await load(); renderList(); toast("Нест шуд"); } catch (e) { toast(e.message, true); }
+};
+
+if (KEY) start().catch(() => show("vLogin")); else show("vLogin");
+</script>
+</body>
+</html>

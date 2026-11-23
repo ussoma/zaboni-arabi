@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- headphone band -->
+    <path android:strokeColor="#F3D79C" android:strokeWidth="4" android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M33,58 C33,40 42,31 54,31 C66,31 75,40 75,58" />
+    <!-- ear cups -->
+    <path android:fillColor="#F3D79C" android:pathData="M29,56 h8 a2,2 0 0 1 2,2 v12 a2,2 0 0 1 -2,2 h-8 a2,2 0 0 1 -2,-2 v-12 a2,2 0 0 1 2,-2 z" />
+    <path android:fillColor="#F3D79C" android:pathData="M71,56 h8 a2,2 0 0 1 2,2 v12 a2,2 0 0 1 -2,2 h-8 a2,2 0 0 1 -2,-2 v-12 a2,2 0 0 1 2,-2 z" />
+    <!-- open book -->
+    <path android:fillColor="#FFFFFF" android:pathData="M42,52 C47,50 51,51 53,53 L53,77 C51,75 47,74 42,76 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M66,52 C61,50 57,51 55,53 L55,77 C57,75 61,74 66,76 Z" />
+</vector>
