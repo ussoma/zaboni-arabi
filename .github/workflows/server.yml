@@ -43,7 +43,7 @@ jobs:
           if [ -z "$SUB" ]; then
             for name in ussoma ussoma-arabic ussoma-darsho "ussoma-$RANDOM"; do
               R=$(curl -s -X PUT -H "$H" -H "content-type: application/json" "$API" -d "{\"subdomain\":\"$name\"}")
-              echo "$R" | grep -q '"success":true' && { SUB=$name; break; }
+              echo "$R" | grep -Eq '"success": *true' && { SUB=$name; break; }
               echo "$name: $R" | head -c 300; echo
             done
           fi

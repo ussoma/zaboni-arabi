@@ -8,7 +8,7 @@ plugins {
 
 // Ин қиматҳо ҳангоми сохтан аз GitHub дода мешаванд (-PSERVER_URL=... ва ғ.)
 fun prop(name: String, def: String) = (project.findProperty(name) as String?)?.takeIf { it.isNotBlank() } ?: def
-val serverUrl = prop("SERVER_URL", "https://arabic-lessons.example.workers.dev").trimEnd('/')
+val serverUrl = prop("SERVER_URL", "https://arabic-lessons.ussoma.workers.dev").trimEnd('/')
 val appId = prop("APP_ID", "tj.ussoma.arabi")
 val appName = prop("APP_NAME", "Дарсҳои арабӣ")
 val keystore = System.getenv("KEYSTORE_FILE")
