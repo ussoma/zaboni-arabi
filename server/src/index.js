@@ -1,7 +1,6 @@
-// Сервери «Дарсҳои забони арабӣ» — Cloudflare Worker + KV (маълумот) + R2 (аудио)
+// Сервери «Дарсҳои забони арабӣ» — Cloudflare Worker + Durable Object (маълумот) + R2 (аудио)
 //
-// All content (chapters, lessons, questions) is one JSON document in KV under the key "content".
-// Every admin change returns the fresh content, so the panel never has to wait for KV to catch up.
+// All content (chapters, lessons, questions) is one JSON document in a Durable Object.
 //
 // Public:
 //   GET  /api/content            -> published chapters, lessons and questions
@@ -19,6 +18,8 @@
 //   PUT    /api/admin/lessons/:id/audio    raw body, headers Content-Type, X-Duration
 //   PUT    /api/admin/lessons/:id/questions  [{text,options:[..],correct}]
 //   POST   /api/admin/reorder              {chapters:[id..]} | {lessons:[id..]}
+
+import { DurableObject } from "cloudflare:workers";
 
 const KEY = "content";
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
@@ -40,13 +41,24 @@ function safeEqual(a, b) {
 }
 const clampPct = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 70; };
 
+// One Durable Object keeps the content: reads always see the latest write (KV can lag up to a minute).
+export class Store extends DurableObject {
+  async read() { return (await this.ctx.storage.get(KEY)) || null; }
+  async write(db) { await this.ctx.storage.put(KEY, db); }
+}
+const store = (env) => env.STORE.get(env.STORE.idFromName("main"));
+
 async function readDb(env) {
-  const db = await env.DATA.get(KEY, "json");
+  let db = await store(env).read();
+  if (!db && env.DATA) {
+    db = await env.DATA.get(KEY, "json"); // one-time move from the old KV storage
+    if (db) await store(env).write(db);
+  }
   return db || { app_title: "Дарсҳои забони арабӣ", version: 1, next_id: 1, chapters: [] };
 }
 async function writeDb(env, db) {
   db.version = (db.version || 0) + 1;
-  await env.DATA.put(KEY, JSON.stringify(db));
+  await store(env).write(db);
   return db;
 }
 
