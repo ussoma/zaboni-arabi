@@ -16,7 +16,7 @@ jobs:
         env:
           T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          if [ -n "$T" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "::notice::Калиди Cloudflare ҳанӯз гузошта нашудааст — насб гузаронида шуд."; fi
+          if [ -n "$T" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "::notice::Калиди Cloudflare ҳанӯз гузошта нашудааст."; fi
 
   deploy:
     needs: check
@@ -35,22 +35,50 @@ jobs:
           node-version: "22"
       - run: npm ci || npm install
 
-      - name: База ва ҷои аудио (агар набошанд, сохта мешаванд)
+      - name: Суроғаи workers.dev
+        run: |
+          API="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain"
+          H="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          SUB=$(curl -s -H "$H" "$API" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).result?.subdomain||"")}catch(e){}})')
+          if [ -z "$SUB" ]; then
+            for name in ussoma ussoma-arabic ussoma-darsho "ussoma-$RANDOM"; do
+              R=$(curl -s -X PUT -H "$H" -H "content-type: application/json" "$API" -d "{\"subdomain\":\"$name\"}")
+              echo "$R" | grep -q '"success":true' && { SUB=$name; break; }
+              echo "$name: $R" | head -c 300; echo
+            done
+          fi
+          echo "Subdomain: $SUB"
+          echo "SUBDOMAIN=$SUB" >> "$GITHUB_ENV"
+
+      - name: Ҷои маълумот (KV)
         run: |
           set -e
-          ID=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s);const d=a.find(x=>x.name==="arabic-lessons");process.stdout.write(d?d.uuid:"")})')
-          if [ -z "$ID" ]; then
-            npx wrangler d1 create arabic-lessons
-            ID=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s);process.stdout.write(a.find(x=>x.name==="arabic-lessons").uuid)})')
+          getid() { npx wrangler kv namespace list 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const a=JSON.parse(s.slice(s.indexOf("[")));const d=a.find(x=>x.title.includes("arabic-lessons-data"));process.stdout.write(d?d.id:"")}catch(e){}})'; }
+          ID=$(getid)
+          if [ -z "$ID" ]; then npx wrangler kv namespace create arabic-lessons-data; ID=$(getid); fi
+          [ -n "$ID" ] || { echo "::error::KV сохта нашуд"; exit 1; }
+          echo "KV: $ID"
+          sed -i "s/REPLACE_WITH_KV_ID/$ID/" wrangler.toml
+
+      - name: Ҷои аудио (R2)
+        run: |
+          OUT=$(npx wrangler r2 bucket create arabic-lessons-audio 2>&1) || true
+          echo "$OUT" | tail -5
+          if echo "$OUT" | grep -q "10042"; then
+            echo "::error::R2 дар аккаунти Cloudflare фаъол нашудааст. Онро дар dash.cloudflare.com → R2 фаъол кунед."
+            exit 1
           fi
-          sed -i "s/REPLACE_WITH_D1_ID/$ID/" wrangler.toml
-          npx wrangler r2 bucket create arabic-lessons-audio || true
-          npx wrangler d1 execute arabic-lessons --remote --file=schema.sql
 
       - name: Насб
-        run: npx wrangler deploy
+        run: npx wrangler deploy 2>&1 | tee deploy.log
 
       - name: Пароли админ
         env:
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
-        run: echo "$ADMIN_PASSWORD" | npx wrangler secret put ADMIN_PASSWORD
+        run: printf '%s' "$ADMIN_PASSWORD" | npx wrangler secret put ADMIN_PASSWORD
+
+      - name: Санҷиш
+        run: |
+          URL=$(grep -o 'https://[a-zA-Z0-9.-]*workers.dev' deploy.log | head -1)
+          echo "SERVER_URL=$URL"
+          sleep 5; curl -s "$URL/api/content" | head -c 300; echo

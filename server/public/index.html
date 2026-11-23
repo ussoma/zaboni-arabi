@@ -166,7 +166,7 @@ const fmtMB = (b) => (b / 1048576).toFixed(1) + " МБ";
 
 let KEY = null;
 try { KEY = localStorage.getItem("admin_key"); } catch {}
-let DATA = null, editing = null, questions = [];
+let DATA = null, editing = null, questions = [], fresh = false;
 
 function toast(msg, bad) {
   const t = $("toast"); t.textContent = msg; t.className = "toast show" + (bad ? " bad" : "");
@@ -178,6 +178,7 @@ async function api(path, opts = {}) {
   const d = await r.json().catch(() => ({}));
   if (r.status === 401) { logout(); throw new Error("Пароли нодуруст"); }
   if (!r.ok) throw new Error(d.error || "Хато " + r.status);
+  if (d.content) { DATA = d.content; fresh = true; }
   return d;
 }
 
@@ -206,7 +207,11 @@ $("loginForm").onsubmit = async (e) => {
 $("btnLogout").onclick = logout;
 
 /* list */
-async function load() { DATA = await api("/api/admin/content"); $("appTitle").textContent = DATA.app_title || "Панели админ"; }
+async function load() {
+  // after a change the server already sent fresh content; KV may lag a few seconds, so don't re-read it
+  if (fresh) fresh = false; else DATA = await api("/api/admin/content");
+  $("appTitle").textContent = DATA.app_title || "Панели админ";
+}
 async function start() { show("vApp"); await load(); renderList(); }
 
 function renderList() {
@@ -334,7 +339,7 @@ $("audioFile").onchange = async (e) => {
       x.open("PUT", `/api/admin/lessons/${editing.id}/audio`);
       x.setRequestHeader("content-type", type); x.setRequestHeader("x-admin-key", KEY); x.setRequestHeader("x-duration", String(Math.round(dur)));
       x.upload.onprogress = (ev) => ev.lengthComputable && (bar.firstElementChild.style.width = (ev.loaded / ev.total * 100) + "%");
-      x.onload = () => { let d = {}; try { d = JSON.parse(x.responseText); } catch {} x.status < 300 ? res(d) : rej(new Error(d.error || "Хато " + x.status)); };
+      x.onload = () => { let d = {}; try { d = JSON.parse(x.responseText); } catch {} if (x.status < 300) { if (d.content) { DATA = d.content; fresh = true; } res(d); } else rej(new Error(d.error || "Хато " + x.status)); };
       x.onerror = () => rej(new Error("Пайвастшавӣ қатъ шуд"));
       x.send(f);
     });
@@ -387,10 +392,9 @@ $("btnSave").onclick = async () => {
       q.options.forEach((o, k) => { if (o.trim()) { map[k] = opts.length; opts.push(o.trim()); } });
       return { text: q.text, options: opts, correct: map[q.correct] ?? -1 };
     });
-    await api(`/api/admin/lessons/${editing.id}/questions`, { method: "PUT", body: JSON.stringify(qs) });
     await api(`/api/admin/lessons/${editing.id}`, { method: "PUT", body: JSON.stringify({
       title: $("eTitle").value, description: $("eDesc").value, pass_percent: +$("ePass").value,
-      chapter_id: +$("eChapter").value, published: $("ePub").checked }) });
+      chapter_id: +$("eChapter").value, published: $("ePub").checked, questions: qs }) });
     await load(); openEditor(editing.id); toast("Нигоҳ дошта шуд ✓");
   } catch (e) { toast(e.message, true); }
   btn.disabled = false;

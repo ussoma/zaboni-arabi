@@ -1,102 +1,110 @@
-// Сервери «Дарсҳои забони арабӣ» — Cloudflare Worker + D1 + R2
+// Сервери «Дарсҳои забони арабӣ» — Cloudflare Worker + KV (маълумот) + R2 (аудио)
+//
+// All content (chapters, lessons, questions) is one JSON document in KV under the key "content".
+// Every admin change returns the fresh content, so the panel never has to wait for KV to catch up.
 //
 // Public:
-//   GET  /api/content            -> all published chapters, lessons and questions
+//   GET  /api/content            -> published chapters, lessons and questions
 //   GET  /audio/:key             -> lesson audio (supports Range)
 // Admin (header  X-Admin-Key: <ADMIN_PASSWORD>):
-//   GET    /api/admin/content    -> everything, including drafts
+//   POST   /api/admin/login
+//   GET    /api/admin/content
+//   PUT    /api/admin/settings             {app_title}
 //   POST   /api/admin/chapters             {title}
 //   PUT    /api/admin/chapters/:id         {title}
 //   DELETE /api/admin/chapters/:id
 //   POST   /api/admin/lessons              {chapter_id,title,description,pass_percent}
-//   PUT    /api/admin/lessons/:id          {title,description,pass_percent,published,chapter_id}
+//   PUT    /api/admin/lessons/:id          {title,description,pass_percent,published,chapter_id,questions?}
 //   DELETE /api/admin/lessons/:id
 //   PUT    /api/admin/lessons/:id/audio    raw body, headers Content-Type, X-Duration
 //   PUT    /api/admin/lessons/:id/questions  [{text,options:[..],correct}]
 //   POST   /api/admin/reorder              {chapters:[id..]} | {lessons:[id..]}
-//   PUT    /api/admin/settings             {app_title}
 
+const KEY = "content";
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS",
   "access-control-allow-headers": "content-type,x-admin-key,x-duration",
 };
-
 const json = (data, status = 200, extra = {}) =>
   new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...CORS, ...extra } });
 const err = (msg, status = 400) => json({ error: msg }, status);
 
 function safeEqual(a, b) {
-  if (typeof a !== "string" || typeof b !== "string") return false;
   const enc = new TextEncoder();
-  const x = enc.encode(a), y = enc.encode(b);
+  const x = enc.encode(String(a)), y = enc.encode(String(b));
   let diff = x.length ^ y.length;
   for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] || 0) ^ (y[i] || 0);
   return diff === 0;
 }
+const clampPct = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 70; };
 
-async function bumpVersion(env) {
-  await env.DB.prepare("UPDATE meta SET value = CAST(value AS INTEGER) + 1 WHERE key = 'version'").run();
+async function readDb(env) {
+  const db = await env.DATA.get(KEY, "json");
+  return db || { app_title: "Дарсҳои забони арабӣ", version: 1, next_id: 1, chapters: [] };
+}
+async function writeDb(env, db) {
+  db.version = (db.version || 0) + 1;
+  await env.DATA.put(KEY, JSON.stringify(db));
+  return db;
 }
 
-async function loadContent(env, { includeDrafts }) {
-  const [chapters, lessons, questions, meta] = await env.DB.batch([
-    env.DB.prepare("SELECT id, title, position FROM chapters ORDER BY position, id"),
-    env.DB.prepare(
-      `SELECT id, chapter_id, title, description, position, audio_key, audio_size, audio_type,
-              duration, pass_percent, published, updated_at
-       FROM lessons ${includeDrafts ? "" : "WHERE published = 1 AND audio_key IS NOT NULL"}
-       ORDER BY position, id`
-    ),
-    env.DB.prepare("SELECT id, lesson_id, position, text, options, correct FROM questions ORDER BY position, id"),
-    env.DB.prepare("SELECT key, value FROM meta"),
-  ]);
-
-  const m = Object.fromEntries(meta.results.map((r) => [r.key, r.value]));
-  const qByLesson = {};
-  for (const q of questions.results) {
-    (qByLesson[q.lesson_id] ||= []).push({
-      id: q.id,
-      text: q.text,
-      options: JSON.parse(q.options),
-      correct: q.correct,
-    });
-  }
-  const lByChapter = {};
-  for (const l of lessons.results) {
-    (lByChapter[l.chapter_id] ||= []).push({
-      id: l.id,
-      title: l.title,
-      description: l.description,
-      audio: l.audio_key ? `/audio/${l.audio_key}` : null,
-      audio_size: l.audio_size,
-      audio_type: l.audio_type,
-      duration: l.duration,
-      pass_percent: l.pass_percent,
-      published: !!l.published,
-      updated_at: l.updated_at,
-      questions: qByLesson[l.id] || [],
-    });
-  }
-  const out = chapters.results
-    .map((c) => ({ id: c.id, title: c.title, lessons: lByChapter[c.id] || [] }))
+function shape(db, includeDrafts) {
+  const chapters = db.chapters
+    .map((c) => ({
+      id: c.id,
+      title: c.title,
+      lessons: c.lessons
+        .filter((l) => includeDrafts || (l.published && l.audio_key))
+        .map((l) => ({
+          id: l.id,
+          title: l.title,
+          description: l.description || "",
+          audio: l.audio_key ? `/audio/${l.audio_key}` : null,
+          audio_size: l.audio_size || 0,
+          audio_type: l.audio_type || "audio/mpeg",
+          duration: l.duration || 0,
+          pass_percent: l.pass_percent ?? 70,
+          published: !!l.published,
+          updated_at: l.updated_at || 0,
+          questions: (l.questions || []).map((q, i) => ({ id: i + 1, ...q })),
+        })),
+    }))
     .filter((c) => includeDrafts || c.lessons.length > 0);
+  return { app_title: db.app_title, version: db.version, chapters };
+}
 
-  return { app_title: m.app_title, version: Number(m.version || 1), chapters: out };
+function findLesson(db, id) {
+  for (const c of db.chapters) {
+    const i = c.lessons.findIndex((l) => l.id === id);
+    if (i >= 0) return { chapter: c, index: i, lesson: c.lessons[i] };
+  }
+  return null;
+}
+
+function cleanQuestions(list) {
+  if (!Array.isArray(list)) throw new Error("Формати нодуруст");
+  return list.map((q, i) => {
+    const text = String(q.text || "").trim();
+    const options = (Array.isArray(q.options) ? q.options : []).map((o) => String(o).trim()).filter(Boolean);
+    const correct = Number(q.correct);
+    if (!text) throw new Error(`Саволи ${i + 1}: матн холӣ аст`);
+    if (options.length < 2) throw new Error(`Саволи ${i + 1}: камаш 2 ҷавоб лозим аст`);
+    if (!(correct >= 0 && correct < options.length)) throw new Error(`Саволи ${i + 1}: ҷавоби дурустро қайд кунед`);
+    return { text, options, correct };
+  });
 }
 
 async function serveAudio(request, env, key) {
   const range = request.headers.get("range");
   const obj = await env.AUDIO.get(key, range ? { range: request.headers } : undefined);
   if (!obj) return new Response("Not found", { status: 404, headers: CORS });
-
   const headers = new Headers(CORS);
   obj.writeHttpMetadata(headers);
   headers.set("etag", obj.httpEtag);
   headers.set("accept-ranges", "bytes");
   headers.set("cache-control", "public, max-age=31536000, immutable");
-
   if (range && obj.range) {
     const offset = obj.range.offset ?? 0;
     const length = obj.range.length ?? obj.size - offset;
@@ -111,183 +119,148 @@ async function serveAudio(request, env, key) {
 const EXT = { "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/aac": "aac", "audio/ogg": "ogg", "audio/wav": "wav", "audio/x-wav": "wav", "audio/webm": "webm" };
 
 async function admin(request, env, path) {
-  const key = request.headers.get("x-admin-key");
-  if (!env.ADMIN_PASSWORD || !safeEqual(key || "", env.ADMIN_PASSWORD)) return err("Пароли нодуруст", 401);
+  if (!env.ADMIN_PASSWORD || !safeEqual(request.headers.get("x-admin-key") || "", env.ADMIN_PASSWORD))
+    return err("Пароли нодуруст", 401);
 
   const method = request.method;
   const now = Math.floor(Date.now() / 1000);
   const body = async () => { try { return await request.json(); } catch { return {}; } };
+  const done = async (db, extra = {}) => json({ ok: true, ...extra, content: shape(await writeDb(env, db), true) });
   let m;
 
   if (path === "/api/admin/login" && method === "POST") return json({ ok: true });
-
-  if (path === "/api/admin/content" && method === "GET")
-    return json(await loadContent(env, { includeDrafts: true }));
+  const db = await readDb(env);
+  if (path === "/api/admin/content" && method === "GET") return json(shape(db, true));
 
   if (path === "/api/admin/settings" && method === "PUT") {
-    const b = await body();
-    const t = String(b.app_title || "").trim();
+    const t = String((await body()).app_title || "").trim();
     if (!t) return err("Ном холӣ аст");
-    await env.DB.prepare("INSERT INTO meta(key,value) VALUES('app_title',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(t).run();
-    await bumpVersion(env);
-    return json({ ok: true });
+    db.app_title = t;
+    return done(db);
   }
 
-  // chapters
   if (path === "/api/admin/chapters" && method === "POST") {
-    const b = await body();
-    const title = String(b.title || "").trim();
+    const title = String((await body()).title || "").trim();
     if (!title) return err("Номи боб холӣ аст");
-    const pos = (await env.DB.prepare("SELECT COALESCE(MAX(position),0)+1 AS p FROM chapters").first()).p;
-    const r = await env.DB.prepare("INSERT INTO chapters(title, position) VALUES(?, ?) RETURNING id").bind(title, pos).first();
-    await bumpVersion(env);
-    return json({ id: r.id });
+    const id = db.next_id++;
+    db.chapters.push({ id, title, lessons: [] });
+    return done(db, { id });
   }
   if ((m = path.match(/^\/api\/admin\/chapters\/(\d+)$/))) {
     const id = Number(m[1]);
+    const c = db.chapters.find((x) => x.id === id);
+    if (!c) return err("Боб ёфт нашуд", 404);
     if (method === "PUT") {
-      const b = await body();
-      const title = String(b.title || "").trim();
+      const title = String((await body()).title || "").trim();
       if (!title) return err("Номи боб холӣ аст");
-      await env.DB.prepare("UPDATE chapters SET title=? WHERE id=?").bind(title, id).run();
-      await bumpVersion(env);
-      return json({ ok: true });
+      c.title = title;
+      return done(db);
     }
     if (method === "DELETE") {
-      const keys = await env.DB.prepare("SELECT audio_key FROM lessons WHERE chapter_id=? AND audio_key IS NOT NULL").bind(id).all();
-      for (const k of keys.results) await env.AUDIO.delete(k.audio_key);
-      await env.DB.batch([
-        env.DB.prepare("DELETE FROM questions WHERE lesson_id IN (SELECT id FROM lessons WHERE chapter_id=?)").bind(id),
-        env.DB.prepare("DELETE FROM lessons WHERE chapter_id=?").bind(id),
-        env.DB.prepare("DELETE FROM chapters WHERE id=?").bind(id),
-      ]);
-      await bumpVersion(env);
-      return json({ ok: true });
+      for (const l of c.lessons) if (l.audio_key) await env.AUDIO.delete(l.audio_key);
+      db.chapters = db.chapters.filter((x) => x.id !== id);
+      return done(db);
     }
   }
 
-  // lessons
   if (path === "/api/admin/lessons" && method === "POST") {
     const b = await body();
     const title = String(b.title || "").trim();
-    const chapter = Number(b.chapter_id);
+    const c = db.chapters.find((x) => x.id === Number(b.chapter_id));
     if (!title) return err("Номи дарс холӣ аст");
-    if (!chapter) return err("Боб интихоб нашудааст");
-    const pos = (await env.DB.prepare("SELECT COALESCE(MAX(position),0)+1 AS p FROM lessons").first()).p;
-    const r = await env.DB.prepare(
-      "INSERT INTO lessons(chapter_id,title,description,position,pass_percent,published,updated_at) VALUES(?,?,?,?,?,0,?) RETURNING id"
-    ).bind(chapter, title, String(b.description || ""), pos, clampPct(b.pass_percent), now).first();
-    await bumpVersion(env);
-    return json({ id: r.id });
+    if (!c) return err("Боб интихоб нашудааст");
+    const id = db.next_id++;
+    c.lessons.push({ id, title, description: String(b.description || ""), pass_percent: clampPct(b.pass_percent ?? 70),
+      published: false, audio_key: null, audio_size: 0, audio_type: "audio/mpeg", duration: 0, questions: [], updated_at: now });
+    return done(db, { id });
   }
   if ((m = path.match(/^\/api\/admin\/lessons\/(\d+)$/))) {
     const id = Number(m[1]);
+    const f = findLesson(db, id);
+    if (!f) return err("Дарс ёфт нашуд", 404);
+    const l = f.lesson;
     if (method === "PUT") {
       const b = await body();
-      const cur = await env.DB.prepare("SELECT * FROM lessons WHERE id=?").bind(id).first();
-      if (!cur) return err("Дарс ёфт нашуд", 404);
-      const published = b.published === undefined ? cur.published : b.published ? 1 : 0;
-      if (published && !cur.audio_key) return err("Аввал аудиоро бор кунед");
-      await env.DB.prepare(
-        "UPDATE lessons SET title=?, description=?, pass_percent=?, published=?, chapter_id=?, updated_at=? WHERE id=?"
-      ).bind(
-        String(b.title ?? cur.title).trim() || cur.title,
-        String(b.description ?? cur.description),
-        b.pass_percent === undefined ? cur.pass_percent : clampPct(b.pass_percent),
-        published,
-        Number(b.chapter_id || cur.chapter_id),
-        now, id
-      ).run();
-      await bumpVersion(env);
-      return json({ ok: true });
+      if (b.questions !== undefined) {
+        try { l.questions = cleanQuestions(b.questions); } catch (e) { return err(e.message); }
+      }
+      if (b.title !== undefined && String(b.title).trim()) l.title = String(b.title).trim();
+      if (b.description !== undefined) l.description = String(b.description);
+      if (b.pass_percent !== undefined) l.pass_percent = clampPct(b.pass_percent);
+      if (b.published !== undefined) {
+        if (b.published && !l.audio_key) return err("Аввал аудиоро бор кунед");
+        l.published = !!b.published;
+      }
+      const target = Number(b.chapter_id);
+      if (target && target !== f.chapter.id) {
+        const c2 = db.chapters.find((x) => x.id === target);
+        if (c2) { f.chapter.lessons.splice(f.index, 1); c2.lessons.push(l); }
+      }
+      l.updated_at = now;
+      return done(db);
     }
     if (method === "DELETE") {
-      const cur = await env.DB.prepare("SELECT audio_key FROM lessons WHERE id=?").bind(id).first();
-      if (cur?.audio_key) await env.AUDIO.delete(cur.audio_key);
-      await env.DB.batch([
-        env.DB.prepare("DELETE FROM questions WHERE lesson_id=?").bind(id),
-        env.DB.prepare("DELETE FROM lessons WHERE id=?").bind(id),
-      ]);
-      await bumpVersion(env);
-      return json({ ok: true });
+      if (l.audio_key) await env.AUDIO.delete(l.audio_key);
+      f.chapter.lessons.splice(f.index, 1);
+      return done(db);
     }
   }
   if ((m = path.match(/^\/api\/admin\/lessons\/(\d+)\/audio$/)) && method === "PUT") {
     const id = Number(m[1]);
-    const cur = await env.DB.prepare("SELECT audio_key FROM lessons WHERE id=?").bind(id).first();
-    if (!cur) return err("Дарс ёфт нашуд", 404);
+    const f = findLesson(db, id);
+    if (!f) return err("Дарс ёфт нашуд", 404);
     const type = (request.headers.get("content-type") || "audio/mpeg").split(";")[0].trim();
-    if (!type.startsWith("audio/") && !type.startsWith("video/mp4")) return err("Танҳо файли аудио");
+    if (!type.startsWith("audio/") && type !== "video/mp4") return err("Танҳо файли аудио");
     const size = Number(request.headers.get("content-length") || 0);
     if (!size) return err("Файл холӣ аст");
     const audioType = type === "video/mp4" ? "audio/mp4" : type;
     const key = `lesson-${id}-${Date.now().toString(36)}.${EXT[audioType] || "mp3"}`;
     await env.AUDIO.put(key, request.body, { httpMetadata: { contentType: audioType } });
-    const duration = Math.max(0, Math.round(Number(request.headers.get("x-duration") || 0)));
-    await env.DB.prepare("UPDATE lessons SET audio_key=?, audio_size=?, audio_type=?, duration=?, updated_at=? WHERE id=?")
-      .bind(key, size, audioType, duration, now, id).run();
-    if (cur.audio_key) await env.AUDIO.delete(cur.audio_key);
-    await bumpVersion(env);
-    return json({ ok: true, audio: `/audio/${key}` });
+    const old = f.lesson.audio_key;
+    Object.assign(f.lesson, {
+      audio_key: key, audio_size: size, audio_type: audioType,
+      duration: Math.max(0, Math.round(Number(request.headers.get("x-duration") || 0))), updated_at: now,
+    });
+    const res = await done(db, { audio: `/audio/${key}` });
+    if (old) await env.AUDIO.delete(old);
+    return res;
   }
   if ((m = path.match(/^\/api\/admin\/lessons\/(\d+)\/questions$/)) && method === "PUT") {
-    const id = Number(m[1]);
-    const list = await body();
-    if (!Array.isArray(list)) return err("Формати нодуруст");
-    const clean = [];
-    for (const [i, q] of list.entries()) {
-      const text = String(q.text || "").trim();
-      const options = (Array.isArray(q.options) ? q.options : []).map((o) => String(o).trim()).filter(Boolean);
-      const correct = Number(q.correct);
-      if (!text) return err(`Саволи ${i + 1}: матн холӣ аст`);
-      if (options.length < 2) return err(`Саволи ${i + 1}: камаш 2 ҷавоб лозим аст`);
-      if (!(correct >= 0 && correct < options.length)) return err(`Саволи ${i + 1}: ҷавоби дурустро қайд кунед`);
-      clean.push({ text, options, correct });
-    }
-    await env.DB.batch([
-      env.DB.prepare("DELETE FROM questions WHERE lesson_id=?").bind(id),
-      ...clean.map((q, i) =>
-        env.DB.prepare("INSERT INTO questions(lesson_id,position,text,options,correct) VALUES(?,?,?,?,?)")
-          .bind(id, i + 1, q.text, JSON.stringify(q.options), q.correct)
-      ),
-      env.DB.prepare("UPDATE lessons SET updated_at=? WHERE id=?").bind(now, id),
-    ]);
-    await bumpVersion(env);
-    return json({ ok: true, count: clean.length });
+    const f = findLesson(db, Number(m[1]));
+    if (!f) return err("Дарс ёфт нашуд", 404);
+    try { f.lesson.questions = cleanQuestions(await body()); } catch (e) { return err(e.message); }
+    f.lesson.updated_at = now;
+    return done(db, { count: f.lesson.questions.length });
   }
-
   if (path === "/api/admin/reorder" && method === "POST") {
     const b = await body();
-    const table = Array.isArray(b.chapters) ? "chapters" : Array.isArray(b.lessons) ? "lessons" : null;
-    if (!table) return err("Формати нодуруст");
-    const ids = b[table].map(Number);
-    await env.DB.batch(ids.map((id, i) => env.DB.prepare(`UPDATE ${table} SET position=? WHERE id=?`).bind(i + 1, id)));
-    await bumpVersion(env);
-    return json({ ok: true });
+    if (Array.isArray(b.chapters)) {
+      const order = b.chapters.map(Number);
+      db.chapters.sort((a, z) => order.indexOf(a.id) - order.indexOf(z.id));
+      return done(db);
+    }
+    if (Array.isArray(b.lessons)) {
+      const order = b.lessons.map(Number);
+      for (const c of db.chapters)
+        if (c.lessons.some((l) => order.includes(l.id)))
+          c.lessons.sort((a, z) => order.indexOf(a.id) - order.indexOf(z.id));
+      return done(db);
+    }
+    return err("Формати нодуруст");
   }
-
   return err("Ёфт нашуд", 404);
-}
-
-function clampPct(v) {
-  const n = Math.round(Number(v));
-  return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 70;
 }
 
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url);
-    const path = url.pathname;
+    const path = new URL(request.url).pathname;
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
-
     try {
-      if (path === "/api/content" && request.method === "GET") {
-        const data = await loadContent(env, { includeDrafts: false });
-        return json(data, 200, { "cache-control": "public, max-age=30" });
-      }
+      if (path === "/api/content" && request.method === "GET")
+        return json(shape(await readDb(env), false), 200, { "cache-control": "public, max-age=30" });
       if (path.startsWith("/audio/") && (request.method === "GET" || request.method === "HEAD")) {
         const key = decodeURIComponent(path.slice(7));
-        if (!/^[\w.-]+$/.test(key)) return err("Нодуруст", 400);
+        if (!/^[\w.-]+$/.test(key)) return err("Нодуруст");
         return serveAudio(request, env, key);
       }
       if (path.startsWith("/api/admin/")) return await admin(request, env, path);
