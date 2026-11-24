@@ -1,36 +1,42 @@
-// Сервери «Дарсҳои забони арабӣ» — Cloudflare Worker + Durable Object (маълумот) + R2 (аудио)
+// Сервери «Забони Арабӣ» — Cloudflare Worker + Durable Object (маълумот, корбарон) + R2 (аудио)
 //
-// All content (chapters, lessons, questions) is one JSON document in a Durable Object.
+// Everything except static files is handled inside one Durable Object ("Store"):
+//   • content  – books (chapters), lessons, materials, questions: one JSON document (key "content")
+//   • SQLite   – users, sessions, progress, test attempts, active days
+// Lesson access, listening, materials and tests are all checked here on the server,
+// so a learner cannot unlock lessons by changing anything on the phone or in the browser.
 //
-// Public:
-//   GET  /api/content            -> published chapters, lessons and questions
-//   GET  /audio/:key             -> lesson audio (supports Range)
-// Admin (header  X-Admin-Key: <ADMIN_PASSWORD>):
-//   POST   /api/admin/login
-//   GET    /api/admin/content
-//   PUT    /api/admin/settings             {app_title}
-//   POST   /api/admin/chapters             {title}
-//   PUT    /api/admin/chapters/:id         {title}
-//   DELETE /api/admin/chapters/:id
-//   POST   /api/admin/lessons              {chapter_id,title,description,pass_percent}
-//   PUT    /api/admin/lessons/:id          {title,description,pass_percent,published,chapter_id,questions?}
-//   DELETE /api/admin/lessons/:id
-//   PUT    /api/admin/lessons/:id/audio    raw body, headers Content-Type, X-Duration
-//   PUT    /api/admin/lessons/:id/questions  [{text,options:[..],correct}]
-//   POST   /api/admin/reorder              {chapters:[id..]} | {lessons:[id..]}
+// Learner API (header  Authorization: Bearer <token>):
+//   POST /api/auth/register {name,username,password,avatar}   POST /api/auth/login {username,password}
+//   POST /api/auth/logout    GET /api/me    PUT /api/me {name?,avatar?,old_password?,new_password?}
+//   GET  /api/books          GET /api/lessons/:id
+//   POST /api/lessons/:id/listen {from,to,pos}   POST /api/lessons/:id/material   POST /api/lessons/:id/quiz {answers:[i..]}
+//   GET  /api/leaderboard    GET /audio/:key  (Bearer header or ?t=token)
+// Admin API (header  X-Admin-Key: <ADMIN_PASSWORD>): see admin() below.
 
 import { DurableObject } from "cloudflare:workers";
 
 const KEY = "content";
+const BUCKET = 10;          // seconds of audio per listening bucket
+const LISTEN_NEEDED = 0.9;  // share of buckets that must really be heard
+const AVATARS = Array.from({ length: 16 }, (_, i) => `a${i + 1}`);
+const BOOKS = ["Амсила", "Бидон", "Муқаддимотӣ", "Мутавассита"];
+const APP_TITLE = "Забони Арабӣ";
+
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS",
-  "access-control-allow-headers": "content-type,x-admin-key,x-duration",
+  "access-control-allow-headers": "content-type,x-admin-key,x-duration,authorization,range",
+  "access-control-expose-headers": "content-length,content-range,accept-ranges",
 };
 const json = (data, status = 200, extra = {}) =>
-  new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...CORS, ...extra } });
+  new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...CORS, "cache-control": "no-store", ...extra } });
 const err = (msg, status = 400) => json({ error: msg }, status);
+const nowS = () => Math.floor(Date.now() / 1000);
+const dayOf = (t) => new Date((t + 5 * 3600) * 1000).toISOString().slice(0, 10); // Asia/Dushanbe
+const clampPct = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 70; };
+const STATUSES = ["published", "hidden", "locked"];
 
 function safeEqual(a, b) {
   const enc = new TextEncoder();
@@ -39,60 +45,13 @@ function safeEqual(a, b) {
   for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] || 0) ^ (y[i] || 0);
   return diff === 0;
 }
-const clampPct = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 70; };
-
-// One Durable Object keeps the content: reads always see the latest write (KV can lag up to a minute).
-export class Store extends DurableObject {
-  async read() { return (await this.ctx.storage.get(KEY)) || null; }
-  async write(db) { await this.ctx.storage.put(KEY, db); }
-}
-const store = (env) => env.STORE.get(env.STORE.idFromName("main"));
-
-async function readDb(env) {
-  let db = await store(env).read();
-  if (!db && env.DATA) {
-    db = await env.DATA.get(KEY, "json"); // one-time move from the old KV storage
-    if (db) await store(env).write(db);
-  }
-  return db || { app_title: "Дарсҳои забони арабӣ", version: 1, next_id: 1, chapters: [] };
-}
-async function writeDb(env, db) {
-  db.version = (db.version || 0) + 1;
-  await store(env).write(db);
-  return db;
-}
-
-function shape(db, includeDrafts) {
-  const chapters = db.chapters
-    .map((c) => ({
-      id: c.id,
-      title: c.title,
-      lessons: c.lessons
-        .filter((l) => includeDrafts || (l.published && l.audio_key))
-        .map((l) => ({
-          id: l.id,
-          title: l.title,
-          description: l.description || "",
-          audio: l.audio_key ? `/audio/${l.audio_key}` : null,
-          audio_size: l.audio_size || 0,
-          audio_type: l.audio_type || "audio/mpeg",
-          duration: l.duration || 0,
-          pass_percent: l.pass_percent ?? 70,
-          published: !!l.published,
-          updated_at: l.updated_at || 0,
-          questions: (l.questions || []).map((q, i) => ({ id: i + 1, ...q })),
-        })),
-    }))
-    .filter((c) => includeDrafts || c.lessons.length > 0);
-  return { app_title: db.app_title, version: db.version, chapters };
-}
-
-function findLesson(db, id) {
-  for (const c of db.chapters) {
-    const i = c.lessons.findIndex((l) => l.id === id);
-    if (i >= 0) return { chapter: c, index: i, lesson: c.lessons[i] };
-  }
-  return null;
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const randHex = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
+async function sha256(s) { return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))); }
+async function hashPassword(password, salt) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(salt), iterations: 20000 }, key, 256);
+  return hex(bits);
 }
 
 function cleanQuestions(list) {
@@ -108,179 +67,646 @@ function cleanQuestions(list) {
   });
 }
 
-async function serveAudio(request, env, key) {
-  const range = request.headers.get("range");
-  const obj = await env.AUDIO.get(key, range ? { range: request.headers } : undefined);
-  if (!obj) return new Response("Not found", { status: 404, headers: CORS });
-  const headers = new Headers(CORS);
-  obj.writeHttpMetadata(headers);
-  headers.set("etag", obj.httpEtag);
-  headers.set("accept-ranges", "bytes");
-  headers.set("cache-control", "public, max-age=31536000, immutable");
-  if (range && obj.range) {
-    const offset = obj.range.offset ?? 0;
-    const length = obj.range.length ?? obj.size - offset;
-    headers.set("content-range", `bytes ${offset}-${offset + length - 1}/${obj.size}`);
-    headers.set("content-length", String(length));
-    return new Response(obj.body, { status: 206, headers });
-  }
-  headers.set("content-length", String(obj.size));
-  return new Response(obj.body, { status: 200, headers });
-}
-
 const EXT = { "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/aac": "aac", "audio/ogg": "ogg", "audio/wav": "wav", "audio/x-wav": "wav", "audio/webm": "webm" };
 
-async function admin(request, env, path) {
-  if (!env.ADMIN_PASSWORD || !safeEqual(request.headers.get("x-admin-key") || "", env.ADMIN_PASSWORD))
-    return err("Пароли нодуруст", 401);
-
-  const method = request.method;
-  const now = Math.floor(Date.now() / 1000);
-  const body = async () => { try { return await request.json(); } catch { return {}; } };
-  const done = async (db, extra = {}) => json({ ok: true, ...extra, content: shape(await writeDb(env, db), true) });
-  let m;
-
-  if (path === "/api/admin/login" && method === "POST") return json({ ok: true });
-  const db = await readDb(env);
-  if (path === "/api/admin/content" && method === "GET") return json(shape(db, true));
-
-  if (path === "/api/admin/settings" && method === "PUT") {
-    const t = String((await body()).app_title || "").trim();
-    if (!t) return err("Ном холӣ аст");
-    db.app_title = t;
-    return done(db);
+export class Store extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        name TEXT NOT NULL, avatar TEXT NOT NULL DEFAULT 'a1', pass_hash TEXT NOT NULL, pass_salt TEXT NOT NULL,
+        created_at INTEGER NOT NULL, last_active INTEGER NOT NULL DEFAULT 0,
+        failed INTEGER NOT NULL DEFAULT 0, locked_until INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS sessions (
+        token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, created_at INTEGER NOT NULL, last_used INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS progress (
+        user_id INTEGER NOT NULL, lesson_id INTEGER NOT NULL, buckets TEXT NOT NULL DEFAULT '',
+        listened_pct REAL NOT NULL DEFAULT 0, pos REAL NOT NULL DEFAULT 0, last_hb INTEGER NOT NULL DEFAULT 0,
+        material_read INTEGER NOT NULL DEFAULT 0, passed INTEGER NOT NULL DEFAULT 0, best_score INTEGER NOT NULL DEFAULT 0,
+        attempts INTEGER NOT NULL DEFAULT 0, completed_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, lesson_id));
+      CREATE TABLE IF NOT EXISTS attempts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, lesson_id INTEGER NOT NULL,
+        correct INTEGER NOT NULL, total INTEGER NOT NULL, percent INTEGER NOT NULL, passed INTEGER NOT NULL, created_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS activity (user_id INTEGER NOT NULL, day TEXT NOT NULL, PRIMARY KEY (user_id, day));
+      CREATE TABLE IF NOT EXISTS admin_fail (ip TEXT PRIMARY KEY, count INTEGER NOT NULL, until INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS idx_attempts_user ON attempts(user_id, created_at);
+    `);
   }
 
-  if (path === "/api/admin/chapters" && method === "POST") {
-    const title = String((await body()).title || "").trim();
-    if (!title) return err("Номи боб холӣ аст");
-    const id = db.next_id++;
-    db.chapters.push({ id, title, lessons: [] });
-    return done(db, { id });
+  // ---------- content ----------
+  async readDb() {
+    let db = await this.ctx.storage.get(KEY);
+    if (!db && this.env.DATA) db = await this.env.DATA.get(KEY, "json"); // very old KV storage
+    db = db || { app_title: APP_TITLE, version: 1, next_id: 1, chapters: [] };
+    if ((db.schema || 1) < 2) { this.migrate(db); await this.ctx.storage.put(KEY, db); }
+    return db;
   }
-  if ((m = path.match(/^\/api\/admin\/chapters\/(\d+)$/))) {
-    const id = Number(m[1]);
-    const c = db.chapters.find((x) => x.id === id);
-    if (!c) return err("Боб ёфт нашуд", 404);
-    if (method === "PUT") {
-      const title = String((await body()).title || "").trim();
-      if (!title) return err("Номи боб холӣ аст");
-      c.title = title;
-      return done(db);
+  async writeDb(db) {
+    db.version = (db.version || 0) + 1;
+    await this.ctx.storage.put(KEY, db);
+    return db;
+  }
+  /** v1 -> v2: lesson status + material, the four books, app title. Keeps every existing lesson as it is. */
+  migrate(db) {
+    for (const c of db.chapters) for (const l of c.lessons) {
+      if (!l.status) l.status = l.published ? "published" : "hidden";
+      if (l.material === undefined) l.material = "";
+      delete l.published;
     }
-    if (method === "DELETE") {
-      for (const l of c.lessons) if (l.audio_key) await env.AUDIO.delete(l.audio_key);
-      db.chapters = db.chapters.filter((x) => x.id !== id);
-      return done(db);
+    const old = db.chapters.find((c) => c.title === "Сарфи мутавассита");
+    if (old && !db.chapters.some((c) => c.title === "Мутавассита")) old.title = "Мутавассита";
+    for (const t of BOOKS) if (!db.chapters.some((c) => c.title === t)) db.chapters.push({ id: db.next_id++, title: t, lessons: [] });
+    const rank = (c) => { const i = BOOKS.indexOf(c.title); return i < 0 ? 100 : i; };
+    db.chapters.sort((a, b) => rank(a) - rank(b));
+    db.app_title = APP_TITLE;
+    if (db.registration_open === undefined) db.registration_open = true;
+    db.schema = 2;
+  }
+  findLesson(db, id) {
+    for (const c of db.chapters) {
+      const i = c.lessons.findIndex((l) => l.id === id);
+      if (i >= 0) return { chapter: c, index: i, lesson: c.lessons[i] };
+    }
+    return null;
+  }
+  adminShape(db) {
+    return {
+      app_title: db.app_title, version: db.version, registration_open: db.registration_open !== false,
+      chapters: db.chapters.map((c) => ({
+        id: c.id, title: c.title,
+        lessons: c.lessons.map((l) => ({
+          id: l.id, title: l.title, description: l.description || "", material: l.material || "",
+          status: l.status, published: l.status === "published",
+          audio: l.audio_key ? `/audio/${l.audio_key}` : null, audio_size: l.audio_size || 0, audio_type: l.audio_type,
+          duration: l.duration || 0, pass_percent: l.pass_percent ?? 70, updated_at: l.updated_at || 0,
+          questions: (l.questions || []).map((q, i) => ({ id: i + 1, ...q })),
+        })),
+      })),
+    };
+  }
+
+  // ---------- users ----------
+  async auth(request) {
+    const h = request.headers.get("authorization") || "";
+    const url = new URL(request.url);
+    const token = h.startsWith("Bearer ") ? h.slice(7).trim() : url.searchParams.get("t") || "";
+    if (!token || token.length > 200) return null;
+    const th = await sha256(token);
+    const row = this.sql.exec("SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?", th).toArray()[0];
+    if (!row) return null;
+    const t = nowS();
+    if (t - (row.last_active || 0) > 300) {
+      this.sql.exec("UPDATE users SET last_active = ? WHERE id = ?", t, row.id);
+      this.sql.exec("UPDATE sessions SET last_used = ? WHERE token_hash = ?", t, th);
+    }
+    return row;
+  }
+  async newSession(userId) {
+    const token = randHex(32);
+    const t = nowS();
+    this.sql.exec("INSERT INTO sessions (token_hash, user_id, created_at, last_used) VALUES (?, ?, ?, ?)", await sha256(token), userId, t, t);
+    return token;
+  }
+  publicUser(u) { return { id: u.id, username: u.username, name: u.name, avatar: u.avatar, created_at: u.created_at, last_active: u.last_active }; }
+  markActive(userId) {
+    const t = nowS();
+    this.sql.exec("INSERT OR IGNORE INTO activity (user_id, day) VALUES (?, ?)", userId, dayOf(t));
+    this.sql.exec("UPDATE users SET last_active = ? WHERE id = ?", t, userId);
+  }
+  getProgress(userId, lessonId) {
+    return this.sql.exec("SELECT * FROM progress WHERE user_id = ? AND lesson_id = ?", userId, lessonId).toArray()[0] || null;
+  }
+  ensureProgress(userId, lessonId) {
+    this.sql.exec("INSERT OR IGNORE INTO progress (user_id, lesson_id) VALUES (?, ?)", userId, lessonId);
+    return this.getProgress(userId, lessonId);
+  }
+
+  /** Server-side order of lessons inside each book and which ones this learner may open. */
+  lessonStates(db, userId) {
+    const rows = userId ? this.sql.exec("SELECT * FROM progress WHERE user_id = ?", userId).toArray() : [];
+    const prog = new Map(rows.map((r) => [r.lesson_id, r]));
+    const states = new Map();
+    for (const c of db.chapters) {
+      let prevDone = true;
+      for (const l of c.lessons) {
+        if (l.status === "hidden" || (l.status === "published" && !l.audio_key)) continue;
+        const p = prog.get(l.id);
+        const passed = !!p?.passed;
+        let state;
+        if (l.status === "locked") state = "closed";
+        else state = prevDone ? "open" : "locked";
+        states.set(l.id, { state, passed, p });
+        prevDone = state === "open" && passed;
+      }
+    }
+    return states;
+  }
+  stepsDone(l, p) {
+    const listened = !!p && p.listened_pct >= LISTEN_NEEDED;
+    const material = !(l.material || "").trim() || !!p?.material_read;
+    return { listened, material, quiz: !(l.questions || []).length || !!p?.passed };
+  }
+  maybeComplete(l, userId) {
+    const p = this.getProgress(userId, l.id);
+    if (!p || p.passed) return;
+    const s = this.stepsDone(l, p);
+    if (s.listened && s.material && !(l.questions || []).length) {
+      this.sql.exec("UPDATE progress SET passed = 1, best_score = 100, completed_at = ? WHERE user_id = ? AND lesson_id = ?", nowS(), userId, l.id);
     }
   }
 
-  if (path === "/api/admin/lessons" && method === "POST") {
-    const b = await body();
-    const title = String(b.title || "").trim();
-    const c = db.chapters.find((x) => x.id === Number(b.chapter_id));
-    if (!title) return err("Номи дарс холӣ аст");
-    if (!c) return err("Боб интихоб нашудааст");
-    const id = db.next_id++;
-    c.lessons.push({ id, title, description: String(b.description || ""), pass_percent: clampPct(b.pass_percent ?? 70),
-      published: false, audio_key: null, audio_size: 0, audio_type: "audio/mpeg", duration: 0, questions: [], updated_at: now });
-    return done(db, { id });
+  stats(db, userId) {
+    const total = [...this.lessonStates(db, null).values()].filter((s) => s.state !== "closed").length;
+    const board = this.board(db);
+    const i = board.findIndex((r) => r.id === userId);
+    const me = board[i] || { points: 0, completed: 0, active_days: 0 };
+    return {
+      points: me.points, rank: i >= 0 ? i + 1 : null, users: board.length,
+      completed: me.completed, total_lessons: total,
+      percent: total ? Math.round((me.completed / total) * 100) : 0,
+      active_days: me.active_days, avg_score: me.avg_score || 0,
+    };
   }
-  if ((m = path.match(/^\/api\/admin\/lessons\/(\d+)$/))) {
-    const id = Number(m[1]);
-    const f = findLesson(db, id);
-    if (!f) return err("Дарс ёфт нашуд", 404);
-    const l = f.lesson;
-    if (method === "PUT") {
+  /** Points: per completed lesson 100 + best test score (0–100); 10 per day with real study. */
+  board(db) {
+    const valid = new Set();
+    for (const c of db.chapters) for (const l of c.lessons) if (l.status !== "hidden") valid.add(l.id);
+    const ids = [...valid].join(",") || "0";
+    return this.sql.exec(`
+      SELECT u.id, u.name, u.avatar, u.username, u.created_at, u.last_active,
+        COALESCE(p.completed, 0) AS completed, COALESCE(p.score_sum, 0) AS score_sum, COALESCE(p.avg_score, 0) AS avg_score,
+        COALESCE(a.days, 0) AS active_days,
+        COALESCE(p.completed, 0) * 100 + COALESCE(p.score_sum, 0) + COALESCE(a.days, 0) * 10 AS points
+      FROM users u
+      LEFT JOIN (SELECT user_id, COUNT(*) AS completed, SUM(best_score) AS score_sum, ROUND(AVG(best_score)) AS avg_score
+                 FROM progress WHERE passed = 1 AND lesson_id IN (${ids}) GROUP BY user_id) p ON p.user_id = u.id
+      LEFT JOIN (SELECT user_id, COUNT(*) AS days FROM activity GROUP BY user_id) a ON a.user_id = u.id
+      ORDER BY points DESC, completed DESC, u.created_at ASC`).toArray();
+  }
+  history(db, userId, limit = 30) {
+    const titles = new Map();
+    for (const c of db.chapters) for (const l of c.lessons) titles.set(l.id, { title: l.title, book: c.title });
+    return this.sql.exec("SELECT * FROM attempts WHERE user_id = ? ORDER BY created_at DESC LIMIT ?", userId, limit).toArray()
+      .map((a) => ({ ...a, passed: !!a.passed, lesson: titles.get(a.lesson_id)?.title || "—", book: titles.get(a.lesson_id)?.book || "" }));
+  }
+
+  // ---------- audio ----------
+  async serveAudio(request, key) {
+    const range = request.headers.get("range");
+    const obj = await this.env.AUDIO.get(key, range ? { range: request.headers } : undefined);
+    if (!obj) return new Response("Not found", { status: 404, headers: CORS });
+    const headers = new Headers(CORS);
+    obj.writeHttpMetadata(headers);
+    headers.set("etag", obj.httpEtag);
+    headers.set("accept-ranges", "bytes");
+    headers.set("cache-control", "private, max-age=86400");
+    if (range && obj.range) {
+      const offset = obj.range.offset ?? 0;
+      const length = obj.range.length ?? obj.size - offset;
+      headers.set("content-range", `bytes ${offset}-${offset + length - 1}/${obj.size}`);
+      headers.set("content-length", String(length));
+      return new Response(obj.body, { status: 206, headers });
+    }
+    headers.set("content-length", String(obj.size));
+    return new Response(obj.body, { status: 200, headers });
+  }
+
+  // ---------- request router ----------
+  async fetch(request) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const method = request.method;
+    try {
+      if (path.startsWith("/api/admin/")) return await this.admin(request, path);
+      if (path.startsWith("/audio/")) {
+        const key = decodeURIComponent(path.slice(7));
+        if (!/^[\w.-]+$/.test(key)) return err("Нодуруст");
+        const db = await this.readDb();
+        const isAdmin = await this.isAdmin(request, false);
+        if (!isAdmin) {
+          const u = await this.auth(request);
+          if (!u) return err("Аввал ворид шавед", 401);
+          let lesson = null;
+          for (const c of db.chapters) for (const l of c.lessons) if (l.audio_key === key) lesson = l;
+          if (!lesson) return err("Ёфт нашуд", 404);
+          if (this.lessonStates(db, u.id).get(lesson.id)?.state !== "open") return err("Ин дарс ҳанӯз қулф аст", 403);
+        }
+        return await this.serveAudio(request, key);
+      }
+      if (path === "/api/content") return err("Барномаро нав кунед", 410);
+      return await this.learner(request, path, method);
+    } catch (e) {
+      console.error(e);
+      return err("Хатои сервер: " + (e?.message || e), 500);
+    }
+  }
+
+  async learner(request, path, method) {
+    const body = async () => { try { return await request.json(); } catch { return {}; } };
+    const t = nowS();
+    let m;
+
+    if (path === "/api/auth/register" && method === "POST") {
+      const db = await this.readDb();
+      if (db.registration_open === false) return err("Сабти ном ҳозир баста аст");
       const b = await body();
-      if (b.questions !== undefined) {
-        try { l.questions = cleanQuestions(b.questions); } catch (e) { return err(e.message); }
+      const name = String(b.name || "").trim().slice(0, 40);
+      const username = String(b.username || "").trim().toLowerCase();
+      const password = String(b.password || "");
+      const avatar = AVATARS.includes(b.avatar) ? b.avatar : "a1";
+      if (name.length < 2) return err("Номи худро нависед");
+      if (!/^[\p{L}\p{N}_.]{3,30}$/u.test(username)) return err("Логин бояд 3–30 ҳарф ё рақам бошад, бе фосила");
+      if (password.length < 6) return err("Парол бояд камаш 6 аломат бошад");
+      if (this.sql.exec("SELECT id FROM users WHERE username = ?", username).toArray().length) return err("Ин логин аллакай банд аст");
+      const salt = randHex(16);
+      const hash = await hashPassword(password, salt);
+      const id = this.sql.exec("INSERT INTO users (username, name, avatar, pass_hash, pass_salt, created_at, last_active) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
+        username, name, avatar, hash, salt, t, t).one().id;
+      const token = await this.newSession(id);
+      return json({ token, user: this.publicUser(this.sql.exec("SELECT * FROM users WHERE id = ?", id).one()) });
+    }
+    if (path === "/api/auth/login" && method === "POST") {
+      const b = await body();
+      const username = String(b.username || "").trim().toLowerCase();
+      const u = this.sql.exec("SELECT * FROM users WHERE username = ?", username).toArray()[0];
+      if (!u) return err("Логин ё парол нодуруст аст", 401);
+      if (u.locked_until > t) return err(`Аз ҳад зиёд кӯшиш шуд. Пас аз ${Math.ceil((u.locked_until - t) / 60)} дақиқа боз кӯшиш кунед`, 429);
+      if (!safeEqual(await hashPassword(String(b.password || ""), u.pass_salt), u.pass_hash)) {
+        const failed = u.failed + 1;
+        this.sql.exec("UPDATE users SET failed = ?, locked_until = ? WHERE id = ?", failed >= 5 ? 0 : failed, failed >= 5 ? t + 900 : 0, u.id);
+        return err("Логин ё парол нодуруст аст", 401);
       }
-      if (b.title !== undefined && String(b.title).trim()) l.title = String(b.title).trim();
-      if (b.description !== undefined) l.description = String(b.description);
-      if (b.pass_percent !== undefined) l.pass_percent = clampPct(b.pass_percent);
-      if (b.published !== undefined) {
-        if (b.published && !l.audio_key) return err("Аввал аудиоро бор кунед");
-        l.published = !!b.published;
+      this.sql.exec("UPDATE users SET failed = 0, locked_until = 0, last_active = ? WHERE id = ?", t, u.id);
+      return json({ token: await this.newSession(u.id), user: this.publicUser(u) });
+    }
+
+    const u = await this.auth(request);
+    if (!u) return err("Аввал ворид шавед", 401);
+    const db = await this.readDb();
+
+    if (path === "/api/auth/logout" && method === "POST") {
+      const h = request.headers.get("authorization") || "";
+      if (h.startsWith("Bearer ")) this.sql.exec("DELETE FROM sessions WHERE token_hash = ?", await sha256(h.slice(7).trim()));
+      return json({ ok: true });
+    }
+    if (path === "/api/me" && method === "GET") {
+      const days = this.sql.exec("SELECT day FROM activity WHERE user_id = ? ORDER BY day DESC LIMIT 60", u.id).toArray().map((r) => r.day);
+      return json({ user: this.publicUser(u), stats: this.stats(db, u.id), history: this.history(db, u.id), recent_days: days });
+    }
+    if (path === "/api/me" && method === "PUT") {
+      const b = await body();
+      if (b.name !== undefined) {
+        const name = String(b.name).trim().slice(0, 40);
+        if (name.length < 2) return err("Номи худро нависед");
+        this.sql.exec("UPDATE users SET name = ? WHERE id = ?", name, u.id);
       }
-      const target = Number(b.chapter_id);
-      if (target && target !== f.chapter.id) {
-        const c2 = db.chapters.find((x) => x.id === target);
-        if (c2) { f.chapter.lessons.splice(f.index, 1); c2.lessons.push(l); }
+      if (b.avatar !== undefined && AVATARS.includes(b.avatar)) this.sql.exec("UPDATE users SET avatar = ? WHERE id = ?", b.avatar, u.id);
+      if (b.new_password !== undefined) {
+        if (!safeEqual(await hashPassword(String(b.old_password || ""), u.pass_salt), u.pass_hash)) return err("Пароли кӯҳна нодуруст аст");
+        if (String(b.new_password).length < 6) return err("Парол бояд камаш 6 аломат бошад");
+        const salt = randHex(16);
+        this.sql.exec("UPDATE users SET pass_hash = ?, pass_salt = ? WHERE id = ?", await hashPassword(String(b.new_password), salt), salt, u.id);
       }
-      l.updated_at = now;
-      return done(db);
+      return json({ ok: true, user: this.publicUser(this.sql.exec("SELECT * FROM users WHERE id = ?", u.id).one()) });
     }
-    if (method === "DELETE") {
-      if (l.audio_key) await env.AUDIO.delete(l.audio_key);
-      f.chapter.lessons.splice(f.index, 1);
-      return done(db);
+    if (path === "/api/leaderboard" && method === "GET") {
+      const board = this.board(db);
+      const rows = board.map((r, i) => ({ rank: i + 1, id: r.id, name: r.name, avatar: r.avatar, points: r.points, completed: r.completed, active_days: r.active_days, me: r.id === u.id }));
+      return json({ top: rows.slice(0, 100), me: rows.find((r) => r.me) || null, users: rows.length });
     }
-  }
-  if ((m = path.match(/^\/api\/admin\/lessons\/(\d+)\/audio$/)) && method === "PUT") {
-    const id = Number(m[1]);
-    const f = findLesson(db, id);
-    if (!f) return err("Дарс ёфт нашуд", 404);
-    const type = (request.headers.get("content-type") || "audio/mpeg").split(";")[0].trim();
-    if (!type.startsWith("audio/") && type !== "video/mp4") return err("Танҳо файли аудио");
-    const size = Number(request.headers.get("content-length") || 0);
-    if (!size) return err("Файл холӣ аст");
-    const audioType = type === "video/mp4" ? "audio/mp4" : type;
-    const key = `lesson-${id}-${Date.now().toString(36)}.${EXT[audioType] || "mp3"}`;
-    await env.AUDIO.put(key, request.body, { httpMetadata: { contentType: audioType } });
-    const old = f.lesson.audio_key;
-    Object.assign(f.lesson, {
-      audio_key: key, audio_size: size, audio_type: audioType,
-      duration: Math.max(0, Math.round(Number(request.headers.get("x-duration") || 0))), updated_at: now,
-    });
-    const res = await done(db, { audio: `/audio/${key}` });
-    if (old) await env.AUDIO.delete(old);
-    return res;
-  }
-  if ((m = path.match(/^\/api\/admin\/lessons\/(\d+)\/questions$/)) && method === "PUT") {
-    const f = findLesson(db, Number(m[1]));
-    if (!f) return err("Дарс ёфт нашуд", 404);
-    try { f.lesson.questions = cleanQuestions(await body()); } catch (e) { return err(e.message); }
-    f.lesson.updated_at = now;
-    return done(db, { count: f.lesson.questions.length });
-  }
-  if (path === "/api/admin/reorder" && method === "POST") {
-    const b = await body();
-    if (Array.isArray(b.chapters)) {
-      const order = b.chapters.map(Number);
-      db.chapters.sort((a, z) => order.indexOf(a.id) - order.indexOf(z.id));
-      return done(db);
+    if (path === "/api/books" && method === "GET") {
+      const states = this.lessonStates(db, u.id);
+      const books = db.chapters.map((c) => ({
+        id: c.id, title: c.title,
+        lessons: c.lessons.filter((l) => states.has(l.id)).map((l) => {
+          const s = states.get(l.id);
+          const p = s.p;
+          return {
+            id: l.id, title: l.title, description: l.description || "", duration: l.duration || 0,
+            audio: l.audio_key ? `/audio/${l.audio_key}` : null, audio_size: l.audio_size || 0, audio_type: l.audio_type || "audio/mpeg",
+            has_material: !!(l.material || "").trim(), questions: (l.questions || []).length, pass_percent: l.pass_percent ?? 70,
+            state: s.state, passed: s.passed, listened: Math.round((p?.listened_pct || 0) * 100), pos: p?.pos || 0,
+            material_read: !!p?.material_read, best: p?.best_score || 0, attempts: p?.attempts || 0, updated_at: l.updated_at || 0,
+          };
+        }),
+      }));
+      return json({ app_title: db.app_title, version: db.version, books, listen_needed: Math.round(LISTEN_NEEDED * 100) });
     }
-    if (Array.isArray(b.lessons)) {
-      const order = b.lessons.map(Number);
-      for (const c of db.chapters)
-        if (c.lessons.some((l) => order.includes(l.id)))
-          c.lessons.sort((a, z) => order.indexOf(a.id) - order.indexOf(z.id));
-      return done(db);
+
+    if ((m = path.match(/^\/api\/lessons\/(\d+)(?:\/(listen|material|quiz))?$/))) {
+      const id = Number(m[1]);
+      const f = this.findLesson(db, id);
+      const s = this.lessonStates(db, u.id).get(id);
+      if (!f || !s) return err("Дарс ёфт нашуд", 404);
+      if (s.state === "closed") return err("Ин дарс ҳозир баста аст");
+      if (s.state !== "open") return err("Аввал тести дарси пешинаро супоред 🔒", 403);
+      const l = f.lesson;
+      const action = m[2];
+
+      if (!action && method === "GET") {
+        const p = this.getProgress(u.id, id);
+        const steps = this.stepsDone(l, p);
+        return json({
+          id: l.id, title: l.title, book: f.chapter.title, description: l.description || "", duration: l.duration || 0,
+          material: steps.listened ? (l.material || "") : "", has_material: !!(l.material || "").trim(),
+          questions: steps.listened && steps.material ? (l.questions || []).map((q) => ({ text: q.text, options: q.options })) : [],
+          question_count: (l.questions || []).length, pass_percent: l.pass_percent ?? 70,
+          progress: { listened: Math.round((p?.listened_pct || 0) * 100), pos: p?.pos || 0, material_read: !!p?.material_read,
+            passed: !!p?.passed, best: p?.best_score || 0, attempts: p?.attempts || 0 },
+          steps, listen_needed: Math.round(LISTEN_NEEDED * 100),
+        });
+      }
+
+      if (action === "listen" && method === "POST") {
+        const b = await body();
+        const dur = l.duration || 0;
+        if (!dur) return json({ ok: true, listened: 0 });
+        const p = this.ensureProgress(u.id, id);
+        const from = Math.max(0, Number(b.from) || 0), to = Math.min(dur, Number(b.to) || 0);
+        const pos = Math.max(0, Math.min(dur, Number(b.pos) || to));
+        const elapsed = p.last_hb ? t - p.last_hb : 30;
+        const allowed = Math.min(75, elapsed * 2.2 + 4); // at most ~2× speed of real time
+        const n = Math.ceil(dur / BUCKET);
+        let buckets = (p.buckets || "").padEnd(n, "0").slice(0, n).split("");
+        let credited = 0;
+        if (to > from && to - from <= allowed) {
+          for (let k = Math.floor(from / BUCKET); k <= Math.floor(Math.max(from, to - 0.5) / BUCKET) && k < n; k++) buckets[k] = "1";
+          credited = to - from;
+        }
+        const heard = buckets.filter((x) => x === "1").length;
+        const pct = heard / n;
+        this.sql.exec("UPDATE progress SET buckets = ?, listened_pct = ?, pos = ?, last_hb = ? WHERE user_id = ? AND lesson_id = ?",
+          buckets.join(""), pct, pos, t, u.id, id);
+        if (credited >= 5) this.markActive(u.id);
+        this.maybeComplete(l, u.id);
+        const after = this.getProgress(u.id, id);
+        return json({ ok: true, listened: Math.round(pct * 100), done: pct >= LISTEN_NEEDED, passed: !!after.passed });
+      }
+
+      if (action === "material" && method === "POST") {
+        const p = this.getProgress(u.id, id);
+        if (!this.stepsDone(l, p).listened) return err("Аввал аудиоро то охир гӯш кунед");
+        this.sql.exec("UPDATE progress SET material_read = 1 WHERE user_id = ? AND lesson_id = ?", u.id, id);
+        this.markActive(u.id);
+        this.maybeComplete(l, u.id);
+        const after = this.getProgress(u.id, id);
+        return json({ ok: true, passed: !!after.passed,
+          questions: (l.questions || []).map((q) => ({ text: q.text, options: q.options })) });
+      }
+
+      if (action === "quiz" && method === "POST") {
+        const p = this.getProgress(u.id, id);
+        const steps = this.stepsDone(l, p);
+        if (!steps.listened) return err("Аввал аудиоро то охир гӯш кунед");
+        if (!steps.material) return err("Аввал маводи дарсро хонед");
+        const qs = l.questions || [];
+        if (!qs.length) return err("Ин дарс тест надорад");
+        const b = await body();
+        const answers = Array.isArray(b.answers) ? b.answers.map((x) => (x === null || x === undefined ? -1 : Number(x))) : [];
+        const results = qs.map((q, i) => answers[i] === q.correct);
+        const correct = results.filter(Boolean).length;
+        const percent = Math.round((correct / qs.length) * 100);
+        const pass = l.pass_percent ?? 70;
+        const ok = percent >= pass;
+        this.sql.exec("INSERT INTO attempts (user_id, lesson_id, correct, total, percent, passed, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+          u.id, id, correct, qs.length, percent, ok ? 1 : 0, t);
+        const wasPassed = !!p.passed;
+        this.sql.exec(`UPDATE progress SET attempts = attempts + 1, best_score = MAX(best_score, ?),
+            passed = CASE WHEN ? THEN 1 ELSE passed END, completed_at = CASE WHEN ? AND passed = 0 THEN ? ELSE completed_at END
+            WHERE user_id = ? AND lesson_id = ?`, percent, ok ? 1 : 0, ok ? 1 : 0, t, u.id, id);
+        this.markActive(u.id);
+        let next = null;
+        if (ok) {
+          const states = this.lessonStates(db, u.id);
+          const i = f.chapter.lessons.indexOf(l);
+          const n = f.chapter.lessons.slice(i + 1).find((x) => states.has(x.id));
+          if (n && states.get(n.id).state === "open") next = { id: n.id, title: n.title };
+        }
+        // Only right/wrong is returned, never the right option, so a retry still tests knowledge.
+        return json({ correct, total: qs.length, percent, pass_percent: pass, passed: ok, first_pass: ok && !wasPassed, results, next });
+      }
     }
-    return err("Формати нодуруст");
+    return err("Ёфт нашуд", 404);
   }
-  return err("Ёфт нашуд", 404);
+
+  // ---------- admin ----------
+  async isAdmin(request, countFailure = true) {
+    const key = request.headers.get("x-admin-key");
+    if (!key || !this.env.ADMIN_PASSWORD) return false;
+    const ip = request.headers.get("cf-connecting-ip") || "local";
+    const t = nowS();
+    const row = this.sql.exec("SELECT * FROM admin_fail WHERE ip = ?", ip).toArray()[0];
+    if (row && row.until > t) return "blocked";
+    if (safeEqual(key, this.env.ADMIN_PASSWORD)) {
+      if (row) this.sql.exec("DELETE FROM admin_fail WHERE ip = ?", ip);
+      return true;
+    }
+    if (countFailure) {
+      const count = (row?.count || 0) + 1;
+      this.sql.exec("INSERT INTO admin_fail (ip, count, until) VALUES (?, ?, ?) ON CONFLICT(ip) DO UPDATE SET count = excluded.count, until = excluded.until",
+        ip, count >= 8 ? 0 : count, count >= 8 ? t + 900 : 0);
+    }
+    return false;
+  }
+
+  async admin(request, path) {
+    const ok = await this.isAdmin(request);
+    if (ok === "blocked") return err("Аз ҳад зиёд кӯшиш шуд. Пас аз 15 дақиқа боз кӯшиш кунед", 429);
+    if (ok !== true) return err("Пароли нодуруст", 401);
+
+    const method = request.method;
+    const now = nowS();
+    const body = async () => { try { return await request.json(); } catch { return {}; } };
+    const db = await this.readDb();
+    const done = async (extra = {}) => json({ ok: true, ...extra, content: this.adminShape(await this.writeDb(db)) });
+    let m;
+
+    if (path === "/api/admin/login" && method === "POST") return json({ ok: true });
+    if (path === "/api/admin/content" && method === "GET") return json(this.adminShape(db));
+
+    if (path === "/api/admin/settings" && method === "PUT") {
+      const b = await body();
+      if (b.app_title !== undefined) {
+        const t = String(b.app_title || "").trim();
+        if (!t) return err("Ном холӣ аст");
+        db.app_title = t;
+      }
+      if (b.registration_open !== undefined) db.registration_open = !!b.registration_open;
+      return done();
+    }
+
+    // books
+    if (path === "/api/admin/chapters" && method === "POST") {
+      const title = String((await body()).title || "").trim();
+      if (!title) return err("Номи китоб холӣ аст");
+      const id = db.next_id++;
+      db.chapters.push({ id, title, lessons: [] });
+      return done({ id });
+    }
+    if ((m = path.match(/^\/api\/admin\/chapters\/(\d+)$/))) {
+      const id = Number(m[1]);
+      const c = db.chapters.find((x) => x.id === id);
+      if (!c) return err("Китоб ёфт нашуд", 404);
+      if (method === "PUT") {
+        const title = String((await body()).title || "").trim();
+        if (!title) return err("Номи китоб холӣ аст");
+        c.title = title;
+        return done();
+      }
+      if (method === "DELETE") {
+        for (const l of c.lessons) if (l.audio_key) await this.env.AUDIO.delete(l.audio_key);
+        db.chapters = db.chapters.filter((x) => x.id !== id);
+        return done();
+      }
+    }
+
+    // lessons
+    if (path === "/api/admin/lessons" && method === "POST") {
+      const b = await body();
+      const title = String(b.title || "").trim();
+      const c = db.chapters.find((x) => x.id === Number(b.chapter_id));
+      if (!title) return err("Номи дарс холӣ аст");
+      if (!c) return err("Китоб интихоб нашудааст");
+      const id = db.next_id++;
+      c.lessons.push({ id, title, description: String(b.description || ""), material: "", status: "hidden",
+        pass_percent: clampPct(b.pass_percent ?? 70), audio_key: null, audio_size: 0, audio_type: "audio/mpeg", duration: 0, questions: [], updated_at: now });
+      return done({ id });
+    }
+    if ((m = path.match(/^\/api\/admin\/lessons\/(\d+)$/))) {
+      const id = Number(m[1]);
+      const f = this.findLesson(db, id);
+      if (!f) return err("Дарс ёфт нашуд", 404);
+      const l = f.lesson;
+      if (method === "PUT") {
+        const b = await body();
+        if (b.questions !== undefined) {
+          try { l.questions = cleanQuestions(b.questions); } catch (e) { return err(e.message); }
+        }
+        if (b.title !== undefined && String(b.title).trim()) l.title = String(b.title).trim();
+        if (b.description !== undefined) l.description = String(b.description);
+        if (b.material !== undefined) l.material = String(b.material).slice(0, 50000);
+        if (b.pass_percent !== undefined) l.pass_percent = clampPct(b.pass_percent);
+        let status = b.status;
+        if (status === undefined && b.published !== undefined) status = b.published ? "published" : "hidden";
+        if (status !== undefined) {
+          if (!STATUSES.includes(status)) return err("Ҳолати нодуруст");
+          if (status === "published" && !l.audio_key) return err("Аввал аудиоро бор кунед");
+          l.status = status;
+        }
+        const target = Number(b.chapter_id);
+        if (target && target !== f.chapter.id) {
+          const c2 = db.chapters.find((x) => x.id === target);
+          if (c2) { f.chapter.lessons.splice(f.index, 1); c2.lessons.push(l); }
+        }
+        l.updated_at = now;
+        return done();
+      }
+      if (method === "DELETE") {
+        if (l.audio_key) await this.env.AUDIO.delete(l.audio_key);
+        f.chapter.lessons.splice(f.index, 1);
+        return done();
+      }
+    }
+    if ((m = path.match(/^\/api\/admin\/lessons\/(\d+)\/audio$/)) && method === "PUT") {
+      const id = Number(m[1]);
+      const f = this.findLesson(db, id);
+      if (!f) return err("Дарс ёфт нашуд", 404);
+      const type = (request.headers.get("content-type") || "audio/mpeg").split(";")[0].trim();
+      if (!type.startsWith("audio/") && type !== "video/mp4") return err("Танҳо файли аудио");
+      const size = Number(request.headers.get("content-length") || 0);
+      if (!size) return err("Файл холӣ аст");
+      const audioType = type === "video/mp4" ? "audio/mp4" : type;
+      const key = `lesson-${id}-${Date.now().toString(36)}.${EXT[audioType] || "mp3"}`;
+      await this.env.AUDIO.put(key, request.body, { httpMetadata: { contentType: audioType } });
+      const old = f.lesson.audio_key;
+      const oldDur = f.lesson.duration;
+      Object.assign(f.lesson, {
+        audio_key: key, audio_size: size, audio_type: audioType,
+        duration: Math.max(0, Math.round(Number(request.headers.get("x-duration") || 0))), updated_at: now,
+      });
+      // a new recording means listening must be done again (but tests already passed stay passed)
+      if (oldDur !== f.lesson.duration) this.sql.exec("UPDATE progress SET buckets = '', listened_pct = CASE WHEN passed = 1 THEN listened_pct ELSE 0 END, pos = 0 WHERE lesson_id = ?", id);
+      const res = await done({ audio: `/audio/${key}` });
+      if (old) await this.env.AUDIO.delete(old);
+      return res;
+    }
+    if ((m = path.match(/^\/api\/admin\/lessons\/(\d+)\/questions$/)) && method === "PUT") {
+      const f = this.findLesson(db, Number(m[1]));
+      if (!f) return err("Дарс ёфт нашуд", 404);
+      try { f.lesson.questions = cleanQuestions(await body()); } catch (e) { return err(e.message); }
+      f.lesson.updated_at = now;
+      return done({ count: f.lesson.questions.length });
+    }
+    if (path === "/api/admin/reorder" && method === "POST") {
+      const b = await body();
+      if (Array.isArray(b.chapters)) {
+        const order = b.chapters.map(Number);
+        db.chapters.sort((a, z) => order.indexOf(a.id) - order.indexOf(z.id));
+        return done();
+      }
+      if (Array.isArray(b.lessons)) {
+        const order = b.lessons.map(Number);
+        for (const c of db.chapters)
+          if (c.lessons.some((l) => order.includes(l.id)))
+            c.lessons.sort((a, z) => order.indexOf(a.id) - order.indexOf(z.id));
+        return done();
+      }
+      return err("Формати нодуруст");
+    }
+
+    // users, progress, rating
+    if ((path === "/api/admin/users" || path === "/api/admin/leaderboard") && method === "GET") {
+      const total = [...this.lessonStates(db, null).values()].filter((s) => s.state !== "closed").length;
+      const rows = this.board(db).map((r, i) => ({
+        rank: i + 1, id: r.id, name: r.name, username: r.username, avatar: r.avatar, points: r.points,
+        completed: r.completed, avg_score: r.avg_score, active_days: r.active_days, created_at: r.created_at, last_active: r.last_active,
+        percent: total ? Math.round((r.completed / total) * 100) : 0,
+      }));
+      return json({ users: rows, total_lessons: total });
+    }
+    if ((m = path.match(/^\/api\/admin\/users\/(\d+)(?:\/(password))?$/))) {
+      const id = Number(m[1]);
+      const u = this.sql.exec("SELECT * FROM users WHERE id = ?", id).toArray()[0];
+      if (!u) return err("Корбар ёфт нашуд", 404);
+      if (!m[2] && method === "GET") {
+        const states = this.lessonStates(db, id);
+        const lessons = [];
+        for (const c of db.chapters) for (const l of c.lessons) {
+          const s = states.get(l.id);
+          if (!s) continue;
+          const p = s.p;
+          lessons.push({ id: l.id, title: l.title, book: c.title, state: s.state, listened: Math.round((p?.listened_pct || 0) * 100),
+            material_read: !!p?.material_read, passed: !!p?.passed, best: p?.best_score || 0, attempts: p?.attempts || 0 });
+        }
+        return json({ user: this.publicUser(u), stats: this.stats(db, id), lessons, history: this.history(db, id, 100) });
+      }
+      if (m[2] === "password" && method === "POST") {
+        const pw = String((await body()).password || "");
+        if (pw.length < 6) return err("Парол бояд камаш 6 аломат бошад");
+        const salt = randHex(16);
+        this.sql.exec("UPDATE users SET pass_hash = ?, pass_salt = ?, failed = 0, locked_until = 0 WHERE id = ?", await hashPassword(pw, salt), salt, id);
+        this.sql.exec("DELETE FROM sessions WHERE user_id = ?", id);
+        return json({ ok: true });
+      }
+      if (!m[2] && method === "DELETE") {
+        for (const tbl of ["sessions", "progress", "attempts", "activity"]) this.sql.exec(`DELETE FROM ${tbl} WHERE user_id = ?`, id);
+        this.sql.exec("DELETE FROM users WHERE id = ?", id);
+        return json({ ok: true });
+      }
+    }
+    return err("Ёфт нашуд", 404);
+  }
 }
 
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
-    try {
-      if (path === "/api/content" && request.method === "GET")
-        return json(shape(await readDb(env), false), 200, { "cache-control": "public, max-age=30" });
-      if (path.startsWith("/audio/") && (request.method === "GET" || request.method === "HEAD")) {
-        const key = decodeURIComponent(path.slice(7));
-        if (!/^[\w.-]+$/.test(key)) return err("Нодуруст");
-        return serveAudio(request, env, key);
-      }
-      if (path.startsWith("/api/admin/")) return await admin(request, env, path);
-      if (path.startsWith("/api/")) return err("Ёфт нашуд", 404);
-      return env.ASSETS.fetch(request);
-    } catch (e) {
-      console.error(e);
-      return err("Хатои сервер: " + (e?.message || e), 500);
+    if (path.startsWith("/api/") || path.startsWith("/audio/")) {
+      return env.STORE.get(env.STORE.idFromName("main")).fetch(request);
     }
+    return env.ASSETS.fetch(request);
   },
 };
