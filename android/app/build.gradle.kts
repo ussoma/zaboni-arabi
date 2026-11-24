@@ -10,7 +10,7 @@ plugins {
 fun prop(name: String, def: String) = (project.findProperty(name) as String?)?.takeIf { it.isNotBlank() } ?: def
 val serverUrl = prop("SERVER_URL", "https://arabic-lessons.ussoma.workers.dev").trimEnd('/')
 val appId = prop("APP_ID", "tj.ussoma.arabi")
-val appName = prop("APP_NAME", "Дарсҳои арабӣ")
+val appName = prop("APP_NAME", "Забони Арабӣ")
 val keystore = System.getenv("KEYSTORE_FILE")
 
 android {

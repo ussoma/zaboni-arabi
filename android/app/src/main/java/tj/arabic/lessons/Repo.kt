@@ -9,130 +9,263 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class Question(val text: String, val options: List<String>, val correct: Int)
+// ---------- models ----------
+data class User(val id: Int, val username: String, val name: String, val avatar: String, val lastActive: Long)
 
-data class Lesson(
-    val id: Int,
-    val title: String,
-    val description: String,
-    val audio: String?,
-    val audioSize: Long,
-    val duration: Int,
-    val passPercent: Int,
-    val questions: List<Question>,
-    val chapterTitle: String,
+data class Stats(
+    val points: Int, val rank: Int?, val users: Int, val completed: Int, val totalLessons: Int,
+    val percent: Int, val activeDays: Int, val avgScore: Int,
+)
+
+data class HistoryItem(val lesson: String, val book: String, val correct: Int, val total: Int, val percent: Int, val passed: Boolean, val createdAt: Long)
+
+data class Me(val user: User, val stats: Stats, val history: List<HistoryItem>)
+
+data class LessonItem(
+    val id: Int, val title: String, val description: String, val duration: Int, val audio: String?, val audioSize: Long,
+    val hasMaterial: Boolean, val questions: Int, val passPercent: Int, val state: String, val passed: Boolean,
+    val listened: Int, val pos: Double, val materialRead: Boolean, val best: Int, val attempts: Int,
 ) {
-    /** Name of the local file. It changes when the admin replaces the audio, so a new file is fetched. */
     val fileName: String get() = audio?.substringAfterLast('/') ?: "lesson-$id"
+    val open: Boolean get() = state == "open"
 }
 
-data class Chapter(val id: Int, val title: String, val lessons: List<Lesson>)
-
-data class Content(val appTitle: String, val version: Int, val chapters: List<Chapter>) {
-    val allLessons: List<Lesson> = chapters.flatMap { it.lessons }
-
-    companion object {
-        fun parse(txt: String): Content {
-            val o = JSONObject(txt)
-            val chs = o.getJSONArray("chapters")
-            val chapters = (0 until chs.length()).map { i ->
-                val c = chs.getJSONObject(i)
-                val ct = c.getString("title")
-                val ls = c.getJSONArray("lessons")
-                Chapter(c.getInt("id"), ct, (0 until ls.length()).map { j ->
-                    val l = ls.getJSONObject(j)
-                    val qs = l.optJSONArray("questions")
-                    Lesson(
-                        id = l.getInt("id"),
-                        title = l.getString("title"),
-                        description = l.optString("description", ""),
-                        audio = if (l.isNull("audio")) null else l.getString("audio"),
-                        audioSize = l.optLong("audio_size"),
-                        duration = l.optInt("duration"),
-                        passPercent = l.optInt("pass_percent", 70),
-                        questions = if (qs == null) emptyList() else (0 until qs.length()).map { k ->
-                            val q = qs.getJSONObject(k)
-                            val op = q.getJSONArray("options")
-                            Question(q.getString("text"), (0 until op.length()).map { op.getString(it) }, q.getInt("correct"))
-                        },
-                        chapterTitle = ct,
-                    )
-                })
-            }
-            return Content(o.optString("app_title", "Дарсҳои арабӣ"), o.optInt("version"), chapters)
-        }
-    }
+data class Book(val id: Int, val title: String, val lessons: List<LessonItem>)
+data class Books(val appTitle: String, val books: List<Book>) {
+    val all: List<LessonItem> get() = books.flatMap { it.lessons }
 }
 
-/** Content, downloads and learner progress. Everything is kept on the phone. */
+data class Question(val text: String, val options: List<String>)
+
+data class LessonDetail(
+    val id: Int, val title: String, val book: String, val duration: Int, val material: String, val hasMaterial: Boolean,
+    val questions: List<Question>, val questionCount: Int, val passPercent: Int, val listenNeeded: Int,
+    val listened: Int, val pos: Double, val materialRead: Boolean, val passed: Boolean, val best: Int, val attempts: Int,
+    val stepListened: Boolean, val stepMaterial: Boolean,
+)
+
+data class QuizResult(
+    val correct: Int, val total: Int, val percent: Int, val passPercent: Int, val passed: Boolean,
+    val results: List<Boolean>, val nextId: Int?, val nextTitle: String?,
+)
+
+data class LeaderRow(val rank: Int, val id: Int, val name: String, val avatar: String, val points: Int, val completed: Int, val activeDays: Int, val me: Boolean)
+data class Leaderboard(val top: List<LeaderRow>, val me: LeaderRow?, val users: Int)
+
+class ApiException(message: String, val code: Int) : Exception(message)
+
+val AVATARS = linkedMapOf(
+    "a1" to "🦁", "a2" to "🐯", "a3" to "🦊", "a4" to "🐻", "a5" to "🐼", "a6" to "🐨", "a7" to "🐸", "a8" to "🦉",
+    "a9" to "🦅", "a10" to "🐬", "a11" to "🐎", "a12" to "🐪", "a13" to "🌙", "a14" to "⭐", "a15" to "📚", "a16" to "🌴",
+)
+fun avatar(key: String?) = AVATARS[key] ?: "🙂"
+
+private fun JSONObject.list(name: String): List<JSONObject> {
+    val a = optJSONArray(name) ?: return emptyList()
+    return (0 until a.length()).map { a.getJSONObject(it) }
+}
+
+private fun parseUser(o: JSONObject) = User(o.getInt("id"), o.getString("username"), o.getString("name"), o.optString("avatar", "a1"), o.optLong("last_active"))
+
+private fun parseBooks(o: JSONObject) = Books(
+    o.optString("app_title", "Забони Арабӣ"),
+    o.list("books").map { b ->
+        Book(b.getInt("id"), b.getString("title"), b.list("lessons").map { l ->
+            LessonItem(
+                id = l.getInt("id"), title = l.getString("title"), description = l.optString("description"),
+                duration = l.optInt("duration"), audio = if (l.isNull("audio")) null else l.optString("audio"),
+                audioSize = l.optLong("audio_size"), hasMaterial = l.optBoolean("has_material"), questions = l.optInt("questions"),
+                passPercent = l.optInt("pass_percent", 70), state = l.optString("state", "locked"), passed = l.optBoolean("passed"),
+                listened = l.optInt("listened"), pos = l.optDouble("pos", 0.0), materialRead = l.optBoolean("material_read"),
+                best = l.optInt("best"), attempts = l.optInt("attempts"),
+            )
+        })
+    },
+)
+
+private fun parseLesson(o: JSONObject): LessonDetail {
+    val p = o.getJSONObject("progress")
+    val s = o.getJSONObject("steps")
+    return LessonDetail(
+        id = o.getInt("id"), title = o.getString("title"), book = o.optString("book"), duration = o.optInt("duration"),
+        material = o.optString("material"), hasMaterial = o.optBoolean("has_material"),
+        questions = o.list("questions").map { q ->
+            val op = q.getJSONArray("options"); Question(q.getString("text"), (0 until op.length()).map { op.getString(it) })
+        },
+        questionCount = o.optInt("question_count"), passPercent = o.optInt("pass_percent", 70), listenNeeded = o.optInt("listen_needed", 90),
+        listened = p.optInt("listened"), pos = p.optDouble("pos", 0.0), materialRead = p.optBoolean("material_read"),
+        passed = p.optBoolean("passed"), best = p.optInt("best"), attempts = p.optInt("attempts"),
+        stepListened = s.optBoolean("listened"), stepMaterial = s.optBoolean("material"),
+    )
+}
+
+/** Talks to the server, keeps the login, downloads audio once and queues listening reports while offline. */
 object Repo {
     private lateinit var app: Context
-    private val prefs: SharedPreferences by lazy { app.getSharedPreferences("progress", Context.MODE_PRIVATE) }
+    private val prefs: SharedPreferences by lazy { app.getSharedPreferences("auth", Context.MODE_PRIVATE) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val gate = Semaphore(2)
+    private val queueLock = Mutex()
 
-    val content = MutableStateFlow<Content?>(null)
-    val loading = MutableStateFlow(false)
-    val error = MutableStateFlow<String?>(null)
-    /** lessonId -> 0..1 while downloading */
+    val token = MutableStateFlow<String?>(null)
+    val books = MutableStateFlow<Books?>(null)
+    val me = MutableStateFlow<Me?>(null)
     val downloads = MutableStateFlow<Map<Int, Float>>(emptyMap())
     val filesVersion = MutableStateFlow(0)
-    val progressVersion = MutableStateFlow(0)
+    /** lessonId -> latest listened % reported by the server */
+    val listened = MutableStateFlow<Map<Int, Int>>(emptyMap())
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
 
     fun init(ctx: Context) {
         app = ctx.applicationContext
-        runCatching { content.value = Content.parse(cacheFile().readText()) }
-        refresh()
+        token.value = prefs.getString("token", null)
+        runCatching { books.value = parseBooks(JSONObject(cacheFile().readText())) }
     }
 
-    private fun cacheFile() = File(app.filesDir, "content.json")
+    private fun cacheFile() = File(app.filesDir, "books.json")
     private fun audioDir() = File(app.filesDir, "audio").apply { mkdirs() }
-    fun audioFile(l: Lesson) = File(audioDir(), l.fileName)
-    fun isDownloaded(l: Lesson) = audioFile(l).let { it.exists() && it.length() > 0 }
-    fun lesson(id: Int) = content.value?.allLessons?.firstOrNull { it.id == id }
+    fun audioFile(l: LessonItem) = File(audioDir(), l.fileName)
+    fun isDownloaded(l: LessonItem) = audioFile(l).let { it.exists() && it.length() > 0 }
+    fun lessonItem(id: Int) = books.value?.all?.firstOrNull { it.id == id }
 
-    fun refresh() {
-        if (loading.value) return
-        loading.value = true
-        scope.launch {
-            try {
-                val conn = (URL(BuildConfig.SERVER_URL + "/api/content").openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 15000; readTimeout = 20000
-                }
-                val txt = conn.inputStream.bufferedReader().use { it.readText() }
-                if (conn.responseCode != 200) throw IllegalStateException("HTTP ${conn.responseCode}")
-                val c = Content.parse(txt)
-                cacheFile().writeText(txt)
-                content.value = c
-                error.value = null
-                cleanupOldFiles(c)
-            } catch (e: Exception) {
-                if (content.value == null) error.value = "Барои бори аввал интернет лозим аст."
-            } finally {
-                loading.value = false
+    // ---------- http ----------
+    private fun request(method: String, path: String, body: JSONObject? = null): JSONObject {
+        val conn = (URL(BuildConfig.SERVER_URL + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 15000; readTimeout = 20000
+            setRequestProperty("content-type", "application/json")
+            token.value?.let { setRequestProperty("authorization", "Bearer $it") }
+            if (body != null) { doOutput = true; outputStream.use { it.write(body.toString().toByteArray()) } }
+        }
+        val code = conn.responseCode
+        val text = (if (code < 400) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: "{}"
+        val json = runCatching { JSONObject(text) }.getOrElse { JSONObject() }
+        if (code == 401 && token.value != null && !path.startsWith("/api/auth/")) { clearLogin(); throw ApiException("Аз нав ворид шавед", 401) }
+        if (code >= 400) throw ApiException(json.optString("error", "Хато $code"), code)
+        return json
+    }
+    private suspend fun call(method: String, path: String, body: JSONObject? = null): JSONObject =
+        withContext(Dispatchers.IO) {
+            try { request(method, path, body) } catch (e: ApiException) { throw e } catch (e: Exception) {
+                throw ApiException("Интернет нест. Пайвастшавиро санҷед.", 0)
             }
         }
+
+    // ---------- auth ----------
+    private fun saveLogin(o: JSONObject) {
+        val t = o.getString("token")
+        prefs.edit().putString("token", t).apply()
+        token.value = t
+    }
+    private fun clearLogin() {
+        prefs.edit().remove("token").apply()
+        token.value = null; me.value = null; books.value = null
+        cacheFile().delete()
+    }
+    suspend fun register(name: String, username: String, password: String, avatar: String) =
+        saveLogin(call("POST", "/api/auth/register", JSONObject().put("name", name).put("username", username).put("password", password).put("avatar", avatar)))
+    suspend fun login(username: String, password: String) =
+        saveLogin(call("POST", "/api/auth/login", JSONObject().put("username", username).put("password", password)))
+    suspend fun logout() {
+        runCatching { call("POST", "/api/auth/logout") }
+        clearLogin()
     }
 
-    /** Remove files of lessons that were deleted or whose audio was replaced. */
-    private fun cleanupOldFiles(c: Content) {
-        val keep = c.allLessons.map { it.fileName }.toSet()
-        audioDir().listFiles()?.forEach { f ->
-            if (!f.name.endsWith(".part") && f.name !in keep) f.delete()
+    // ---------- data ----------
+    suspend fun loadBooks(): Books {
+        flushQueue()
+        val o = call("GET", "/api/books")
+        val b = parseBooks(o)
+        withContext(Dispatchers.IO) { cacheFile().writeText(o.toString()); cleanupOldFiles(b) }
+        books.value = b
+        return b
+    }
+    suspend fun loadMe(): Me {
+        val o = call("GET", "/api/me")
+        val s = o.getJSONObject("stats")
+        val m = Me(
+            parseUser(o.getJSONObject("user")),
+            Stats(s.optInt("points"), if (s.isNull("rank")) null else s.optInt("rank"), s.optInt("users"), s.optInt("completed"),
+                s.optInt("total_lessons"), s.optInt("percent"), s.optInt("active_days"), s.optInt("avg_score")),
+            o.list("history").map { h -> HistoryItem(h.optString("lesson"), h.optString("book"), h.optInt("correct"), h.optInt("total"), h.optInt("percent"), h.optBoolean("passed"), h.optLong("created_at")) },
+        )
+        me.value = m
+        return m
+    }
+    suspend fun lesson(id: Int): LessonDetail { flushQueue(); return parseLesson(call("GET", "/api/lessons/$id")) }
+    suspend fun markMaterial(id: Int) = call("POST", "/api/lessons/$id/material")
+    suspend fun submitQuiz(id: Int, answers: List<Int>): QuizResult {
+        val o = call("POST", "/api/lessons/$id/quiz", JSONObject().put("answers", JSONArray(answers)))
+        val r = o.getJSONArray("results")
+        val next = o.optJSONObject("next")
+        return QuizResult(o.optInt("correct"), o.optInt("total"), o.optInt("percent"), o.optInt("pass_percent"), o.optBoolean("passed"),
+            (0 until r.length()).map { r.getBoolean(it) }, next?.optInt("id"), next?.optString("title"))
+    }
+    suspend fun leaderboard(): Leaderboard {
+        val o = call("GET", "/api/leaderboard")
+        fun row(x: JSONObject) = LeaderRow(x.optInt("rank"), x.optInt("id"), x.optString("name"), x.optString("avatar"), x.optInt("points"), x.optInt("completed"), x.optInt("active_days"), x.optBoolean("me"))
+        return Leaderboard(o.list("top").map(::row), o.optJSONObject("me")?.let(::row), o.optInt("users"))
+    }
+    suspend fun updateProfile(name: String, avatar: String) = call("PUT", "/api/me", JSONObject().put("name", name).put("avatar", avatar))
+    suspend fun changePassword(old: String, new: String) = call("PUT", "/api/me", JSONObject().put("old_password", old).put("new_password", new))
+
+    // ---------- listening reports (queued when offline) ----------
+    fun reportListening(lessonId: Int, from: Double, to: Double, pos: Double) {
+        if (token.value == null || to - from < 1) return
+        scope.launch {
+            queueLock.withLock {
+                val q = JSONArray(prefs.getString("queue", "[]"))
+                q.put(JSONObject().put("id", lessonId).put("from", from).put("to", to).put("pos", pos))
+                prefs.edit().putString("queue", q.toString()).apply()
+            }
+            flushQueue()
         }
+    }
+    suspend fun flushQueue() {
+        queueLock.withLock {
+            val q = JSONArray(prefs.getString("queue", "[]"))
+            if (q.length() == 0) return
+            var sent = 0
+            for (i in 0 until q.length()) {
+                val x = q.getJSONObject(i)
+                try {
+                    val r = withContext(Dispatchers.IO) {
+                        request("POST", "/api/lessons/${x.getInt("id")}/listen",
+                            JSONObject().put("from", x.getDouble("from")).put("to", x.getDouble("to")).put("pos", x.getDouble("pos")))
+                    }
+                    listened.update { it + (x.getInt("id") to r.optInt("listened")) }
+                    sent++
+                } catch (e: ApiException) {
+                    sent++ // the server refused it (e.g. lesson locked) – drop it
+                } catch (e: Exception) {
+                    break // offline – keep the rest for later
+                }
+            }
+            val rest = JSONArray()
+            for (i in sent until q.length()) rest.put(q.get(i))
+            prefs.edit().putString("queue", rest.toString()).apply()
+        }
+    }
+
+    // ---------- audio downloads ----------
+    private fun cleanupOldFiles(b: Books) {
+        val keep = b.all.map { it.fileName }.toSet()
+        audioDir().listFiles()?.forEach { f -> if (!f.name.endsWith(".part") && f.name !in keep) f.delete() }
         filesVersion.update { it + 1 }
     }
 
-    fun download(l: Lesson, then: (() -> Unit)? = null) {
+    fun download(l: LessonItem, then: (() -> Unit)? = null) {
         if (l.audio == null) return
         if (isDownloaded(l)) { then?.invoke(); return }
         if (downloads.value.containsKey(l.id)) return
@@ -144,23 +277,21 @@ object Repo {
                 gate.withPermit {
                     val conn = (URL(BuildConfig.SERVER_URL + l.audio).openConnection() as HttpURLConnection).apply {
                         connectTimeout = 15000; readTimeout = 30000
+                        token.value?.let { setRequestProperty("authorization", "Bearer $it") }
                     }
                     if (conn.responseCode != 200) throw IllegalStateException("HTTP ${conn.responseCode}")
                     val total = conn.contentLengthLong.takeIf { it > 0 } ?: l.audioSize
                     conn.inputStream.use { input ->
                         part.outputStream().use { out ->
                             val buf = ByteArray(64 * 1024)
-                            var done = 0L
-                            var last = 0L
+                            var done = 0L; var last = 0L
                             while (true) {
                                 val n = input.read(buf)
                                 if (n < 0) break
-                                out.write(buf, 0, n)
-                                done += n
+                                out.write(buf, 0, n); done += n
                                 if (total > 0 && done - last > 200_000) {
                                     last = done
-                                    val p = (done.toFloat() / total).coerceIn(0f, 1f)
-                                    downloads.update { it + (l.id to p) }
+                                    downloads.update { it + (l.id to (done.toFloat() / total).coerceIn(0f, 1f)) }
                                 }
                             }
                         }
@@ -178,42 +309,9 @@ object Repo {
         }
     }
 
-    fun deleteFile(l: Lesson) {
+    fun deleteFile(l: LessonItem) {
         audioFile(l).delete()
         filesVersion.update { it + 1 }
-        messages.tryEmit("Файли «${l.title}» нест шуд. Тест ва пешрафт боқӣ мемонанд.")
-    }
-
-    // ---- progress ----
-    fun pos(id: Int): Long = prefs.getLong("pos_$id", 0L)
-    fun setPos(id: Int, ms: Long) {
-        prefs.edit().putLong("pos_$id", ms).apply()
-        progressVersion.update { it + 1 }
-    }
-    fun listened(id: Int) = prefs.getBoolean("listened_$id", false)
-    fun setListened(id: Int) {
-        prefs.edit().putBoolean("listened_$id", true).apply()
-        progressVersion.update { it + 1 }
-    }
-    fun passed(id: Int) = prefs.getBoolean("passed_$id", false)
-    fun score(id: Int) = prefs.getString("score_$id", "") ?: ""
-    fun setPassed(id: Int, score: String) {
-        prefs.edit().putBoolean("passed_$id", true).putString("score_$id", score).apply()
-        progressVersion.update { it + 1 }
-    }
-
-    /** The first lesson is always open. Others open after the previous lesson's test is passed. */
-    fun isUnlocked(c: Content, l: Lesson): Boolean {
-        val all = c.allLessons
-        val i = all.indexOfFirst { it.id == l.id }
-        if (i <= 0) return true
-        val prev = all[i - 1]
-        return passed(prev.id) || (prev.questions.isEmpty() && listened(prev.id))
-    }
-
-    fun nextLesson(c: Content, l: Lesson): Lesson? {
-        val all = c.allLessons
-        val i = all.indexOfFirst { it.id == l.id }
-        return all.getOrNull(i + 1)
+        messages.tryEmit("Файли «${l.title}» нест шуд. Пешрафт боқӣ мемонад.")
     }
 }
