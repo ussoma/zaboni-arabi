@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -54,20 +55,23 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// ---------- colors (unchanged green theme) ----------
-val Green = Color(0xFF0F5C4A)
-val GreenDark = Color(0xFF0A3F33)
-val Gold = Color(0xFFC8943B)
-val GoldLight = Color(0xFFF3D79C)
-val Bg = Color(0xFFF6F1E7)
-val CardC = Color(0xFFFFFDF8)
-val Ink = Color(0xFF1D2A26)
-val Muted = Color(0xFF6B7A74)
-val Line = Color(0xFFE6DCCB)
-val Mint = Color(0xFFEEF4F1)
-val RightC = Color(0xFF1F8A5B)
-val WrongC = Color(0xFFC2452D)
-val Sand = Color(0xFFEFE7D6)
+// ---------- colors: white background, dark green banner, green buttons, light green cards ----------
+val Banner = Color(0xFF123D2B)
+val Green = Color(0xFF246344)
+val GreenDark = Banner
+val CardC = Color(0xFFE5EFE8)
+val SearchBg = Color(0xFFF0F5F1)
+val Ink = Color(0xFF17452F)
+val Muted = Color(0xFF668071)
+val BannerText = Color(0xFFD6EBDD)
+val Line = Color(0xFFDDE8DF)
+val Bg = Color(0xFFFFFFFF)
+val Gold = Green
+val GoldLight = BannerText
+val Mint = Color(0xFFFFFFFF)
+val Sand = SearchBg
+val RightC = Green
+val WrongC = Color(0xFFB4483A)
 
 fun fmt(ms: Long): String {
     val s = (ms / 1000).coerceAtLeast(0)
@@ -165,7 +169,10 @@ class MainActivity : ComponentActivity() {
 
 sealed interface Screen {
     data object Home : Screen
+    data object Books : Screen
+    data class Book(val id: Int) : Screen
     data class Lesson(val id: Int) : Screen
+    data object Tests : Screen
     data object Rating : Screen
     data object Profile : Screen
 }
@@ -185,27 +192,28 @@ fun Root(ui: PlayerUi) {
 }
 
 // ---------- shared pieces ----------
+/** Dark green rounded banner at the top of every screen. */
 @Composable
 fun GreenHeader(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-            .background(Brush.linearGradient(listOf(Green, GreenDark)))
-            .statusBarsPadding()
-            .padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 26.dp),
+        Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp).fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp)).background(Banner).padding(22.dp),
         content = content,
     )
 }
 
 @Composable
-fun ArabicTitle(text: String = "تَعَلَّمِ العَرَبِيَّة") =
-    Text(text, color = GoldLight, fontSize = 34.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.End)
+fun BannerTitle(title: String, subtitle: String? = null, extra: String? = null) {
+    Text(title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, lineHeight = 34.sp)
+    if (subtitle != null) Text(subtitle, color = BannerText, fontSize = 18.sp, fontWeight = FontWeight.Medium, lineHeight = 24.sp, modifier = Modifier.padding(top = 8.dp))
+    if (extra != null) Text(extra, color = BannerText.copy(alpha = .85f), fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 8.dp))
+}
 
 @Composable
 fun Card(modifier: Modifier = Modifier, alpha: Float = 1f, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.padding(horizontal = 14.dp, vertical = 7.dp).fillMaxWidth().alpha(alpha)
-            .clip(RoundedCornerShape(18.dp)).background(CardC).border(1.dp, Line, RoundedCornerShape(18.dp)).padding(18.dp),
+        modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().alpha(alpha)
+            .clip(RoundedCornerShape(18.dp)).background(CardC).padding(18.dp),
         content = content,
     )
 }
@@ -259,12 +267,7 @@ fun AuthScreen() {
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()) {
-        GreenHeader {
-            ArabicTitle()
-            Spacer(Modifier.height(6.dp))
-            Text("Забони Арабӣ", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-            Text("Гӯш кунед, такрор кунед, ёд гиред", color = Color.White.copy(alpha = .8f), fontSize = 14.sp)
-        }
+        GreenHeader { BannerTitle("Забони Арабӣ", "Дарсҳои забони арабӣ аз китобҳои гуногун", "Омӯзиш, фаҳмиш ва такмили дониши забони арабӣ.") }
         Card(Modifier.padding(top = 10.dp)) {
             if (!restore) {
                 Text("Хуш омадед! 👋", fontWeight = FontWeight.Bold, fontSize = 17.sp)
@@ -297,61 +300,114 @@ fun AuthScreen() {
 // ---------- main screens with bottom navigation ----------
 @Composable
 fun MainScreens(ui: PlayerUi) {
-    var screen by remember { mutableStateOf<Screen>(Screen.Home) }
+    val stack = remember { mutableStateListOf<Screen>(Screen.Home) }
+    val screen = stack.last()
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { runCatching { Repo.loadBooks() }; runCatching { Repo.loadMe() } }
     LaunchedEffect(ui.playing) { while (ui.playing) { ui.controller?.let { ui.position = it.currentPosition }; delay(500) } }
 
+    fun go(s: Screen) { stack.clear(); stack.add(s) }
+    fun push(s: Screen) { stack.add(s) }
+    fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) else if (screen != Screen.Home) go(Screen.Home) }
+    fun refresh() { scope.launch { runCatching { Repo.loadBooks(); Repo.loadMe() } } }
     fun openLesson(l: LessonItem) {
         when (l.state) {
             "locked" -> Repo.messages.tryEmit("Аввал тести дарси пешинаро супоред 🔒")
             "closed" -> Repo.messages.tryEmit("Ин дарс ҳозир баста аст")
-            else -> screen = Screen.Lesson(l.id)
+            else -> push(Screen.Lesson(l.id))
         }
     }
+    if (stack.size > 1 || screen != Screen.Home) BackHandler { back() }
 
-    Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f)) {
-                when (val s = screen) {
-                    Screen.Home -> HomeScreen(ui, ::openLesson)
-                    is Screen.Lesson -> LessonScreen(s.id, ui, onBack = { screen = Screen.Home; scope.launch { runCatching { Repo.loadBooks(); Repo.loadMe() } } },
-                        onOpen = { id -> screen = Screen.Lesson(id) })
-                    Screen.Rating -> RatingScreen()
-                    Screen.Profile -> ProfileScreen()
+    Column(Modifier.fillMaxSize().background(Bg)) {
+        Box(Modifier.weight(1f)) {
+            when (val s = screen) {
+                Screen.Home -> HomeScreen(ui, onBook = { push(Screen.Book(it)) }, onOpen = ::openLesson, onTests = { go(Screen.Tests) }, onRating = { go(Screen.Rating) })
+                Screen.Books -> BooksScreen { push(Screen.Book(it)) }
+                is Screen.Book -> BookScreen(s.id, ui, onBack = ::back, onOpen = ::openLesson)
+                is Screen.Lesson -> LessonScreen(s.id, ui, onBack = { back(); refresh() }, onOpen = { id -> stack[stack.lastIndex] = Screen.Lesson(id) })
+                Screen.Tests -> TestsScreen(::openLesson)
+                Screen.Rating -> RatingScreen()
+                Screen.Profile -> ProfileScreen()
+            }
+        }
+        if (ui.lessonId != null) PlayerBar(ui)
+        BottomNav(stack.first(), screen) { go(it) }
+    }
+}
+
+@Composable
+fun BottomNav(root: Screen, screen: Screen, go: (Screen) -> Unit) {
+    val tab = when {
+        screen is Screen.Book || screen is Screen.Lesson -> if (root == Screen.Tests) Screen.Tests else if (root == Screen.Home) Screen.Home else Screen.Books
+        else -> screen
+    }
+    Column(Modifier.fillMaxWidth().background(Bg).navigationBarsPadding()) {
+        HorizontalDivider(color = Line)
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            listOf(
+                Triple(Screen.Home, Icons.Outlined.Home, "Асосӣ"),
+                Triple(Screen.Books, Icons.Outlined.Book, "Китобҳо"),
+                Triple(Screen.Tests, Icons.Outlined.Quiz, "Тестҳо"),
+                Triple(Screen.Rating, Icons.Outlined.EmojiEvents, "Рейтинг"),
+                Triple(Screen.Profile, Icons.Outlined.Person, "Профил"),
+            ).forEach { (s, icon, label) ->
+                val on = s == tab
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { go(s) }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.clip(RoundedCornerShape(50)).background(if (on) CardC else Color.Transparent).padding(horizontal = 14.dp, vertical = 3.dp)) {
+                        Icon(icon, null, tint = Green, modifier = Modifier.size(24.dp))
+                    }
+                    Text(label, fontSize = 12.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = Green, maxLines = 1)
                 }
             }
-            if (ui.lessonId != null) PlayerBar(ui)
-            BottomNav(screen) { screen = it }
         }
     }
 }
 
 @Composable
-fun BottomNav(screen: Screen, go: (Screen) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(CardC).border(1.dp, Line).navigationBarsPadding()) {
-        listOf(Triple(Screen.Home, "📚", "Дарсҳо"), Triple(Screen.Rating, "🏆", "Рейтинг"), Triple(Screen.Profile, "👤", "Профил")).forEach { (s, icon, label) ->
-            val on = s == screen || (s == Screen.Home && screen is Screen.Lesson)
-            Column(Modifier.weight(1f).clickable { go(s) }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(icon, fontSize = 20.sp)
-                Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (on) Green else Muted)
+fun SearchField(query: String, onChange: (String) -> Unit) {
+    Row(
+        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(SearchBg).padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Search, null, tint = Muted)
+        TextField(
+            value = query, onValueChange = onChange, singleLine = true, modifier = Modifier.weight(1f),
+            placeholder = { Text("Ҷустуҷӯи дарсҳо…", color = Muted, fontSize = 17.sp) },
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 17.sp, color = Ink),
+            colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, cursorColor = Green),
+        )
+        if (query.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, "Тоза кардан", tint = Muted) }
+    }
+}
+
+@Composable
+fun BookGrid(books: List<Book>, onBook: (Int) -> Unit) {
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        books.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { b ->
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(CardC).clickable { onBook(b.id) }.padding(18.dp),
+                    ) {
+                        Icon(Icons.Outlined.MenuBook, null, tint = Green, modifier = Modifier.size(30.dp))
+                        Spacer(Modifier.height(12.dp))
+                        Text(b.title, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (b.lessons.isEmpty()) "Ба зудӣ" else "${b.lessons.count { it.passed }} / ${b.lessons.size} дарс", color = Muted, fontSize = 13.sp)
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
 }
 
-// ---------- home ----------
 @Composable
-fun HomeScreen(ui: PlayerUi, onOpen: (LessonItem) -> Unit) {
+fun NeedBooks(): Books? {
     val books by Repo.books.collectAsStateWithLifecycle()
-    val me by Repo.me.collectAsStateWithLifecycle()
-    val downloads by Repo.downloads.collectAsStateWithLifecycle()
-    val filesVersion by Repo.filesVersion.collectAsStateWithLifecycle()
-    var bookId by rememberSaveable { mutableStateOf<Int?>(null) }
-    var loading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val b = books
-    if (b == null) {
+    if (books == null) {
         Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             CircularProgressIndicator(color = Green)
             Spacer(Modifier.height(16.dp))
@@ -359,80 +415,124 @@ fun HomeScreen(ui: PlayerUi, onOpen: (LessonItem) -> Unit) {
             Spacer(Modifier.height(16.dp))
             BigButton("Аз нав кӯшиш кардан") { scope.launch { runCatching { Repo.loadBooks(); Repo.loadMe() }.onFailure { Repo.messages.tryEmit(it.message ?: "") } } }
         }
-        return
     }
-    val current = b.books.firstOrNull { it.id == bookId } ?: b.books.firstOrNull { it.lessons.isNotEmpty() } ?: b.books.firstOrNull()
-    key(filesVersion) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 20.dp)) {
-            item {
-                GreenHeader {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Spacer(Modifier.weight(1f))
-                        if (loading) CircularProgressIndicator(Modifier.size(18.dp), color = GoldLight, strokeWidth = 2.dp)
-                        else IconButton(onClick = {
-                            loading = true
-                            scope.launch { runCatching { Repo.loadBooks(); Repo.loadMe() }.onFailure { Repo.messages.tryEmit(it.message ?: "") }; loading = false }
-                        }) { Icon(Icons.Rounded.Refresh, "Навсозӣ", tint = Color.White.copy(alpha = .8f)) }
-                    }
-                    ArabicTitle()
-                    Spacer(Modifier.height(6.dp))
-                    Text(b.appTitle, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("Гӯш кунед, такрор кунед, ёд гиред", color = Color.White.copy(alpha = .8f), fontSize = 14.sp)
-                    Spacer(Modifier.height(18.dp))
-                    val st = me?.stats
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Stat("${st?.points ?: 0}", "хол", Modifier.weight(1f))
-                        Stat("${st?.completed ?: 0} / ${st?.totalLessons ?: 0}", "дарс тамом шуд", Modifier.weight(1f))
-                        Stat("${st?.rank ?: "—"}", "ҷой дар рейтинг", Modifier.weight(1f))
-                    }
-                }
-            }
-            item {
-                Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, top = 18.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    b.books.forEach { bk ->
-                        val on = bk.id == current?.id
-                        Text(
-                            "${bk.title}  ${bk.lessons.count { it.passed }}/${bk.lessons.size}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
-                            color = if (on) Color.White else Ink,
-                            modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Green else CardC)
-                                .border(1.dp, if (on) Green else Line, RoundedCornerShape(50)).clickable { bookId = bk.id }
-                                .padding(horizontal = 16.dp, vertical = 9.dp),
-                        )
-                    }
-                }
-            }
-            if (current != null) {
-                item {
-                    Text(current.title.uppercase(), color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp,
-                        modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 6.dp))
-                }
-                if (current.lessons.isEmpty()) item { Card { Text("Дар ин китоб дарсҳо ба зудӣ илова мешаванд.", color = Muted) } }
-                items(current.lessons, key = { it.id }) { l ->
-                    LessonRow(l, current.lessons.indexOf(l) + 1, Repo.isDownloaded(l), downloads[l.id], ui.lessonId == l.id && ui.playing) { onOpen(l) }
-                }
+    return books
+}
+
+// ---------- home ----------
+@Composable
+fun HomeScreen(ui: PlayerUi, onBook: (Int) -> Unit, onOpen: (LessonItem) -> Unit, onTests: () -> Unit, onRating: () -> Unit) {
+    val b = NeedBooks() ?: return
+    val downloads by Repo.downloads.collectAsStateWithLifecycle()
+    var query by rememberSaveable { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        GreenHeader { BannerTitle(b.appTitle, "Дарсҳои забони арабӣ аз китобҳои гуногун", "Омӯзиш, фаҳмиш ва такмили дониши забони арабӣ.") }
+        SearchField(query) { query = it }
+        val q = query.trim().lowercase()
+        if (q.isNotEmpty()) {
+            val found = b.books.flatMap { bk -> bk.lessons.mapIndexed { i, l -> Triple(bk, i + 1, l) } }
+                .filter { (bk, _, l) -> l.title.lowercase().contains(q) || l.description.lowercase().contains(q) || bk.title.lowercase().contains(q) }
+            if (found.isEmpty()) Text("Ҳеҷ чиз ёфт нашуд", color = Muted, modifier = Modifier.padding(24.dp))
+            found.forEach { (bk, n, l) -> LessonRow(l, n, Repo.isDownloaded(l), downloads[l.id], ui.lessonId == l.id && ui.playing, bk.title) { onOpen(l) } }
+        } else {
+            Spacer(Modifier.height(10.dp))
+            BookGrid(b.books, onBook)
+            Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                BigButton("Тестҳо", modifier = Modifier.weight(1f), onClick = onTests)
+                BigButton("Рейтинг", modifier = Modifier.weight(1f), onClick = onRating)
             }
         }
     }
 }
 
 @Composable
-fun Stat(big: String, small: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = .1f)).padding(12.dp)) {
-        Text(big, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(small, color = Color.White.copy(alpha = .8f), fontSize = 12.sp, lineHeight = 15.sp)
+fun BooksScreen(onBook: (Int) -> Unit) {
+    val b = NeedBooks() ?: return
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        GreenHeader { BannerTitle("Китобҳо", "Китобро интихоб кунед") }
+        Spacer(Modifier.height(10.dp))
+        BookGrid(b.books, onBook)
     }
 }
 
 @Composable
-fun LessonRow(l: LessonItem, number: Int, downloaded: Boolean, progress: Float?, playing: Boolean, onClick: () -> Unit) {
+fun BookScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (LessonItem) -> Unit) {
+    val b = NeedBooks() ?: return
+    val downloads by Repo.downloads.collectAsStateWithLifecycle()
+    val filesVersion by Repo.filesVersion.collectAsStateWithLifecycle()
+    val book = b.books.firstOrNull { it.id == id } ?: return
+    key(filesVersion) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+            item {
+                GreenHeader {
+                    BackChip(onBack)
+                    Spacer(Modifier.height(14.dp))
+                    BannerTitle(book.title, "${book.lessons.count { it.passed }} аз ${book.lessons.size} дарс тамом шуд")
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+            if (book.lessons.isEmpty()) item { Card { Text("Дар ин китоб дарсҳо ба зудӣ илова мешаванд.", color = Muted) } }
+            items(book.lessons, key = { it.id }) { l ->
+                LessonRow(l, book.lessons.indexOf(l) + 1, Repo.isDownloaded(l), downloads[l.id], ui.lessonId == l.id && ui.playing) { onOpen(l) }
+            }
+        }
+    }
+}
+
+@Composable
+fun BackChip(onBack: () -> Unit) {
+    Text("← Ба қафо", color = Color.White, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = .14f)).clickable(onClick = onBack).padding(horizontal = 12.dp, vertical = 8.dp))
+}
+
+@Composable
+fun TestsScreen(onOpen: (LessonItem) -> Unit) {
+    val b = NeedBooks() ?: return
+    val me by Repo.me.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        GreenHeader {
+            BannerTitle("Тестҳо", "Тести ҳар дарс баъди гӯш кардан ва хондани мавод кушода мешавад")
+            me?.stats?.let { Text("Миёнаи натиҷа: ${it.avgScore}% · супорида: ${it.completed}", color = BannerText, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp)) }
+        }
+        b.books.filter { bk -> bk.lessons.any { it.questions > 0 } }.forEach { bk ->
+            Text(bk.title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
+            bk.lessons.filter { it.questions > 0 }.forEach { l ->
+                val ready = l.open && l.listened >= 90 && (!l.hasMaterial || l.materialRead)
+                val status = when {
+                    l.passed -> "✓ ${l.best}%"
+                    !l.open -> "🔒"
+                    ready -> if (l.attempts > 0) "${l.best}%" else "Омода"
+                    else -> "Аввал дарс"
+                }
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 5.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardC)
+                        .clickable { onOpen(l) }.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Outlined.Quiz, null, tint = Green)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(l.title, color = Ink, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("${l.questions} савол · барои гузаштан ${l.passPercent}%" + if (l.attempts > 0) " · кӯшишҳо: ${l.attempts}" else "", color = Muted, fontSize = 13.sp)
+                    }
+                    Text(status, color = if (ready || l.passed) Color.White else Green, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (ready || l.passed) Green else Bg).padding(horizontal = 12.dp, vertical = 6.dp))
+                }
+            }
+        }
+        if (b.books.none { bk -> bk.lessons.any { it.questions > 0 } }) Card { Text("Ҳоло тест нест", color = Muted) }
+    }
+}
+
+@Composable
+fun LessonRow(l: LessonItem, number: Int, downloaded: Boolean, progress: Float?, playing: Boolean, bookTitle: String? = null, onClick: () -> Unit) {
     val open = l.open
     Row(
-        Modifier.padding(horizontal = 14.dp, vertical = 5.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
-            .background(if (open) CardC else CardC.copy(alpha = .55f)).border(1.dp, Line, RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick).padding(14.dp),
+        Modifier.padding(horizontal = 16.dp, vertical = 5.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            .background(CardC).alpha(if (open) 1f else .6f).clickable(onClick = onClick).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(if (l.passed) Green else Mint), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(if (l.passed) Green else Color.White), contentAlignment = Alignment.Center) {
             when {
                 !open -> Icon(Icons.Rounded.Lock, null, tint = Muted, modifier = Modifier.size(20.dp))
                 playing -> Icon(Icons.Rounded.GraphicEq, null, tint = if (l.passed) Color.White else Green)
@@ -442,7 +542,7 @@ fun LessonRow(l: LessonItem, number: Int, downloaded: Boolean, progress: Float?,
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(l.title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = if (open) Ink else Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(l.title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(3.dp))
             val info = when {
                 l.state == "closed" -> "Ҳозир баста аст"
@@ -452,18 +552,17 @@ fun LessonRow(l: LessonItem, number: Int, downloaded: Boolean, progress: Float?,
                 l.listened > 0 -> "Гӯш кардед ${l.listened}%" + if (downloaded) " · дар телефон ✓" else ""
                 else -> "${(l.duration + 30) / 60} дақ" + if (downloaded) " · дар телефон ✓" else if (l.audioSize > 0) " · ${mb(l.audioSize)}" else ""
             }
-            Text(info, fontSize = 13.sp, color = if (progress != null) Green else Muted)
+            Text((bookTitle?.let { "$it · " } ?: "") + info, fontSize = 13.sp, color = Muted)
             if (open) {
                 Spacer(Modifier.height(7.dp))
                 LinearProgressIndicator(progress = { progress ?: if (l.passed) 1f else (l.listened / 100f).coerceIn(0f, 1f) },
-                    Modifier.fillMaxWidth().height(4.dp).clip(CircleShape), color = Gold, trackColor = Line)
+                    Modifier.fillMaxWidth().height(4.dp).clip(CircleShape), color = Green, trackColor = Line)
             }
         }
         if (open && l.questions > 0) {
             Spacer(Modifier.width(8.dp))
-            Text(if (l.passed) "✓ ${l.best}%" else "Тест", fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                color = if (l.passed) Green else Color(0xFF8A6420),
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (l.passed) Color(0xFFE4F1EC) else Color(0xFFFBF0D9)).padding(horizontal = 12.dp, vertical = 7.dp))
+            Text(if (l.passed) "✓ ${l.best}%" else "Тест", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (l.passed) Color.White else Green,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (l.passed) Green else Color.White).padding(horizontal = 12.dp, vertical = 7.dp))
         }
     }
 }
@@ -497,11 +596,10 @@ fun LessonScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (Int) -> Uni
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         GreenHeader {
-            Text("← Ба дарсҳо", color = Color.White, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = .14f)).clickable(onClick = onBack).padding(horizontal = 12.dp, vertical = 8.dp))
+            BackChip(onBack)
             Spacer(Modifier.height(14.dp))
             Text(detail?.title ?: item?.title ?: "", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text(listOfNotNull(detail?.book, detail?.let { fmt(it.duration * 1000L) }).joinToString(" · "), color = Color.White.copy(alpha = .8f), fontSize = 14.sp)
+            Text(listOfNotNull(detail?.book, detail?.let { fmt(it.duration * 1000L) }).joinToString(" · "), color = BannerText, fontSize = 14.sp)
         }
         val d = detail
         if (d == null) {
@@ -672,7 +770,7 @@ fun QuizScreen(lesson: LessonDetail, onClose: () -> Unit, onNext: (Int) -> Unit)
             q.options.forEachIndexed { k, opt ->
                 val sel = picked == k
                 Box(
-                    Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(14.dp)).background(if (sel) Mint else Color.White)
+                    Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(14.dp)).background(if (sel) CardC else Color.White)
                         .border(1.5.dp, if (sel) Green else Line, RoundedCornerShape(14.dp)).clickable { picked = k }
                         .padding(horizontal = 16.dp, vertical = if (isArabic(opt)) 8.dp else 15.dp),
                     contentAlignment = if (isArabic(opt)) Alignment.Center else Alignment.CenterStart,
@@ -742,10 +840,7 @@ fun RatingScreen() {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 20.dp)) {
         item {
             GreenHeader {
-                ArabicTitle("لَوْحَةُ الشَّرَف")
-                Spacer(Modifier.height(6.dp))
-                Text("Рейтинг", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Text("Барои ҳар дарси тамомшуда 100 хол + натиҷаи тест, барои ҳар рӯзи омӯзиш 10 хол", color = Color.White.copy(alpha = .8f), fontSize = 14.sp)
+                BannerTitle("Рейтинг", extra = "Барои ҳар дарси тамомшуда 100 хол + натиҷаи тест, барои ҳар рӯзи омӯзиш 10 хол")
             }
             Spacer(Modifier.height(10.dp))
         }
@@ -769,7 +864,7 @@ fun RatingScreen() {
 fun LeaderRowView(r: LeaderRow) {
     Row(
         Modifier.padding(horizontal = 14.dp, vertical = 5.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardC)
-            .border(if (r.me) 2.dp else 1.dp, if (r.me) Green.copy(alpha = .6f) else Line, RoundedCornerShape(16.dp)).padding(12.dp),
+            .border(2.dp, if (r.me) Green else Color.Transparent, RoundedCornerShape(16.dp)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(if (r.rank in 1..3) listOf("🥇", "🥈", "🥉")[r.rank - 1] else "${r.rank}", fontWeight = FontWeight.Bold, color = Muted,
@@ -808,7 +903,7 @@ fun ProfileScreen() {
                 Spacer(Modifier.width(14.dp))
                 Column {
                     Text(m?.user?.name ?: "", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    m?.stats?.rank?.let { Text("$it-ум дар рейтинг", color = Color.White.copy(alpha = .8f), fontSize = 14.sp) }
+                    m?.stats?.rank?.let { Text("$it-ум дар рейтинг", color = BannerText, fontSize = 14.sp) }
                 }
             }
         }
