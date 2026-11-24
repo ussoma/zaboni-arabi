@@ -93,6 +93,9 @@ export class Store extends DurableObject {
       CREATE TABLE IF NOT EXISTS admin_fail (ip TEXT PRIMARY KEY, count INTEGER NOT NULL, until INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS idx_attempts_user ON attempts(user_id, created_at);
     `);
+    for (const col of ["first_hb INTEGER NOT NULL DEFAULT 0", "credited REAL NOT NULL DEFAULT 0"]) {
+      try { this.sql.exec(`ALTER TABLE progress ADD COLUMN ${col}`); } catch { /* already there */ }
+    }
   }
 
   // ---------- content ----------
@@ -426,8 +429,11 @@ export class Store extends DurableObject {
         const p = this.ensureProgress(u.id, id);
         const from = Math.max(0, Number(b.from) || 0), to = Math.min(dur, Number(b.to) || 0);
         const pos = Math.max(0, Math.min(dur, Number(b.pos) || to));
-        const elapsed = p.last_hb ? t - p.last_hb : 30;
-        const allowed = Math.min(75, elapsed * 2.2 + 4); // at most ~2× speed of real time
+        // Real-time budget: all credited audio for this lesson may not exceed ~2.2× the wall-clock time since the
+        // first heartbeat (+75 s). Works for heartbeats sent late from an offline phone, but cannot be rushed.
+        const firstHb = p.first_hb || t;
+        const budget = (t - firstHb) * 2.2 + 75 - (p.credited || 0);
+        const allowed = Math.min(75, budget);
         const n = Math.ceil(dur / BUCKET);
         let buckets = (p.buckets || "").padEnd(n, "0").slice(0, n).split("");
         let credited = 0;
@@ -437,8 +443,8 @@ export class Store extends DurableObject {
         }
         const heard = buckets.filter((x) => x === "1").length;
         const pct = heard / n;
-        this.sql.exec("UPDATE progress SET buckets = ?, listened_pct = ?, pos = ?, last_hb = ? WHERE user_id = ? AND lesson_id = ?",
-          buckets.join(""), pct, pos, t, u.id, id);
+        this.sql.exec("UPDATE progress SET buckets = ?, listened_pct = ?, pos = ?, last_hb = ?, first_hb = ?, credited = credited + ? WHERE user_id = ? AND lesson_id = ?",
+          buckets.join(""), pct, pos, t, firstHb, credited, u.id, id);
         if (credited >= 5) this.markActive(u.id);
         this.maybeComplete(l, u.id);
         const after = this.getProgress(u.id, id);
