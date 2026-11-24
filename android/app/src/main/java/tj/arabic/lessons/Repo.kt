@@ -119,6 +119,7 @@ object Repo {
     private val queueLock = Mutex()
 
     val token = MutableStateFlow<String?>(null)
+    val recovery = MutableStateFlow<String?>(null)
     val books = MutableStateFlow<Books?>(null)
     val me = MutableStateFlow<Me?>(null)
     val downloads = MutableStateFlow<Map<Int, Float>>(emptyMap())
@@ -130,6 +131,7 @@ object Repo {
     fun init(ctx: Context) {
         app = ctx.applicationContext
         token.value = prefs.getString("token", null)
+        recovery.value = prefs.getString("recovery", null)
         runCatching { books.value = parseBooks(JSONObject(cacheFile().readText())) }
     }
 
@@ -165,7 +167,9 @@ object Repo {
     // ---------- auth ----------
     private fun saveLogin(o: JSONObject) {
         val t = o.getString("token")
-        prefs.edit().putString("token", t).apply()
+        val code = o.optString("recovery").takeIf { it.isNotBlank() }
+        prefs.edit().putString("token", t).putString("recovery", code).apply()
+        recovery.value = code
         token.value = t
     }
     private fun clearLogin() {
@@ -173,6 +177,10 @@ object Repo {
         token.value = null; me.value = null; books.value = null
         cacheFile().delete()
     }
+    suspend fun start(name: String, avatar: String) =
+        saveLogin(call("POST", "/api/auth/start", JSONObject().put("name", name).put("avatar", avatar)))
+    suspend fun restore(code: String) =
+        saveLogin(call("POST", "/api/auth/restore", JSONObject().put("code", code)))
     suspend fun register(name: String, username: String, password: String, avatar: String) =
         saveLogin(call("POST", "/api/auth/register", JSONObject().put("name", name).put("username", username).put("password", password).put("avatar", avatar)))
     suspend fun login(username: String, password: String) =

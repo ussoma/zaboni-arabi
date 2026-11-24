@@ -172,6 +172,11 @@ export class Store extends DurableObject {
     this.sql.exec("INSERT INTO sessions (token_hash, user_id, created_at, last_used) VALUES (?, ?, ?, ?)", await sha256(token), userId, t, t);
     return token;
   }
+  /** SQLite NOCASE ignores Cyrillic, so names are compared here. */
+  nameTaken(name, exceptId = 0) {
+    const n = name.toLocaleLowerCase("tg");
+    return this.sql.exec("SELECT id, name FROM users").toArray().some((r) => r.id !== exceptId && r.name.toLocaleLowerCase("tg") === n);
+  }
   publicUser(u) { return { id: u.id, username: u.username, name: u.name, avatar: u.avatar, created_at: u.created_at, last_active: u.last_active }; }
   markActive(userId) {
     const t = nowS();
@@ -330,6 +335,38 @@ export class Store extends DurableObject {
       const token = await this.newSession(id);
       return json({ token, user: this.publicUser(this.sql.exec("SELECT * FROM users WHERE id = ?", id).one()) });
     }
+    // Name-only start: no login or password. A short recovery code (shown once, kept on the phone) restores the account.
+    if (path === "/api/auth/start" && method === "POST") {
+      const db = await this.readDb();
+      if (db.registration_open === false) return err("Сабти ном ҳозир баста аст");
+      const b = await body();
+      const name = String(b.name || "").trim().replace(/\s+/g, " ").slice(0, 30);
+      const avatar = AVATARS.includes(b.avatar) ? b.avatar : "a1";
+      if (name.length < 2) return err("Номи худро нависед (камаш 2 ҳарф)");
+      if (this.nameTaken(name)) return err("Ин ном аллакай банд аст. Номи дигар интихоб кунед");
+      const secret = Array.from(crypto.getRandomValues(new Uint8Array(6)), (x) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x % 32]).join("");
+      const salt = randHex(16);
+      const id = this.sql.exec("INSERT INTO users (username, name, avatar, pass_hash, pass_salt, created_at, last_active) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
+        "u" + randHex(6), name, avatar, await hashPassword(secret, salt), salt, t, t).one().id;
+      this.sql.exec("UPDATE users SET username = ? WHERE id = ?", "u" + id, id);
+      const token = await this.newSession(id);
+      return json({ token, recovery: `${id}-${secret}`, user: this.publicUser(this.sql.exec("SELECT * FROM users WHERE id = ?", id).one()) });
+    }
+    if (path === "/api/auth/restore" && method === "POST") {
+      const code = String((await body()).code || "").trim().toUpperCase().replace(/\s+/g, "");
+      const mm = code.match(/^(\d+)-([A-Z0-9]{6})$/);
+      if (!mm) return err("Рамз нодуруст аст. Масалан: 12-K7P9QX");
+      const u = this.sql.exec("SELECT * FROM users WHERE id = ?", Number(mm[1])).toArray()[0];
+      if (!u) return err("Рамз нодуруст аст", 401);
+      if (u.locked_until > t) return err(`Аз ҳад зиёд кӯшиш шуд. Пас аз ${Math.ceil((u.locked_until - t) / 60)} дақиқа боз кӯшиш кунед`, 429);
+      if (!safeEqual(await hashPassword(mm[2], u.pass_salt), u.pass_hash)) {
+        const failed = u.failed + 1;
+        this.sql.exec("UPDATE users SET failed = ?, locked_until = ? WHERE id = ?", failed >= 5 ? 0 : failed, failed >= 5 ? t + 900 : 0, u.id);
+        return err("Рамз нодуруст аст", 401);
+      }
+      this.sql.exec("UPDATE users SET failed = 0, locked_until = 0, last_active = ? WHERE id = ?", t, u.id);
+      return json({ token: await this.newSession(u.id), recovery: code, user: this.publicUser(u) });
+    }
     if (path === "/api/auth/login" && method === "POST") {
       const b = await body();
       const username = String(b.username || "").trim().toLowerCase();
@@ -361,8 +398,9 @@ export class Store extends DurableObject {
     if (path === "/api/me" && method === "PUT") {
       const b = await body();
       if (b.name !== undefined) {
-        const name = String(b.name).trim().slice(0, 40);
+        const name = String(b.name).trim().replace(/\s+/g, " ").slice(0, 30);
         if (name.length < 2) return err("Номи худро нависед");
+        if (this.nameTaken(name, u.id)) return err("Ин ном аллакай банд аст");
         this.sql.exec("UPDATE users SET name = ? WHERE id = ?", name, u.id);
       }
       if (b.avatar !== undefined && AVATARS.includes(b.avatar)) this.sql.exec("UPDATE users SET avatar = ? WHERE id = ?", b.avatar, u.id);
@@ -689,12 +727,11 @@ export class Store extends DurableObject {
         return json({ user: this.publicUser(u), stats: this.stats(db, id), lessons, history: this.history(db, id, 100) });
       }
       if (m[2] === "password" && method === "POST") {
-        const pw = String((await body()).password || "");
-        if (pw.length < 6) return err("Парол бояд камаш 6 аломат бошад");
+        // a new recovery code for a learner who lost the phone (the old phone stays signed in)
+        const secret = Array.from(crypto.getRandomValues(new Uint8Array(6)), (x) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x % 32]).join("");
         const salt = randHex(16);
-        this.sql.exec("UPDATE users SET pass_hash = ?, pass_salt = ?, failed = 0, locked_until = 0 WHERE id = ?", await hashPassword(pw, salt), salt, id);
-        this.sql.exec("DELETE FROM sessions WHERE user_id = ?", id);
-        return json({ ok: true });
+        this.sql.exec("UPDATE users SET pass_hash = ?, pass_salt = ?, failed = 0, locked_until = 0 WHERE id = ?", await hashPassword(secret, salt), salt, id);
+        return json({ ok: true, recovery: `${id}-${secret}` });
       }
       if (!m[2] && method === "DELETE") {
         for (const tbl of ["sessions", "progress", "attempts", "activity"]) this.sql.exec(`DELETE FROM ${tbl} WHERE user_id = ?`, id);

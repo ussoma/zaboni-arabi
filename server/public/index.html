@@ -386,7 +386,7 @@ async function loadUsers() { USERS = await api("/api/admin/users"); }
 function userRow(u, showRank) {
   return `<div class="urow" data-user="${u.id}">${showRank ? `<div class="rank">${u.rank <= 3 ? ["🥇","🥈","🥉"][u.rank - 1] : u.rank}</div>` : ""}
     <div class="ava">${ava(u.avatar)}</div>
-    <div class="grow"><b>${esc(u.name)}</b> <span class="small">@${esc(u.username)}</span>
+    <div class="grow"><b>${esc(u.name)}</b>
       <div class="small">${u.completed} дарс · ${u.percent}% · ${u.active_days} рӯзи фаъол · ${ago(u.last_active)}</div></div>
     <div class="pts">${u.points}<div class="small">хол</div></div></div>`;
 }
@@ -407,7 +407,7 @@ async function openUser(id) {
   const u = d.user, s = d.stats;
   const states = { open: "Кушода", locked: "🔒", closed: "Баста" };
   $("uDetail").innerHTML = `<div class="card"><div class="row"><div class="ava" style="width:56px;height:56px;font-size:30px">${ava(u.avatar)}</div>
-      <div class="grow"><h2 style="margin:0">${esc(u.name)}</h2><div class="small">@${esc(u.username)} · сабти ном: ${dt(u.created_at)} · охирин фаъолият: ${ago(u.last_active)}</div></div></div>
+      <div class="grow"><h2 style="margin:0">${esc(u.name)}</h2><div class="small">сабти ном: ${dt(u.created_at)} · охирин фаъолият: ${ago(u.last_active)}</div></div></div>
     <div class="stats">
       <div class="stat"><b>${s.points}</b><span class="small">хол</span></div>
       <div class="stat"><b>${s.rank ?? "—"}</b><span class="small">ҷой дар рейтинг</span></div>
@@ -421,11 +421,11 @@ async function openUser(id) {
         <td>${l.passed ? `✓ ${l.best}%` : l.attempts ? `${l.best}% (${l.attempts})` : "—"}</td></tr>`).join("")}</table></div>
     <div class="card"><h3 style="margin:0 0 8px">Таърихи тестҳо</h3>${d.history.length ? `<table class="t"><tr><th>Сана</th><th>Дарс</th><th>Натиҷа</th></tr>
       ${d.history.map((h) => `<tr><td>${dt(h.created_at)}</td><td>${esc(h.lesson)}</td><td>${h.correct}/${h.total} · ${h.percent}% ${h.passed ? "✓" : "✗"}</td></tr>`).join("")}</table>` : `<div class="empty">Ҳанӯз тест насупоридааст</div>`}</div>
-    <div class="row"><button class="btn sec" id="uPw">Иваз кардани парол</button><button class="btn danger" id="uDel">Нест кардани корбар</button></div>`;
+    <div class="row"><button class="btn sec" id="uPw">Рамзи нави барқарорсозӣ</button><button class="btn danger" id="uDel">Нест кардани корбар</button></div>`;
   view("vUser");
   $("uPw").onclick = async () => {
-    const pw = await ask({ title: `Пароли нав барои ${u.name}`, text: "Камаш 6 аломат. Ба корбар хабар диҳед.", input: "", ok: "Иваз кардан" }); if (!pw) return;
-    try { await api(`/api/admin/users/${u.id}/password`, { method: "POST", body: JSON.stringify({ password: pw }) }); toast("Парол иваз шуд ✓"); } catch (e) { toast(e.message, true); }
+    const ok = await ask({ title: `Рамзи нав барои ${u.name}?`, text: "Агар корбар телефонашро гум кардааст, рамзи нав созед ва ба ӯ диҳед. Рамзи кӯҳна дигар кор намекунад.", ok: "Сохтан" }); if (!ok) return;
+    try { const r = await api(`/api/admin/users/${u.id}/password`, { method: "POST", body: "{}" }); await ask({ title: "Рамзи нав: " + r.recovery, text: "Инро ба корбар диҳед. Ӯ дар барнома «Ман аллакай ҳисоб дорам»-ро пахш карда, ин рамзро менависад.", ok: "Хуб" }); } catch (e) { toast(e.message, true); }
   };
   $("uDel").onclick = async () => {
     const ok = await ask({ title: `«${u.name}» нест карда шавад?`, text: "Ҳисоб, пешрафт ва натиҷаҳои ӯ пурра нест мешаванд.", ok: "Нест кардан", danger: true }); if (!ok) return;

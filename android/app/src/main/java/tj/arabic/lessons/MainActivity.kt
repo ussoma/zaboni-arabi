@@ -248,13 +248,12 @@ fun AvatarPicker(selected: String, onPick: (String) -> Unit) {
     }
 }
 
-// ---------- auth ----------
+// ---------- start: only a name ----------
 @Composable
 fun AuthScreen() {
-    var register by remember { mutableStateOf(false) }
+    var restore by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
-    var username by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
     var ava by remember { mutableStateOf("a1") }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -267,31 +266,28 @@ fun AuthScreen() {
             Text("Гӯш кунед, такрор кунед, ёд гиред", color = Color.White.copy(alpha = .8f), fontSize = 14.sp)
         }
         Card(Modifier.padding(top = 10.dp)) {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Sand).padding(4.dp)) {
-                listOf(false to "Даромадан", true to "Сабти ном").forEach { (r, t) ->
-                    Box(
-                        Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (register == r) Color.White else Color.Transparent)
-                            .clickable { register = r; error = "" }.padding(10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(t, fontWeight = FontWeight.SemiBold, color = if (register == r) Ink else Muted) }
-                }
-            }
-            if (register) Field("Номи шумо", name, { name = it })
-            Field("Логин", username, { username = it.trim() })
-            Field("Парол", password, { password = it }, password = true)
-            if (register) {
+            if (!restore) {
+                Text("Хуш омадед! 👋", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("Номи худро нависед. Ҳамин ном дар рейтинг нишон дода мешавад.", color = Muted, fontSize = 13.sp)
+                Field("Номи шумо", name, { if (it.length <= 30) name = it })
                 Text("Аватар", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
                 AvatarPicker(ava) { ava = it }
+            } else {
+                Text("Барқарор кардани ҳисоб", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("Рамзеро, ки дар профили худ дида будед, нависед. Масалан: 12-K7P9QX", color = Muted, fontSize = 13.sp)
+                Field("Рамзи барқарорсозӣ", code, { code = it.uppercase().trim() })
             }
             if (error.isNotEmpty()) Text(error, color = WrongC, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
             Spacer(Modifier.height(14.dp))
-            BigButton(if (busy) "Интизор шавед…" else if (register) "Сабти ном" else "Даромадан", enabled = !busy) {
+            BigButton(if (busy) "Интизор шавед…" else if (restore) "Барқарор кардан" else "Оғоз кардан", enabled = !busy) {
                 busy = true; error = ""
                 scope.launch {
-                    try { if (register) Repo.register(name.trim(), username, password, ava) else Repo.login(username, password) }
-                    catch (e: Exception) { error = e.message ?: "Хато" }
+                    try { if (restore) Repo.restore(code) else Repo.start(name.trim(), ava) } catch (e: Exception) { error = e.message ?: "Хато" }
                     busy = false
                 }
+            }
+            TextButton(onClick = { restore = !restore; error = "" }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                Text(if (restore) "← Ба қафо" else "Ман аллакай ҳисоб дорам (рамзи барқарорсозӣ)", color = Green, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             }
         }
         Spacer(Modifier.height(30.dp))
@@ -800,8 +796,8 @@ fun ProfileScreen() {
     val m = me
     var name by remember(m?.user?.name) { mutableStateOf(m?.user?.name ?: "") }
     var ava by remember(m?.user?.avatar) { mutableStateOf(m?.user?.avatar ?: "a1") }
-    var oldPw by remember { mutableStateOf("") }
-    var newPw by remember { mutableStateOf("") }
+    val code by Repo.recovery.collectAsStateWithLifecycle()
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         GreenHeader {
@@ -812,7 +808,7 @@ fun ProfileScreen() {
                 Spacer(Modifier.width(14.dp))
                 Column {
                     Text(m?.user?.name ?: "", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text("@" + (m?.user?.username ?: ""), color = Color.White.copy(alpha = .8f), fontSize = 14.sp)
+                    m?.stats?.rank?.let { Text("$it-ум дар рейтинг", color = Color.White.copy(alpha = .8f), fontSize = 14.sp) }
                 }
             }
         }
@@ -862,17 +858,16 @@ fun ProfileScreen() {
                     try { Repo.updateProfile(name.trim(), ava); Repo.loadMe(); Repo.messages.tryEmit("Нигоҳ дошта шуд ✓") } catch (e: Exception) { Repo.messages.tryEmit(e.message ?: "") }
                 }
             }
-            Field("Пароли кӯҳна", oldPw, { oldPw = it }, password = true)
-            Field("Пароли нав", newPw, { newPw = it }, password = true)
-            Spacer(Modifier.height(14.dp))
-            BigButton("Иваз кардани парол", secondary = true) {
-                scope.launch {
-                    try { Repo.changePassword(oldPw, newPw); oldPw = ""; newPw = ""; Repo.messages.tryEmit("Парол иваз шуд ✓") } catch (e: Exception) { Repo.messages.tryEmit(e.message ?: "") }
-                }
+        }
+        Card {
+            Text("🔑 Рамзи барқарорсозӣ", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text("Агар барномаро нест кунед ё телефонро иваз кунед, бо ин рамз пешрафти худро бармегардонед. Онро нависед ё скриншот гиред ва ба касе надиҳед.",
+                color = Muted, fontSize = 13.sp)
+            Text(code ?: "—", fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = Green,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp), textAlign = TextAlign.Center)
+            BigButton("Нусха бардоштан", secondary = true, enabled = code != null) {
+                code?.let { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)); Repo.messages.tryEmit("Нусха бардошта шуд ✓") }
             }
-            Spacer(Modifier.height(10.dp))
-            Button(onClick = { scope.launch { Repo.logout() } }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Sand, contentColor = WrongC)) { Text("Баромадан", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
         }
         Spacer(Modifier.height(16.dp))
     }

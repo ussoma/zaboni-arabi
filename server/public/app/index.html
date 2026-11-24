@@ -183,22 +183,25 @@
     <div class="sub">Гӯш кунед, такрор кунед, ёд гиред</div>
   </header>
   <div class="card">
-    <div class="seg2"><button id="tLogin" class="on">Даромадан</button><button id="tReg">Сабти ном</button></div>
-    <form id="fAuth" autocomplete="on">
-      <div id="regOnly" class="hide">
-        <label class="f" for="aName">Номи шумо</label>
-        <input class="in" id="aName" autocomplete="name" placeholder="Масалан: Абдуллоҳ">
-      </div>
-      <label class="f" for="aUser">Логин</label>
-      <input class="in" id="aUser" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Масалан: abdulloh">
-      <label class="f" for="aPass">Парол</label>
-      <input class="in" id="aPass" type="password" autocomplete="current-password" placeholder="Камаш 6 аломат">
-      <div id="regOnly2" class="hide">
-        <label class="f">Аватар</label>
-        <div class="avatars" id="aAva"></div>
-      </div>
+    <form id="fStart">
+      <h3>Хуш омадед! 👋</h3>
+      <div class="muted">Номи худро нависед. Ҳамин ном дар рейтинг нишон дода мешавад.</div>
+      <label class="f" for="aName">Номи шумо</label>
+      <input class="in" id="aName" autocomplete="nickname" maxlength="30" placeholder="Масалан: Абдуллоҳ">
+      <label class="f">Аватар</label>
+      <div class="avatars" id="aAva"></div>
       <div class="err" id="aErr"></div>
-      <button class="big" id="aGo">Даромадан</button>
+      <button class="big" id="aGo">Оғоз кардан</button>
+      <button type="button" class="link" id="toRestore" style="width:100%;margin-top:8px">Ман аллакай ҳисоб дорам (рамзи барқарорсозӣ)</button>
+    </form>
+    <form id="fRestore" class="hide">
+      <h3>Барқарор кардани ҳисоб</h3>
+      <div class="muted">Рамзеро, ки дар профили худ дида будед, нависед. Масалан: 12-K7P9QX</div>
+      <label class="f" for="rCode">Рамзи барқарорсозӣ</label>
+      <input class="in" id="rCode" autocapitalize="characters" spellcheck="false" placeholder="12-K7P9QX">
+      <div class="err" id="rErr"></div>
+      <button class="big" id="rGo">Барқарор кардан</button>
+      <button type="button" class="link" id="toStart" style="width:100%;margin-top:8px">← Ба қафо</button>
     </form>
   </div>
 </div>
@@ -282,10 +285,12 @@
     <label class="f" for="eName">Ном</label><input class="in" id="eName">
     <label class="f">Аватар</label><div class="avatars" id="eAva"></div>
     <button class="big" id="eSave">Нигоҳ доштан</button>
-    <label class="f" for="eOld" style="margin-top:18px">Пароли кӯҳна</label><input class="in" id="eOld" type="password" autocomplete="current-password">
-    <label class="f" for="eNew">Пароли нав</label><input class="in" id="eNew" type="password" autocomplete="new-password">
-    <button class="big sec" id="ePw">Иваз кардани парол</button>
-    <button class="big sec" id="eOut" style="color:#b6402a">Баромадан</button>
+  </div>
+  <div class="card">
+    <h3>🔑 Рамзи барқарорсозӣ</h3>
+    <div class="muted">Агар барномаро нест кунед ё телефонро иваз кунед, бо ин рамз пешрафти худро бармегардонед. Онро нависед ё скриншот гиред ва ба касе надиҳед.</div>
+    <div id="pCode" style="font-size:26px;font-weight:700;letter-spacing:2px;text-align:center;margin:14px 0 4px;color:var(--green)">—</div>
+    <button class="big sec" id="pCopy">Нусха бардоштан</button>
   </div>
   <div style="height:16px"></div>
 </div>
@@ -330,6 +335,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem("za_" + k); ret
                 del(k) { try { localStorage.removeItem("za_" + k); } catch {} } };
 const SPEEDS = [0.75, 1, 1.25, 1.5];
 
+let RECOVERY = store.get("recovery", null);
 let TOKEN = store.get("token", null), ME = null, BOOKS = null, BOOK = store.get("book", null), LESSON = null, speed = store.get("speed", 1);
 const audio = $("audio");
 
@@ -358,33 +364,27 @@ $("nav").onclick = (e) => {
   if (b.dataset.v === "vProfile") loadProfile();
 };
 
-/* ---------- auth ---------- */
-let regMode = false, regAva = "a1";
+/* ---------- start (name only) ---------- */
+let regAva = "a1";
 function avatarGrid(el, current, onPick) {
   el.innerHTML = Object.keys(AVA).map((k) => `<button type="button" data-a="${k}" class="${k === current ? "on" : ""}">${AVA[k]}</button>`).join("");
   el.onclick = (e) => { const b = e.target.closest("[data-a]"); if (!b) return; el.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); onPick(b.dataset.a); };
 }
-function setMode(reg) {
-  regMode = reg;
-  $("tLogin").classList.toggle("on", !reg); $("tReg").classList.toggle("on", reg);
-  $("regOnly").classList.toggle("hide", !reg); $("regOnly2").classList.toggle("hide", !reg);
-  $("aGo").textContent = reg ? "Сабти ном" : "Даромадан";
-  $("aPass").autocomplete = reg ? "new-password" : "current-password";
-  $("aErr").textContent = "";
-}
-$("tLogin").onclick = () => setMode(false);
-$("tReg").onclick = () => setMode(true);
 avatarGrid($("aAva"), regAva, (a) => (regAva = a));
-$("fAuth").onsubmit = async (e) => {
+$("toRestore").onclick = () => { $("fStart").classList.add("hide"); $("fRestore").classList.remove("hide"); };
+$("toStart").onclick = () => { $("fRestore").classList.add("hide"); $("fStart").classList.remove("hide"); };
+function signedIn(d) { TOKEN = d.token; store.set("token", TOKEN); RECOVERY = d.recovery; store.set("recovery", RECOVERY); ME = d.user; loadHome(); }
+$("fStart").onsubmit = async (e) => {
   e.preventDefault(); $("aErr").textContent = ""; $("aGo").disabled = true;
-  try {
-    const body = { username: $("aUser").value.trim(), password: $("aPass").value };
-    if (regMode) Object.assign(body, { name: $("aName").value.trim(), avatar: regAva });
-    const d = await api(regMode ? "/api/auth/register" : "/api/auth/login", { method: "POST", body: JSON.stringify(body) });
-    TOKEN = d.token; store.set("token", TOKEN); ME = d.user; $("aPass").value = "";
-    loadHome();
-  } catch (er) { $("aErr").textContent = er.message; }
+  try { signedIn(await api("/api/auth/start", { method: "POST", body: JSON.stringify({ name: $("aName").value.trim(), avatar: regAva }) })); }
+  catch (er) { $("aErr").textContent = er.message; }
   $("aGo").disabled = false;
+};
+$("fRestore").onsubmit = async (e) => {
+  e.preventDefault(); $("rErr").textContent = ""; $("rGo").disabled = true;
+  try { signedIn(await api("/api/auth/restore", { method: "POST", body: JSON.stringify({ code: $("rCode").value }) })); }
+  catch (er) { $("rErr").textContent = er.message; }
+  $("rGo").disabled = false;
 };
 function logout() {
   if (TOKEN) fetch("/api/auth/logout", { method: "POST", headers: { authorization: "Bearer " + TOKEN } }).catch(() => {});
@@ -584,7 +584,8 @@ let editAva = "a1";
 async function loadProfile() {
   try {
     const d = await api("/api/me"); ME = d.user; const s = d.stats;
-    $("pAva").textContent = ava(ME.avatar); $("pName").textContent = ME.name; $("pUser").textContent = "@" + ME.username;
+    $("pAva").textContent = ava(ME.avatar); $("pName").textContent = ME.name; $("pUser").textContent = s.rank ? `${s.rank}-ум дар рейтинг` : "";
+    $("pCode").textContent = RECOVERY || "—";
     $("pPts").textContent = s.points; $("pRank").textContent = s.rank ? `${s.rank} / ${s.users}` : "—";
     $("pDone").textContent = `${s.completed} / ${s.total_lessons}`; $("pPct").textContent = s.percent + "%"; $("pBar").style.width = s.percent + "%";
     $("pDays").textContent = s.active_days; $("pLast").textContent = ago(ME.last_active);
@@ -594,8 +595,7 @@ async function loadProfile() {
   } catch (er) { toast(er.message); }
 }
 $("eSave").onclick = async () => { try { await api("/api/me", { method: "PUT", body: JSON.stringify({ name: $("eName").value, avatar: editAva }) }); toast("Нигоҳ дошта шуд ✓"); loadProfile(); } catch (er) { toast(er.message); } };
-$("ePw").onclick = async () => { try { await api("/api/me", { method: "PUT", body: JSON.stringify({ old_password: $("eOld").value, new_password: $("eNew").value }) }); $("eOld").value = $("eNew").value = ""; toast("Парол иваз шуд ✓"); } catch (er) { toast(er.message); } };
-$("eOut").onclick = logout;
+$("pCopy").onclick = () => { if (!RECOVERY) return; navigator.clipboard.writeText(RECOVERY).then(() => toast("Нусха бардошта шуд ✓"), () => toast(RECOVERY)); };
 
 /* ---------- start ---------- */
 if (TOKEN) loadHome(); else view("vAuth");
