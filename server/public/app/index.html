@@ -11,8 +11,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#f6f1e7; --card:#fffdf8; --ink:#1d2a26; --muted:#6b7a74;
-    --green:#0f5c4a; --green-2:#13785f; --gold:#c8943b; --line:#e6dccb;
+    --bg:#FFFFFF; --card:#E5EFE8; --ink:#17452F; --muted:#668071;
+    --green:#246344; --green-2:#246344; --gold:#246344; --line:#DDE8DF;
+    --banner:#123D2B; --search:#F0F5F1; --btext:#D6EBDD;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif}
@@ -21,40 +22,35 @@
   .wrap{max-width:560px;margin:0 auto}
 
   header{
-    background:linear-gradient(160deg,var(--green) 0%,#0a3f33 100%);
-    color:#fff;padding:calc(28px + env(safe-area-inset-top)) 22px 34px;
-    border-radius:0 0 28px 28px;position:relative;overflow:hidden
-  }
-  header::after{
-    content:"";position:absolute;inset:0;opacity:.09;pointer-events:none;
-    background-image:radial-gradient(circle at 20px 20px,#fff 2px,transparent 2.5px);
-    background-size:40px 40px
+    background:var(--banner);color:#fff;margin:calc(12px + env(safe-area-inset-top)) 16px 6px;padding:24px 22px;
+    border-radius:24px;position:relative;overflow:hidden
   }
   .ar{font-family:Amiri,serif;font-size:40px;line-height:1.1;color:#f3d79c;direction:rtl}
-  h1{margin:6px 0 4px;font-size:22px;font-weight:700}
-  .sub{opacity:.8;font-size:14px}
+  h1{margin:0 0 4px;font-size:30px;font-weight:700;line-height:1.15}
+  .sub{color:var(--btext);font-size:18px;font-weight:500;line-height:1.35;margin-top:8px}
+  .extra{color:var(--btext);opacity:.85;font-size:15px;line-height:1.45;margin-top:8px}
   .stats{display:flex;gap:10px;margin-top:20px;position:relative;z-index:1}
   .stat{flex:1;background:rgba(255,255,255,.1);border-radius:14px;padding:10px 12px}
   .stat b{display:block;font-size:18px}
   .stat span{font-size:12px;opacity:.8}
 
-  .section{padding:22px 18px 6px;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .section{padding:18px 20px 6px;font-size:18px;font-weight:700;color:var(--ink)}
   .list{padding:0 14px;display:flex;flex-direction:column;gap:10px}
   .lesson{
-    display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);
+    display:flex;align-items:center;gap:14px;background:var(--card);border:2px solid transparent;
     border-radius:18px;padding:14px;cursor:pointer;transition:transform .1s, box-shadow .2s;text-align:left;width:100%;font:inherit;color:inherit
   }
   .lesson:active{transform:scale(.985)}
   .lesson.active{border-color:var(--green-2);box-shadow:0 0 0 2px rgba(19,120,95,.15)}
   .num{
     width:46px;height:46px;flex:none;border-radius:14px;display:grid;place-items:center;
-    background:#eef4f1;color:var(--green);font-weight:700;font-size:17px
+    background:#fff;color:var(--green);font-weight:700;font-size:17px
   }
   .lesson.done .num{background:var(--green);color:#fff}
   .meta{flex:1;min-width:0}
   .title{font-weight:600;font-size:16px}
   .info{font-size:13px;color:var(--muted);margin-top:3px}
-  .bar{height:4px;background:#ece5d6;border-radius:4px;margin-top:8px;overflow:hidden}
+  .bar{height:4px;background:#fff;border-radius:4px;margin-top:8px;overflow:hidden}
   .bar i{display:block;height:100%;background:var(--gold);width:0}
   .lesson .go{color:var(--green);flex:none}
   .locked{opacity:.55}
@@ -62,12 +58,12 @@
   .pickbox b{color:var(--ink);font-size:14px}
   .pickbtn{flex:none;border:0;background:var(--gold);color:#fff;font:inherit;font-weight:600;font-size:13px;padding:10px 14px;border-radius:12px;cursor:pointer}
   .pickbox.ok{display:none}
-  .note{margin:18px 14px 0;padding:14px;border-radius:14px;background:#fbf4e4;border:1px dashed #e2c98f;font-size:13px;color:#7a5a1d;line-height:1.45}
+  .note{margin:18px 16px 0;padding:14px;border-radius:14px;background:var(--search);font-size:14px;color:var(--muted);line-height:1.45}
 
   /* player */
   .player{
     position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));z-index:5;
-    background:var(--card);border-top:1px solid var(--line);
+    background:#fff;border-top:1px solid var(--line);
     box-shadow:0 -10px 30px rgba(0,0,0,.08);
     padding:12px 18px 12px;
     border-radius:22px 22px 0 0;transform:translateY(110%);transition:transform .3s
@@ -88,21 +84,21 @@
   .speeds{display:flex;gap:6px;justify-content:center;margin-top:10px}
   .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;cursor:pointer;color:var(--ink)}
   .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
-  .qchip{flex:none;font-size:12px;font-weight:700;padding:7px 12px;border-radius:999px;background:#fbf0d9;color:#8a6420;border:1px solid #ecd6a6;cursor:pointer}
-  .qchip.pass{background:#e4f1ec;color:var(--green);border-color:#bfdcd1;cursor:default}
+  .qchip{flex:none;font-size:12px;font-weight:700;padding:7px 12px;border-radius:999px;background:#fff;color:var(--green);cursor:pointer}
+  .qchip.pass{background:var(--green);color:#fff;cursor:default}
   .quiz{position:fixed;inset:0;z-index:20;background:rgba(10,30,25,.55);display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
   .quiz.show{opacity:1;pointer-events:auto}
-  .qcard{background:var(--card);width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));position:relative;max-height:92vh;overflow:auto;transform:translateY(30px);transition:transform .25s}
+  .qcard{background:#fff;width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));position:relative;max-height:92vh;overflow:auto;transform:translateY(30px);transition:transform .25s}
   .quiz.show .qcard{transform:none}
-  .qx{position:absolute;right:14px;top:12px;border:0;background:#f1ece1;width:34px;height:34px;border-radius:50%;font-size:15px;cursor:pointer;color:var(--ink)}
+  .qx{position:absolute;right:14px;top:12px;border:0;background:var(--search);width:34px;height:34px;border-radius:50%;font-size:15px;cursor:pointer;color:var(--ink)}
   .qhead{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);font-weight:600;padding-right:44px}
-  .qprog{height:5px;background:#ece5d6;border-radius:5px;margin:10px 0 18px;overflow:hidden}
+  .qprog{height:5px;background:var(--line);border-radius:5px;margin:10px 0 18px;overflow:hidden}
   .qprog i{display:block;height:100%;background:var(--green)}
   .qq{font-size:19px;margin:0 0 16px;line-height:1.35}
   .opts{display:flex;flex-direction:column;gap:10px}
   .opt{text-align:left;font:inherit;font-size:16px;padding:14px 16px;border-radius:14px;border:1.5px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
   .opt.arx{font-family:Amiri,serif;font-size:28px;text-align:center;padding:6px}
-  .opt.sel{border-color:var(--green);background:#eef6f2}
+  .opt.sel{border-color:var(--green);background:var(--card)}
   .opt.right{border-color:#1f8a5b;background:#e3f4ea}
   .opt.wrong{border-color:#c2452d;background:#fbe9e5}
   .qbtn{width:100%;margin-top:18px;border:0;border-radius:14px;padding:15px;font:inherit;font-weight:700;font-size:16px;background:var(--green);color:#fff;cursor:pointer}
@@ -118,11 +114,28 @@
   @keyframes s{to{transform:rotate(360deg)}}
 
   .hide{display:none!important}
+  .search{display:flex;align-items:center;gap:10px;margin:8px 16px;background:var(--search);border-radius:18px;padding:0 16px}
+  .search input{flex:1;border:0;background:none;font:inherit;font-size:17px;color:var(--ink);padding:16px 0;outline:none}
+  .search input::placeholder{color:var(--muted)}
+  .bgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 16px 0}
+  .bcard{background:var(--card);border-radius:18px;padding:18px;cursor:pointer;border:0;text-align:left;font:inherit;color:var(--ink)}
+  .bcard svg{color:var(--green)}
+  .bcard b{display:block;font-size:20px;margin-top:12px}
+  .bcard span{font-size:13px;color:var(--muted)}
+  .btn2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 16px 0}
+  .btn2 button{border:0;border-radius:16px;background:var(--green);color:#fff;font:inherit;font-size:19px;font-weight:700;padding:18px;cursor:pointer}
+  .tstat{font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;background:#fff;color:var(--green);flex:none}
+  .tstat.y{background:var(--green);color:#fff}
+  @media (min-width:900px){ .wrap{max-width:720px} }
+
   /* bottom navigation */
-  .nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+  .nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
   .nav .in{display:flex;max-width:560px;width:100%}
   .nav button{flex:1;border:0;background:none;font:inherit;font-size:12px;font-weight:600;color:var(--muted);padding:9px 0 8px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
-  .nav button span{font-size:20px;line-height:1}
+  .nav button span{display:grid;place-items:center;padding:3px 14px;border-radius:999px}
+  .nav button.on span{background:var(--card)}
+  .nav button{color:var(--green)!important}
+  .nav button.on{font-weight:800}
   .nav button.on{color:var(--green)}
   /* books */
   .books{display:flex;gap:8px;padding:18px 14px 4px;overflow-x:auto;scrollbar-width:none}
@@ -131,56 +144,56 @@
   .book.on{background:var(--green);color:#fff;border-color:var(--green)}
   .book small{opacity:.7;font-weight:500;margin-left:4px}
   /* forms */
-  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:16px 14px 0}
+  .card{background:var(--card);border-radius:18px;padding:18px;margin:12px 16px 0}
   .card h3{margin:0 0 6px;font-size:17px}
   label.f{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:12px 0 5px}
   input.in{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff;font:inherit;font-size:16px;color:var(--ink)}
   input.in:focus{outline:none;border-color:var(--green-2)}
   .big{width:100%;border:0;border-radius:14px;padding:15px;font:inherit;font-weight:700;font-size:16px;background:var(--green);color:#fff;cursor:pointer;margin-top:16px}
   .big:disabled{opacity:.45;cursor:default}
-  .big.sec{background:#efe7d6;color:var(--ink)}
+  .big.sec{background:#fff;color:var(--green)}
   .link{border:0;background:none;font:inherit;color:var(--green);font-weight:600;cursor:pointer;padding:8px}
-  .seg2{display:flex;background:#efe7d6;border-radius:12px;padding:4px;margin-bottom:6px}
+  .seg2{display:flex;background:var(--search);border-radius:12px;padding:4px;margin-bottom:6px}
   .seg2 button{flex:1;border:0;background:none;padding:10px;border-radius:9px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer}
   .seg2 button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
   .avatars{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
-  .avatars button{aspect-ratio:1;border:2px solid transparent;background:#eef4f1;border-radius:12px;font-size:22px;cursor:pointer;padding:0}
-  .avatars button.on{border-color:var(--green);background:#dcefe7}
+  .avatars button{aspect-ratio:1;border:2px solid transparent;background:#fff;border-radius:12px;font-size:22px;cursor:pointer;padding:0}
+  .avatars button.on{border-color:var(--green);background:var(--search)}
   .err{color:#b6402a;font-size:14px;margin-top:10px;min-height:1em}
   /* lesson page */
-  .back{border:0;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-weight:600;border-radius:10px;padding:8px 12px;cursor:pointer;position:relative;z-index:1}
+  .back{border:0;background:rgba(255,255,255,.14);margin-bottom:14px;color:#fff;font:inherit;font-weight:600;border-radius:10px;padding:8px 12px;cursor:pointer;position:relative;z-index:1}
   .step{display:flex;gap:14px;align-items:flex-start}
-  .snum{width:40px;height:40px;flex:none;border-radius:12px;display:grid;place-items:center;background:#eef4f1;color:var(--green);font-weight:700;font-size:18px}
+  .snum{width:40px;height:40px;flex:none;border-radius:12px;display:grid;place-items:center;background:#fff;color:var(--green);font-weight:700;font-size:18px}
   .step.ok .snum{background:var(--green);color:#fff}
   .step.off{opacity:.5}
-  .mat{white-space:pre-wrap;font-size:17px;line-height:1.7;margin-top:12px;padding:14px;background:#fffcf5;border:1px solid var(--line);border-radius:14px;unicode-bidi:plaintext}
+  .mat{white-space:pre-wrap;font-size:17px;line-height:1.7;margin-top:12px;padding:14px;background:#fff;border-radius:14px;unicode-bidi:plaintext}
   .res{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
   .res span{font-size:13px;font-weight:700;padding:5px 10px;border-radius:999px}
   .res .y{background:#e3f4ea;color:#1f8a5b}.res .n{background:#fbe9e5;color:#c2452d}
   /* rating & profile */
-  .urow{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
-  .urow.me{border-color:var(--green-2);box-shadow:0 0 0 2px rgba(19,120,95,.15)}
-  .ava{width:44px;height:44px;border-radius:14px;background:#eef4f1;display:grid;place-items:center;font-size:24px;flex:none}
+  .urow{display:flex;align-items:center;gap:12px;background:var(--card);border:2px solid transparent;border-radius:16px;padding:12px 14px}
+  .urow.me{border-color:var(--green)}
+  .ava{width:44px;height:44px;border-radius:14px;background:#fff;display:grid;place-items:center;font-size:24px;flex:none}
   .rk{width:30px;text-align:center;font-weight:700;color:var(--muted);flex:none;font-size:15px}
   .pts{font-weight:700;color:var(--green);text-align:right;font-size:17px}
   .pts small{display:block;font-size:11px;color:var(--muted);font-weight:600}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
-  .tile{background:#f6f1e7;border-radius:14px;padding:12px}
+  .tile{background:#fff;border-radius:14px;padding:12px}
   .tile b{display:block;font-size:20px}
   .tile span{font-size:12px;color:var(--muted)}
   .hist{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
   .hist:last-child{border-bottom:0}
   .muted{color:var(--muted);font-size:13px}
-  .opt.sel{border-color:var(--green);background:#eef6f2}
+  .opt.sel{border-color:var(--green);background:var(--card)}
 </style>
 </head>
 <body>
 <!-- ===== AUTH ===== -->
 <div id="vAuth" class="wrap hide">
   <header>
-    <div class="ar">تَعَلَّمِ العَرَبِيَّة</div>
     <h1 class="appTitle">Забони Арабӣ</h1>
-    <div class="sub">Гӯш кунед, такрор кунед, ёд гиред</div>
+    <div class="sub">Дарсҳои забони арабӣ аз китобҳои гуногун</div>
+    <div class="extra">Омӯзиш, фаҳмиш ва такмили дониши забони арабӣ.</div>
   </header>
   <div class="card">
     <form id="fStart">
@@ -209,25 +222,42 @@
 <!-- ===== HOME ===== -->
 <div id="vHome" class="wrap hide">
   <header>
-    <div class="ar">تَعَلَّمِ العَرَبِيَّة</div>
     <h1 class="appTitle">Забони Арабӣ</h1>
-    <div class="sub">Гӯш кунед, такрор кунед, ёд гиред</div>
-    <div class="stats">
-      <div class="stat"><b id="sPts">0</b><span>хол</span></div>
-      <div class="stat"><b id="sDone">0 / 0</b><span>дарс тамом шуд</span></div>
-      <div class="stat"><b id="sRank">—</b><span>ҷой дар рейтинг</span></div>
-    </div>
+    <div class="sub">Дарсҳои забони арабӣ аз китобҳои гуногун</div>
+    <div class="extra">Омӯзиш, фаҳмиш ва такмили дониши забони арабӣ.</div>
   </header>
-  <div class="books" id="books"></div>
-  <div class="section" id="bookTitle"></div>
-  <div class="list" id="list"></div>
+  <label class="search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#668071" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="Ҷустуҷӯи дарсҳо…" autocomplete="off"></label>
+  <div id="homeMain">
+    <div class="bgrid" id="homeBooks"></div>
+    <div class="btn2"><button id="goTests">Тестҳо</button><button id="goRating">Рейтинг</button></div>
+  </div>
+  <div class="list hide" id="results" style="margin-top:8px"></div>
+</div>
+
+<!-- ===== BOOKS ===== -->
+<div id="vBooks" class="wrap hide">
+  <header><h1>Китобҳо</h1><div class="sub">Китобро интихоб кунед</div></header>
+  <div class="bgrid" id="allBooks"></div>
+</div>
+
+<!-- ===== BOOK ===== -->
+<div id="vBook" class="wrap hide">
+  <header><button class="back" id="bBack">← Ба қафо</button><h1 id="bTitle"></h1><div class="sub" id="bSub"></div></header>
+  <div class="list" id="list" style="margin-top:12px"></div>
+</div>
+
+<!-- ===== TESTS ===== -->
+<div id="vTests" class="wrap hide">
+  <header><h1>Тестҳо</h1><div class="sub">Тести ҳар дарс баъди гӯш кардан ва хондани мавод кушода мешавад</div></header>
+  <div id="tList"></div>
 </div>
 
 <!-- ===== LESSON ===== -->
 <div id="vLesson" class="wrap hide">
   <header>
-    <button class="back" id="lBack">← Ба дарсҳо</button>
-    <h1 id="lTitle" style="margin-top:14px"></h1>
+    <button class="back" id="lBack">← Ба қафо</button>
+    <h1 id="lTitle"></h1>
     <div class="sub" id="lSub"></div>
   </header>
   <div class="card step" id="st1"><div class="snum">1</div><div class="meta">
@@ -253,9 +283,8 @@
 <!-- ===== RATING ===== -->
 <div id="vRating" class="wrap hide">
   <header>
-    <div class="ar">لَوْحَةُ الشَّرَف</div>
     <h1>Рейтинг</h1>
-    <div class="sub">Барои ҳар дарси тамомшуда 100 хол + натиҷаи тест, барои ҳар рӯзи омӯзиш 10 хол</div>
+    <div class="extra">Барои ҳар дарси тамомшуда 100 хол + натиҷаи тест, барои ҳар рӯзи омӯзиш 10 хол</div>
   </header>
   <div class="list" id="rList" style="margin-top:16px"></div>
 </div>
@@ -312,9 +341,11 @@
 
 <!-- ===== NAV ===== -->
 <nav class="nav hide" id="nav"><div class="in">
-  <button data-v="vHome" class="on"><span>📚</span>Дарсҳо</button>
-  <button data-v="vRating"><span>🏆</span>Рейтинг</button>
-  <button data-v="vProfile"><span>👤</span>Профил</button>
+  <button data-v="vHome" class="on"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d='M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'/></svg></span>Асосӣ</button>
+  <button data-v="vBooks"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d='M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z'/><path d='M5 17a3 3 0 0 1 3-3h11'/></svg></span>Китобҳо</button>
+  <button data-v="vTests"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x='5' y='4' width='14' height='17' rx='2'/><path d='M9 4V3h6v1M9 10h6M9 14h6M9 18h3'/></svg></span>Тестҳо</button>
+  <button data-v="vRating"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d='M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z'/><path d='M17 6h3a3 3 0 0 1-3 4M7 6H4a3 3 0 0 0 3 4'/></svg></span>Рейтинг</button>
+  <button data-v="vProfile"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx='12' cy='8' r='4'/><path d='M4 21a8 8 0 0 1 16 0'/></svg></span>Профил</button>
 </div></nav>
 
 <div class="quiz" id="quiz"><div class="qcard"><button class="qx" id="qX" aria-label="Пӯшидан">✕</button><div id="qbody"></div></div></div>
@@ -350,16 +381,20 @@ async function api(path, opts = {}) {
 }
 
 /* ---------- views ---------- */
-const VIEWS = ["vAuth", "vHome", "vLesson", "vRating", "vProfile"];
+const VIEWS = ["vAuth", "vHome", "vBooks", "vBook", "vLesson", "vTests", "vRating", "vProfile"];
+let ROOT = "vHome";
 function view(v) {
   VIEWS.forEach((x) => $(x).classList.toggle("hide", x !== v));
   $("nav").classList.toggle("hide", v === "vAuth");
-  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.v === (v === "vLesson" ? "vHome" : v)));
+  if (!["vBook", "vLesson"].includes(v)) ROOT = v;
+  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.v === (["vBook", "vLesson"].includes(v) ? ROOT : v)));
   window.scrollTo(0, 0);
 }
 $("nav").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.v === "vHome") loadHome();
+  if (b.dataset.v === "vBooks") loadBooksView();
+  if (b.dataset.v === "vTests") loadTests();
   if (b.dataset.v === "vRating") loadRating();
   if (b.dataset.v === "vProfile") loadProfile();
 };
@@ -392,39 +427,76 @@ function logout() {
   view("vAuth");
 }
 
-/* ---------- home ---------- */
+/* ---------- home, books, tests ---------- */
+const BOOK_ICON = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5C4.5 4 8 4 11 5.5v14C8 18 4.5 18 2 19.5zM22 5.5C19.5 4 16 4 13 5.5v14c3-1.5 6.5-1.5 9 0z"/></svg>';
+async function fetchAll() {
+  const [b, me] = await Promise.all([api("/api/books"), api("/api/me")]);
+  BOOKS = b; ME = me.user; ME.stats = me.stats;
+  document.querySelectorAll(".appTitle").forEach((el) => (el.textContent = b.app_title));
+  document.title = b.app_title;
+}
+function bookGrid(el) {
+  el.innerHTML = BOOKS.books.map((b) => `<button class="bcard" data-b="${b.id}">${BOOK_ICON}<b>${esc(b.title)}</b><span>${b.lessons.length ? `${b.lessons.filter((l) => l.passed).length} / ${b.lessons.length} дарс` : "Ба зудӣ"}</span></button>`).join("");
+}
 async function loadHome() {
-  try {
-    const [b, me] = await Promise.all([api("/api/books"), api("/api/me")]);
-    BOOKS = b; ME = me.user;
-    document.querySelectorAll(".appTitle").forEach((el) => (el.textContent = b.app_title));
-    document.title = b.app_title;
-    $("sPts").textContent = me.stats.points; $("sDone").textContent = `${me.stats.completed} / ${me.stats.total_lessons}`; $("sRank").textContent = me.stats.rank ?? "—";
-    if (!BOOKS.books.some((x) => x.id === BOOK)) BOOK = (BOOKS.books.find((x) => x.lessons.length) || BOOKS.books[0] || {}).id;
-    renderHome(); view("vHome");
-  } catch (er) { toast(er.message); if (!TOKEN) view("vAuth"); }
+  try { await fetchAll(); bookGrid($("homeBooks")); renderSearch(); view("vHome"); }
+  catch (er) { toast(er.message); if (!TOKEN) view("vAuth"); }
 }
-function renderHome() {
-  $("books").innerHTML = BOOKS.books.map((b) => `<button class="book ${b.id === BOOK ? "on" : ""}" data-b="${b.id}">${esc(b.title)}<small>${b.lessons.filter((l) => l.passed).length}/${b.lessons.length}</small></button>`).join("");
-  const onChip = $("books").querySelector(".book.on"); if (onChip) onChip.scrollIntoView({ inline: "center", block: "nearest" });
-  const book = BOOKS.books.find((b) => b.id === BOOK);
-  $("bookTitle").textContent = book ? book.title : "";
-  if (!book || !book.lessons.length) { $("list").innerHTML = `<div class="note" style="margin:0">Дар ин китоб дарсҳо ба зудӣ илова мешаванд.</div>`; return; }
-  $("list").innerHTML = book.lessons.map((l, i) => {
-    const n = i + 1;
-    if (l.state !== "open") return `<div class="lesson locked" data-id="${l.id}" data-state="${l.state}"><div class="num"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><div class="meta"><div class="title">${esc(l.title)}</div><div class="info">${l.state === "closed" ? "Ҳозир баста аст" : `Аввал тести дарси ${n - 1}-ро супоред`}</div></div></div>`;
-    const info = l.passed ? `Тамом шуд ✓ · тест ${l.best}%` : l.listened ? `Гӯш кардед ${l.listened}%` : `${Math.round((l.duration || 0) / 60)} дақиқа`;
-    const q = l.questions ? (l.passed ? `<span class="qchip pass">✓ ${l.best}%</span>` : `<span class="qchip">Тест</span>`) : "";
-    return `<div class="lesson ${l.passed ? "done" : ""} ${LESSON && LESSON.id === l.id ? "active" : ""}" data-id="${l.id}"><div class="num">${l.passed ? "✓" : n}</div><div class="meta"><div class="title">${esc(l.title)}</div><div class="info">${info}</div><div class="bar"><i style="width:${l.passed ? 100 : Math.min(100, l.listened)}%"></i></div></div>${q}</div>`;
-  }).join("");
+async function loadBooksView() { try { await fetchAll(); bookGrid($("allBooks")); view("vBooks"); } catch (er) { toast(er.message); } }
+function lessonCard(l, n, prefix = "") {
+  if (l.state !== "open") return `<div class="lesson locked" data-id="${l.id}" data-state="${l.state}"><div class="num"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><div class="meta"><div class="title">${esc(l.title)}</div><div class="info">${prefix}${l.state === "closed" ? "Ҳозир баста аст" : `Аввал тести дарси ${n - 1}-ро супоред`}</div></div></div>`;
+  const info = l.passed ? `Тамом шуд ✓ · тест ${l.best}%` : l.listened ? `Гӯш кардед ${l.listened}%` : `${Math.round((l.duration || 0) / 60)} дақиқа`;
+  const q = l.questions ? (l.passed ? `<span class="qchip pass">✓ ${l.best}%</span>` : `<span class="qchip">Тест</span>`) : "";
+  return `<div class="lesson ${l.passed ? "done" : ""}" data-id="${l.id}"><div class="num">${l.passed ? "✓" : n}</div><div class="meta"><div class="title">${esc(l.title)}</div><div class="info">${prefix}${info}</div><div class="bar"><i style="width:${l.passed ? 100 : Math.min(100, l.listened)}%"></i></div></div>${q}</div>`;
 }
-$("books").onclick = (e) => { const b = e.target.closest("[data-b]"); if (!b) return; BOOK = +b.dataset.b; store.set("book", BOOK); renderHome(); };
-$("list").onclick = (e) => {
+function renderSearch() {
+  const q = $("q").value.trim().toLowerCase();
+  $("homeMain").classList.toggle("hide", !!q); $("results").classList.toggle("hide", !q);
+  if (!q) return;
+  const found = [];
+  BOOKS.books.forEach((b) => b.lessons.forEach((l, i) => { if ((l.title + " " + l.description + " " + b.title).toLowerCase().includes(q)) found.push(lessonCard(l, i + 1, esc(b.title) + " · ")); }));
+  $("results").innerHTML = found.join("") || `<div class="note" style="margin:0">Ҳеҷ чиз ёфт нашуд</div>`;
+}
+$("q").oninput = renderSearch;
+function openBook(id) {
+  BOOK = id; store.set("book", id);
+  const book = BOOKS.books.find((b) => b.id === id); if (!book) return;
+  $("bTitle").textContent = book.title;
+  $("bSub").textContent = `${book.lessons.filter((l) => l.passed).length} аз ${book.lessons.length} дарс тамом шуд`;
+  $("list").innerHTML = book.lessons.map((l, i) => lessonCard(l, i + 1)).join("") || `<div class="note" style="margin:0">Дар ин китоб дарсҳо ба зудӣ илова мешаванд.</div>`;
+  view("vBook");
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (b) openBook(+b.dataset.b); });
+$("goTests").onclick = () => loadTests();
+$("goRating").onclick = () => loadRating();
+$("bBack").onclick = () => (ROOT === "vBooks" ? loadBooksView() : loadHome());
+function onLessonClick(e) {
   const el = e.target.closest(".lesson"); if (!el) return;
   if (el.dataset.state === "locked") return toast("Аввал тести дарси пешинаро супоред 🔒");
   if (el.dataset.state === "closed") return toast("Ин дарс ҳозир баста аст");
   openLesson(+el.dataset.id);
-};
+}
+$("list").onclick = onLessonClick;
+$("results").onclick = onLessonClick;
+async function loadTests() {
+  try {
+    await fetchAll();
+    const st = ME.stats;
+    let html = `<div class="note">Миёнаи натиҷа: <b>${st.avg_score}%</b> · дарсҳои тамомшуда: <b>${st.completed}</b></div>`;
+    BOOKS.books.filter((b) => b.lessons.some((l) => l.questions)).forEach((b) => {
+      html += `<div class="section">${esc(b.title)}</div><div class="list">` + b.lessons.filter((l) => l.questions).map((l) => {
+        const ready = l.state === "open" && l.listened >= BOOKS.listen_needed && (!l.has_material || l.material_read);
+        const status = l.passed ? `✓ ${l.best}%` : l.state !== "open" ? "🔒" : ready ? (l.attempts ? `${l.best}%` : "Омода") : "Аввал дарс";
+        return `<div class="lesson" data-id="${l.id}" data-state="${l.state}"><div class="num"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg></div>
+          <div class="meta"><div class="title">${esc(l.title)}</div><div class="info">${l.questions} савол · барои гузаштан ${l.pass_percent}%${l.attempts ? ` · кӯшишҳо: ${l.attempts}` : ""}</div></div>
+          <span class="tstat ${l.passed || ready ? "y" : ""}">${status}</span></div>`;
+      }).join("") + `</div>`;
+    });
+    if (!BOOKS.books.some((b) => b.lessons.some((l) => l.questions))) html += `<div class="note">Ҳоло тест нест</div>`;
+    $("tList").innerHTML = html; view("vTests");
+  } catch (er) { toast(er.message); }
+}
+$("tList").onclick = onLessonClick;
 
 /* ---------- lesson ---------- */
 async function openLesson(id) {
@@ -432,6 +504,7 @@ async function openLesson(id) {
     LESSON = await api(`/api/lessons/${id}`);
     const meta = BOOKS.books.flatMap((b) => b.lessons).find((l) => l.id === id);
     LESSON.audio = meta && meta.audio;
+    const bk = BOOKS.books.find((b) => b.lessons.some((l) => l.id === id)); if (bk) BOOK = bk.id;
     renderLesson(); view("vLesson");
   } catch (er) { toast(er.message); }
 }
@@ -460,7 +533,7 @@ function renderLesson() {
     $("st3go").classList.remove("hide");
   }
 }
-$("lBack").onclick = () => loadHome();
+$("lBack").onclick = async () => { if (ROOT === "vTests") return loadTests(); await fetchAll().catch(() => {}); if (BOOK) openBook(BOOK); else loadHome(); };
 $("st1go").onclick = () => { if (cur && cur.id === LESSON.id) { audio.paused ? audio.play().catch(() => {}) : audio.pause(); } else startAudio(LESSON); };
 $("st2go").onclick = async () => {
   try { const d = await api(`/api/lessons/${LESSON.id}/material`, { method: "POST" }); LESSON = await api(`/api/lessons/${LESSON.id}`); LESSON.audio = BOOKS.books.flatMap((b) => b.lessons).find((l) => l.id === LESSON.id).audio; renderLesson(); if (d.passed) toast("Дарс тамом шуд ✓"); }
