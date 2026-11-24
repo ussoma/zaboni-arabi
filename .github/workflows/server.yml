@@ -78,7 +78,10 @@ jobs:
         run: printf '%s' "$ADMIN_PASSWORD" | npx wrangler secret put ADMIN_PASSWORD
 
       - name: Санҷиш
+        env:
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
         run: |
           URL=$(grep -o 'https://[a-zA-Z0-9.-]*workers.dev' deploy.log | head -1)
           echo "SERVER_URL=$URL"
-          sleep 5; curl -s "$URL/api/content" | head -c 300; echo
+          sleep 5
+          curl -s "$URL/api/admin/content" -H "x-admin-key: $ADMIN_PASSWORD" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s);console.log("TITLE",d.app_title);for(const c of d.chapters)console.log("BOOK",c.title,JSON.stringify(c.lessons.map(l=>[l.id,l.title,l.status,l.questions.length])))})'

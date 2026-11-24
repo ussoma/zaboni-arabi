@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f5c4a">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Дарсҳои забони арабӣ</title>
+<meta name="apple-mobile-web-app-title" content="Забони Арабӣ">
+<title>Забони Арабӣ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -15,7 +16,8 @@
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif}
-  body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+  body{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+  body.playing{padding-bottom:calc(270px + env(safe-area-inset-bottom))}
   .wrap{max-width:560px;margin:0 auto}
 
   header{
@@ -64,12 +66,13 @@
 
   /* player */
   .player{
-    position:fixed;left:0;right:0;bottom:0;z-index:5;
+    position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));z-index:5;
     background:var(--card);border-top:1px solid var(--line);
     box-shadow:0 -10px 30px rgba(0,0,0,.08);
-    padding:12px 18px calc(14px + env(safe-area-inset-bottom));
+    padding:12px 18px 12px;
     border-radius:22px 22px 0 0;transform:translateY(110%);transition:transform .3s
   }
+  .player:not(.show){visibility:hidden;transform:translateY(calc(100% + 90px))}
   .player.show{transform:none}
   .pin{max-width:560px;margin:0 auto}
   .ptop{display:flex;justify-content:space-between;align-items:baseline}
@@ -113,172 +116,489 @@
   .toast.show{transform:translate(-50%,0)}
   .spin{width:18px;height:18px;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:s 0.8s linear infinite}
   @keyframes s{to{transform:rotate(360deg)}}
+
+  .hide{display:none!important}
+  /* bottom navigation */
+  .nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+  .nav .in{display:flex;max-width:560px;width:100%}
+  .nav button{flex:1;border:0;background:none;font:inherit;font-size:12px;font-weight:600;color:var(--muted);padding:9px 0 8px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+  .nav button span{font-size:20px;line-height:1}
+  .nav button.on{color:var(--green)}
+  /* books */
+  .books{display:flex;gap:8px;padding:18px 14px 4px;overflow-x:auto;scrollbar-width:none}
+  .books::-webkit-scrollbar{display:none}
+  .book{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:9px 16px;font:inherit;font-weight:600;font-size:14px;color:var(--ink);cursor:pointer}
+  .book.on{background:var(--green);color:#fff;border-color:var(--green)}
+  .book small{opacity:.7;font-weight:500;margin-left:4px}
+  /* forms */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:16px 14px 0}
+  .card h3{margin:0 0 6px;font-size:17px}
+  label.f{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:12px 0 5px}
+  input.in{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff;font:inherit;font-size:16px;color:var(--ink)}
+  input.in:focus{outline:none;border-color:var(--green-2)}
+  .big{width:100%;border:0;border-radius:14px;padding:15px;font:inherit;font-weight:700;font-size:16px;background:var(--green);color:#fff;cursor:pointer;margin-top:16px}
+  .big:disabled{opacity:.45;cursor:default}
+  .big.sec{background:#efe7d6;color:var(--ink)}
+  .link{border:0;background:none;font:inherit;color:var(--green);font-weight:600;cursor:pointer;padding:8px}
+  .seg2{display:flex;background:#efe7d6;border-radius:12px;padding:4px;margin-bottom:6px}
+  .seg2 button{flex:1;border:0;background:none;padding:10px;border-radius:9px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer}
+  .seg2 button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .avatars{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+  .avatars button{aspect-ratio:1;border:2px solid transparent;background:#eef4f1;border-radius:12px;font-size:22px;cursor:pointer;padding:0}
+  .avatars button.on{border-color:var(--green);background:#dcefe7}
+  .err{color:#b6402a;font-size:14px;margin-top:10px;min-height:1em}
+  /* lesson page */
+  .back{border:0;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-weight:600;border-radius:10px;padding:8px 12px;cursor:pointer;position:relative;z-index:1}
+  .step{display:flex;gap:14px;align-items:flex-start}
+  .snum{width:40px;height:40px;flex:none;border-radius:12px;display:grid;place-items:center;background:#eef4f1;color:var(--green);font-weight:700;font-size:18px}
+  .step.ok .snum{background:var(--green);color:#fff}
+  .step.off{opacity:.5}
+  .mat{white-space:pre-wrap;font-size:17px;line-height:1.7;margin-top:12px;padding:14px;background:#fffcf5;border:1px solid var(--line);border-radius:14px;unicode-bidi:plaintext}
+  .res{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .res span{font-size:13px;font-weight:700;padding:5px 10px;border-radius:999px}
+  .res .y{background:#e3f4ea;color:#1f8a5b}.res .n{background:#fbe9e5;color:#c2452d}
+  /* rating & profile */
+  .urow{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+  .urow.me{border-color:var(--green-2);box-shadow:0 0 0 2px rgba(19,120,95,.15)}
+  .ava{width:44px;height:44px;border-radius:14px;background:#eef4f1;display:grid;place-items:center;font-size:24px;flex:none}
+  .rk{width:30px;text-align:center;font-weight:700;color:var(--muted);flex:none;font-size:15px}
+  .pts{font-weight:700;color:var(--green);text-align:right;font-size:17px}
+  .pts small{display:block;font-size:11px;color:var(--muted);font-weight:600}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+  .tile{background:#f6f1e7;border-radius:14px;padding:12px}
+  .tile b{display:block;font-size:20px}
+  .tile span{font-size:12px;color:var(--muted)}
+  .hist{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .hist:last-child{border-bottom:0}
+  .muted{color:var(--muted);font-size:13px}
+  .opt.sel{border-color:var(--green);background:#eef6f2}
 </style>
 </head>
 <body>
-<div class="wrap">
+<!-- ===== AUTH ===== -->
+<div id="vAuth" class="wrap hide">
   <header>
     <div class="ar">تَعَلَّمِ العَرَبِيَّة</div>
-    <h1 id="appTitle">Дарсҳои забони арабӣ</h1>
+    <h1 class="appTitle">Забони Арабӣ</h1>
     <div class="sub">Гӯш кунед, такрор кунед, ёд гиред</div>
-    <div class="stats">
-      <div class="stat"><b id="sDone">0 / 0</b><span>тест супорида шуд</span></div>
-      <div class="stat"><b id="sTime">0 дақ</b><span>гӯш кардед</span></div>
-    </div>
   </header>
-  <div id="list"></div>
-  <div class="note">Ин версияи веби барнома барои санҷиш аст. Дар барномаи Android дарсҳо як бор зеркашӣ шуда, бе интернет кор мекунанд.</div>
+  <div class="card">
+    <div class="seg2"><button id="tLogin" class="on">Даромадан</button><button id="tReg">Сабти ном</button></div>
+    <form id="fAuth" autocomplete="on">
+      <div id="regOnly" class="hide">
+        <label class="f" for="aName">Номи шумо</label>
+        <input class="in" id="aName" autocomplete="name" placeholder="Масалан: Абдуллоҳ">
+      </div>
+      <label class="f" for="aUser">Логин</label>
+      <input class="in" id="aUser" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Масалан: abdulloh">
+      <label class="f" for="aPass">Парол</label>
+      <input class="in" id="aPass" type="password" autocomplete="current-password" placeholder="Камаш 6 аломат">
+      <div id="regOnly2" class="hide">
+        <label class="f">Аватар</label>
+        <div class="avatars" id="aAva"></div>
+      </div>
+      <div class="err" id="aErr"></div>
+      <button class="big" id="aGo">Даромадан</button>
+    </form>
+  </div>
 </div>
 
+<!-- ===== HOME ===== -->
+<div id="vHome" class="wrap hide">
+  <header>
+    <div class="ar">تَعَلَّمِ العَرَبِيَّة</div>
+    <h1 class="appTitle">Забони Арабӣ</h1>
+    <div class="sub">Гӯш кунед, такрор кунед, ёд гиред</div>
+    <div class="stats">
+      <div class="stat"><b id="sPts">0</b><span>хол</span></div>
+      <div class="stat"><b id="sDone">0 / 0</b><span>дарс тамом шуд</span></div>
+      <div class="stat"><b id="sRank">—</b><span>ҷой дар рейтинг</span></div>
+    </div>
+  </header>
+  <div class="books" id="books"></div>
+  <div class="section" id="bookTitle"></div>
+  <div class="list" id="list"></div>
+</div>
+
+<!-- ===== LESSON ===== -->
+<div id="vLesson" class="wrap hide">
+  <header>
+    <button class="back" id="lBack">← Ба дарсҳо</button>
+    <h1 id="lTitle" style="margin-top:14px"></h1>
+    <div class="sub" id="lSub"></div>
+  </header>
+  <div class="card step" id="st1"><div class="snum">1</div><div class="meta">
+    <h3>Гӯш кардани дарс</h3>
+    <div class="info" id="st1info"></div>
+    <div class="bar"><i id="st1bar"></i></div>
+    <button class="big" id="st1go">▶ Гӯш кардан</button>
+  </div></div>
+  <div class="card step" id="st2"><div class="snum">2</div><div class="meta">
+    <h3>Маводи таълимӣ</h3>
+    <div class="info" id="st2info"></div>
+    <div class="mat hide" id="st2mat" dir="auto"></div>
+    <button class="big hide" id="st2go">Хондам ✓</button>
+  </div></div>
+  <div class="card step" id="st3"><div class="snum">3</div><div class="meta">
+    <h3>Тест</h3>
+    <div class="info" id="st3info"></div>
+    <button class="big hide" id="st3go">Тестро оғоз кунед</button>
+  </div></div>
+  <div style="height:16px"></div>
+</div>
+
+<!-- ===== RATING ===== -->
+<div id="vRating" class="wrap hide">
+  <header>
+    <div class="ar">لَوْحَةُ الشَّرَف</div>
+    <h1>Рейтинг</h1>
+    <div class="sub">Барои ҳар дарси тамомшуда 100 хол + натиҷаи тест, барои ҳар рӯзи омӯзиш 10 хол</div>
+  </header>
+  <div class="list" id="rList" style="margin-top:16px"></div>
+</div>
+
+<!-- ===== PROFILE ===== -->
+<div id="vProfile" class="wrap hide">
+  <header>
+    <div style="display:flex;gap:14px;align-items:center;position:relative;z-index:1">
+      <div class="ava" id="pAva" style="width:64px;height:64px;font-size:36px;background:rgba(255,255,255,.15)"></div>
+      <div><h1 id="pName" style="margin:0"></h1><div class="sub" id="pUser"></div></div>
+    </div>
+  </header>
+  <div class="card">
+    <div class="grid" style="margin-top:0">
+      <div class="tile"><b id="pPts">0</b><span>хол</span></div>
+      <div class="tile"><b id="pRank">—</b><span>ҷой дар рейтинг</span></div>
+      <div class="tile"><b id="pDone">0</b><span>дарси тамомшуда</span></div>
+      <div class="tile"><b id="pPct">0%</b><span>пешрафти умумӣ</span></div>
+      <div class="tile"><b id="pDays">0</b><span>рӯзи фаъол</span></div>
+      <div class="tile"><b id="pLast">—</b><span>охирин фаъолият</span></div>
+    </div>
+    <div class="bar" style="margin-top:14px;height:8px"><i id="pBar"></i></div>
+  </div>
+  <div class="card"><h3>Таърихи тестҳо</h3><div id="pHist"></div></div>
+  <div class="card">
+    <h3>Тағйир додани профил</h3>
+    <label class="f" for="eName">Ном</label><input class="in" id="eName">
+    <label class="f">Аватар</label><div class="avatars" id="eAva"></div>
+    <button class="big" id="eSave">Нигоҳ доштан</button>
+    <label class="f" for="eOld" style="margin-top:18px">Пароли кӯҳна</label><input class="in" id="eOld" type="password" autocomplete="current-password">
+    <label class="f" for="eNew">Пароли нав</label><input class="in" id="eNew" type="password" autocomplete="new-password">
+    <button class="big sec" id="ePw">Иваз кардани парол</button>
+    <button class="big sec" id="eOut" style="color:#b6402a">Баромадан</button>
+  </div>
+  <div style="height:16px"></div>
+</div>
+
+<!-- ===== PLAYER ===== -->
 <div class="player" id="player">
   <div class="pin">
     <div class="ptop"><div class="ptitle" id="pTitle">Дарс</div><div class="pstate" id="pState"></div></div>
     <input type="range" id="seek" min="0" max="100" value="0" step="1" aria-label="Мавқеъ">
     <div class="times"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
     <div class="ctrls">
-      <button class="btn" id="prev" aria-label="Дарси пешина"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zM9.5 12 18 18V6z"/></svg></button>
       <button class="btn" id="back" aria-label="10 сония ба қафо"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><small>10</small></button>
       <button class="btn play" id="play" aria-label="Оғоз"></button>
       <button class="btn" id="fwd" aria-label="10 сония ба пеш"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg><small>10</small></button>
-      <button class="btn" id="next" aria-label="Дарси навбатӣ"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
     </div>
     <div class="speeds" id="speeds"></div>
   </div>
 </div>
+
+<!-- ===== NAV ===== -->
+<nav class="nav hide" id="nav"><div class="in">
+  <button data-v="vHome" class="on"><span>📚</span>Дарсҳо</button>
+  <button data-v="vRating"><span>🏆</span>Рейтинг</button>
+  <button data-v="vProfile"><span>👤</span>Профил</button>
+</div></nav>
+
 <div class="quiz" id="quiz"><div class="qcard"><button class="qx" id="qX" aria-label="Пӯшидан">✕</button><div id="qbody"></div></div></div>
 <div class="toast" id="toast"></div>
 <audio id="audio" preload="metadata"></audio>
 
 <script>
-const $=id=>document.getElementById(id);
-const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const fmt=s=>{s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,"0");return h?`${h}:${String(m).padStart(2,"0")}:${x}`:`${m}:${x}`};
-const isAr=s=>/[؀-ۿ]/.test(s);
-const store={get(k,d){try{const v=localStorage.getItem("arabic_"+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("arabic_"+k,JSON.stringify(v))}catch(e){}}};
-const SPEEDS=[0.75,1,1.25,1.5];
-let C=null, ALL=[], progress=store.get("p",{}), speed=store.get("speed",1), cur=null, lastSave=0, lastT=0, seeking=false;
-const audio=$("audio");
-const P=id=>progress[id]||(progress[id]={});
-const saveP=()=>store.set("p",progress);
-const unlocked=l=>{const i=ALL.indexOf(l); if(i<=0) return true; const pr=ALL[i-1]; return !!P(pr.id).passed || (!pr.questions.length && !!P(pr.id).listened)};
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = String(s%60).padStart(2,"0"); return h ? `${h}:${String(m).padStart(2,"0")}:${x}` : `${m}:${x}`; };
+const isAr = (s) => /[؀-ۿ]/.test(s);
+const AVA = {a1:"🦁",a2:"🐯",a3:"🦊",a4:"🐻",a5:"🐼",a6:"🐨",a7:"🐸",a8:"🦉",a9:"🦅",a10:"🐬",a11:"🐎",a12:"🐪",a13:"🌙",a14:"⭐",a15:"📚",a16:"🌴"};
+const ava = (k) => AVA[k] || "🙂";
+const ago = (t) => { if (!t) return "—"; const d = Math.floor(Date.now()/1000) - t; if (d < 120) return "ҳозир"; if (d < 3600) return Math.floor(d/60) + " дақ пеш"; if (d < 86400) return Math.floor(d/3600) + " соат пеш"; return Math.floor(d/86400) + " рӯз пеш"; };
+const dt = (t) => new Date(t * 1000).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" });
+const store = { get(k, d) { try { const v = localStorage.getItem("za_" + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+                set(k, v) { try { localStorage.setItem("za_" + k, JSON.stringify(v)); } catch {} },
+                del(k) { try { localStorage.removeItem("za_" + k); } catch {} } };
+const SPEEDS = [0.75, 1, 1.25, 1.5];
 
-function toast(t){const el=$("toast");el.textContent=t;el.classList.add("show");clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove("show"),2400)}
+let TOKEN = store.get("token", null), ME = null, BOOKS = null, BOOK = store.get("book", null), LESSON = null, speed = store.get("speed", 1);
+const audio = $("audio");
 
-async function loadContent(){
-  try{ const r=await fetch("/api/content",{cache:"no-store"}); C=await r.json(); store.set("cache",C); }
-  catch(e){ C=store.get("cache",null); if(!C){ $("list").innerHTML='<div class="note">Пайвастшавӣ нашуд. Интернетро санҷед.</div>'; return } }
-  ALL=C.chapters.flatMap(c=>c.lessons);
-  $("appTitle").textContent=C.app_title||"Дарсҳои забони арабӣ"; document.title=C.app_title||document.title;
-  render();
-  const last=ALL.find(l=>l.id===store.get("last",null)); if(last&&unlocked(last)) prepare(last,false);
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 2600); }
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { "content-type": "application/json", ...(TOKEN ? { authorization: "Bearer " + TOKEN } : {}), ...(opts.headers || {}) } });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401 && TOKEN) { logout(); throw new Error("Аз нав ворид шавед"); }
+  if (!r.ok) throw new Error(d.error || "Хато " + r.status);
+  return d;
 }
 
-function render(){
-  let n=0;
-  $("list").innerHTML = C.chapters.length ? C.chapters.map(c=>`<div class="section">${esc(c.title)}</div><div class="list">${c.lessons.map(l=>{
-    n++; const p=P(l.id);
-    if(!unlocked(l)) return `<div class="lesson locked" data-id="${l.id}"><div class="num"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><div class="meta"><div class="title">${esc(l.title)}</div><div class="info">Аввал тести дарси ${n-1}-ро супоред</div></div></div>`;
-    const pct=l.duration?Math.min(100,(p.pos||0)/l.duration*100):0;
-    const info=p.pos>5&&l.duration?`Боқӣ ${fmt(l.duration-p.pos)}`:`${Math.round((l.duration||0)/60)} дақиқа`;
-    const q=l.questions.length?(p.passed?`<span class="qchip pass">✓ ${esc(p.score)}</span>`:`<span class="qchip" data-quiz="${l.id}">Тест</span>`):"";
-    return `<div class="lesson ${p.passed?"done":""} ${cur&&cur.id===l.id?"active":""}" data-id="${l.id}"><div class="num">${p.passed?"✓":n}</div><div class="meta"><div class="title">${esc(l.title)}</div><div class="info">${info}</div><div class="bar"><i style="width:${pct}%"></i></div></div>${q}</div>`;
-  }).join("")}</div>`).join("") : '<div class="note">Дарсҳо ба зудӣ илова мешаванд.</div>';
-  const passed=ALL.filter(l=>P(l.id).passed).length;
-  $("sDone").textContent=`${passed} / ${ALL.length}`;
-  $("sTime").textContent=`${Math.round(Object.values(progress).reduce((a,p)=>a+(p.heard||0),0)/60)} дақ`;
-  $("speeds").innerHTML=SPEEDS.map(s=>`<button class="chip ${s===speed?"on":""}" data-s="${s}">${s}×</button>`).join("");
+/* ---------- views ---------- */
+const VIEWS = ["vAuth", "vHome", "vLesson", "vRating", "vProfile"];
+function view(v) {
+  VIEWS.forEach((x) => $(x).classList.toggle("hide", x !== v));
+  $("nav").classList.toggle("hide", v === "vAuth");
+  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.v === (v === "vLesson" ? "vHome" : v)));
+  window.scrollTo(0, 0);
+}
+$("nav").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.v === "vHome") loadHome();
+  if (b.dataset.v === "vRating") loadRating();
+  if (b.dataset.v === "vProfile") loadProfile();
+};
+
+/* ---------- auth ---------- */
+let regMode = false, regAva = "a1";
+function avatarGrid(el, current, onPick) {
+  el.innerHTML = Object.keys(AVA).map((k) => `<button type="button" data-a="${k}" class="${k === current ? "on" : ""}">${AVA[k]}</button>`).join("");
+  el.onclick = (e) => { const b = e.target.closest("[data-a]"); if (!b) return; el.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); onPick(b.dataset.a); };
+}
+function setMode(reg) {
+  regMode = reg;
+  $("tLogin").classList.toggle("on", !reg); $("tReg").classList.toggle("on", reg);
+  $("regOnly").classList.toggle("hide", !reg); $("regOnly2").classList.toggle("hide", !reg);
+  $("aGo").textContent = reg ? "Сабти ном" : "Даромадан";
+  $("aPass").autocomplete = reg ? "new-password" : "current-password";
+  $("aErr").textContent = "";
+}
+$("tLogin").onclick = () => setMode(false);
+$("tReg").onclick = () => setMode(true);
+avatarGrid($("aAva"), regAva, (a) => (regAva = a));
+$("fAuth").onsubmit = async (e) => {
+  e.preventDefault(); $("aErr").textContent = ""; $("aGo").disabled = true;
+  try {
+    const body = { username: $("aUser").value.trim(), password: $("aPass").value };
+    if (regMode) Object.assign(body, { name: $("aName").value.trim(), avatar: regAva });
+    const d = await api(regMode ? "/api/auth/register" : "/api/auth/login", { method: "POST", body: JSON.stringify(body) });
+    TOKEN = d.token; store.set("token", TOKEN); ME = d.user; $("aPass").value = "";
+    loadHome();
+  } catch (er) { $("aErr").textContent = er.message; }
+  $("aGo").disabled = false;
+};
+function logout() {
+  if (TOKEN) fetch("/api/auth/logout", { method: "POST", headers: { authorization: "Bearer " + TOKEN } }).catch(() => {});
+  TOKEN = null; ME = null; store.del("token"); audio.pause(); audio.removeAttribute("src"); $("player").classList.remove("show"); document.body.classList.remove("playing");
+  view("vAuth");
 }
 
-function icon(state){
-  $("play").innerHTML = state==="loading" ? '<div class="spin"></div>' : state==="playing"
+/* ---------- home ---------- */
+async function loadHome() {
+  try {
+    const [b, me] = await Promise.all([api("/api/books"), api("/api/me")]);
+    BOOKS = b; ME = me.user;
+    document.querySelectorAll(".appTitle").forEach((el) => (el.textContent = b.app_title));
+    document.title = b.app_title;
+    $("sPts").textContent = me.stats.points; $("sDone").textContent = `${me.stats.completed} / ${me.stats.total_lessons}`; $("sRank").textContent = me.stats.rank ?? "—";
+    if (!BOOKS.books.some((x) => x.id === BOOK)) BOOK = (BOOKS.books.find((x) => x.lessons.length) || BOOKS.books[0] || {}).id;
+    renderHome(); view("vHome");
+  } catch (er) { toast(er.message); if (!TOKEN) view("vAuth"); }
+}
+function renderHome() {
+  $("books").innerHTML = BOOKS.books.map((b) => `<button class="book ${b.id === BOOK ? "on" : ""}" data-b="${b.id}">${esc(b.title)}<small>${b.lessons.filter((l) => l.passed).length}/${b.lessons.length}</small></button>`).join("");
+  const onChip = $("books").querySelector(".book.on"); if (onChip) onChip.scrollIntoView({ inline: "center", block: "nearest" });
+  const book = BOOKS.books.find((b) => b.id === BOOK);
+  $("bookTitle").textContent = book ? book.title : "";
+  if (!book || !book.lessons.length) { $("list").innerHTML = `<div class="note" style="margin:0">Дар ин китоб дарсҳо ба зудӣ илова мешаванд.</div>`; return; }
+  $("list").innerHTML = book.lessons.map((l, i) => {
+    const n = i + 1;
+    if (l.state !== "open") return `<div class="lesson locked" data-id="${l.id}" data-state="${l.state}"><div class="num"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><div class="meta"><div class="title">${esc(l.title)}</div><div class="info">${l.state === "closed" ? "Ҳозир баста аст" : `Аввал тести дарси ${n - 1}-ро супоред`}</div></div></div>`;
+    const info = l.passed ? `Тамом шуд ✓ · тест ${l.best}%` : l.listened ? `Гӯш кардед ${l.listened}%` : `${Math.round((l.duration || 0) / 60)} дақиқа`;
+    const q = l.questions ? (l.passed ? `<span class="qchip pass">✓ ${l.best}%</span>` : `<span class="qchip">Тест</span>`) : "";
+    return `<div class="lesson ${l.passed ? "done" : ""} ${LESSON && LESSON.id === l.id ? "active" : ""}" data-id="${l.id}"><div class="num">${l.passed ? "✓" : n}</div><div class="meta"><div class="title">${esc(l.title)}</div><div class="info">${info}</div><div class="bar"><i style="width:${l.passed ? 100 : Math.min(100, l.listened)}%"></i></div></div>${q}</div>`;
+  }).join("");
+}
+$("books").onclick = (e) => { const b = e.target.closest("[data-b]"); if (!b) return; BOOK = +b.dataset.b; store.set("book", BOOK); renderHome(); };
+$("list").onclick = (e) => {
+  const el = e.target.closest(".lesson"); if (!el) return;
+  if (el.dataset.state === "locked") return toast("Аввал тести дарси пешинаро супоред 🔒");
+  if (el.dataset.state === "closed") return toast("Ин дарс ҳозир баста аст");
+  openLesson(+el.dataset.id);
+};
+
+/* ---------- lesson ---------- */
+async function openLesson(id) {
+  try {
+    LESSON = await api(`/api/lessons/${id}`);
+    const meta = BOOKS.books.flatMap((b) => b.lessons).find((l) => l.id === id);
+    LESSON.audio = meta && meta.audio;
+    renderLesson(); view("vLesson");
+  } catch (er) { toast(er.message); }
+}
+function renderLesson() {
+  const L = LESSON, p = L.progress, s = L.steps;
+  $("lTitle").textContent = L.title; $("lSub").textContent = `${L.book} · ${fmt(L.duration)}`;
+  $("st1").classList.toggle("ok", s.listened);
+  $("st1info").textContent = s.listened ? "Аудио гӯш карда шуд ✓" : `Гӯш карда шуд: ${p.listened}%. Барои гузаштан бояд камаш ${L.listen_needed}%-и аудиоро воқеан гӯш кунед.`;
+  $("st1bar").style.width = Math.min(100, p.listened) + "%";
+  $("st1go").textContent = cur && cur.id === L.id && !audio.paused ? "⏸ Таваққуф" : p.pos > 5 && p.pos < L.duration - 10 ? `▶ Давом додан аз ${fmt(p.pos)}` : s.listened ? "▶ Аз нав гӯш кардан" : "▶ Гӯш кардан";
+  // material
+  $("st2").classList.toggle("ok", s.material && s.listened);
+  $("st2").classList.toggle("off", !s.listened);
+  if (!L.has_material) { $("st2info").textContent = "Ин дарс маводи иловагӣ надорад"; $("st2mat").classList.add("hide"); $("st2go").classList.add("hide"); }
+  else if (!s.listened) { $("st2info").textContent = "Баъди гӯш кардани аудио кушода мешавад 🔒"; $("st2mat").classList.add("hide"); $("st2go").classList.add("hide"); }
+  else { $("st2info").textContent = p.material_read ? "Хонда шуд ✓" : "Маводро бодиққат хонед"; $("st2mat").textContent = L.material; $("st2mat").classList.remove("hide"); $("st2go").classList.toggle("hide", p.material_read); }
+  // test
+  const testReady = s.listened && s.material;
+  $("st3").classList.toggle("ok", p.passed);
+  $("st3").classList.toggle("off", !testReady);
+  if (!L.question_count) { $("st3info").textContent = "Ин дарс тест надорад"; $("st3go").classList.add("hide"); }
+  else if (!testReady) { $("st3info").textContent = "Баъди гӯш кардан ва хондани мавод кушода мешавад 🔒"; $("st3go").classList.add("hide"); }
+  else {
+    $("st3info").textContent = (p.passed ? `Супорида шуд ✓ · натиҷаи беҳтарин ${p.best}%` : p.attempts ? `Натиҷаи беҳтарин ${p.best}% · барои гузаштан ${L.pass_percent}% лозим` : `${L.question_count} савол · барои гузаштан ${L.pass_percent}% лозим`) + (p.attempts ? ` · кӯшишҳо: ${p.attempts}` : "");
+    $("st3go").textContent = p.passed ? "Боз супоридан" : p.attempts ? "Аз нав супоридан" : "Тестро оғоз кунед";
+    $("st3go").classList.remove("hide");
+  }
+}
+$("lBack").onclick = () => loadHome();
+$("st1go").onclick = () => { if (cur && cur.id === LESSON.id) { audio.paused ? audio.play().catch(() => {}) : audio.pause(); } else startAudio(LESSON); };
+$("st2go").onclick = async () => {
+  try { const d = await api(`/api/lessons/${LESSON.id}/material`, { method: "POST" }); LESSON = await api(`/api/lessons/${LESSON.id}`); LESSON.audio = BOOKS.books.flatMap((b) => b.lessons).find((l) => l.id === LESSON.id).audio; renderLesson(); if (d.passed) toast("Дарс тамом шуд ✓"); }
+  catch (er) { toast(er.message); }
+};
+$("st3go").onclick = () => openQuiz();
+
+/* ---------- player with real listening tracking ---------- */
+let cur = null, segStart = null, lastT = 0, lastFlush = 0, seeking = false;
+function icon(state) {
+  $("play").innerHTML = state === "loading" ? '<div class="spin"></div>' : state === "playing"
     ? '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>'
     : '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
 }
-
-function prepare(l, autoplay){
-  if(cur) save(true);
-  cur=l; store.set("last",l.id); lastT=0;
-  $("player").classList.add("show"); $("pTitle").textContent=l.title;
-  const pos=P(l.id).pos||0;
-  $("seek").max=l.duration||100; $("seek").value=pos; $("tCur").textContent=fmt(pos); $("tDur").textContent=fmt(l.duration);
-  $("pState").textContent=pos>5?`Аз ${fmt(pos)} давом дорад`:"";
-  audio.src=l.audio; audio.playbackRate=speed;
-  audio.addEventListener("loadedmetadata",()=>{ audio.currentTime=pos; audio.playbackRate=speed; if(isFinite(audio.duration)){ $("seek").max=audio.duration; $("tDur").textContent=fmt(audio.duration) } },{once:true});
-  if(autoplay){ icon("loading"); audio.play().catch(()=>icon("paused")); } else icon("paused");
-  render();
+function startAudio(L) {
+  flush();
+  cur = { id: L.id, duration: L.duration };
+  $("player").classList.add("show"); document.body.classList.add("playing");
+  $("pTitle").textContent = L.title; $("pState").textContent = "";
+  let pos = L.progress.pos || 0; if (pos > (L.duration || 0) - 10) pos = 0;
+  $("seek").max = L.duration || 100; $("seek").value = pos; $("tCur").textContent = fmt(pos); $("tDur").textContent = fmt(L.duration);
+  audio.src = `${L.audio}?t=${encodeURIComponent(TOKEN)}`; audio.playbackRate = speed;
+  audio.addEventListener("loadedmetadata", () => { if (pos < (audio.duration || 1e9) - 5) audio.currentTime = pos; audio.playbackRate = speed; segStart = audio.currentTime; lastT = audio.currentTime; }, { once: true });
+  icon("loading"); audio.play().catch(() => icon("paused"));
+  renderSpeeds();
 }
-
-function open(l){
-  if(!unlocked(l)) return toast("Аввал тести дарси пешинаро супоред 🔒");
-  if(cur&&cur.id===l.id){ audio.paused?audio.play().catch(()=>{}):audio.pause(); return }
-  prepare(l,true);
+async function flush(force) {
+  if (!cur || segStart === null) return;
+  const from = segStart, to = lastT;
+  segStart = audio.paused ? null : lastT; lastFlush = Date.now();
+  if (to - from < 1 && !force) return;
+  try {
+    const d = await api(`/api/lessons/${cur.id}/listen`, { method: "POST", body: JSON.stringify({ from, to, pos: audio.currentTime }) });
+    if (LESSON && LESSON.id === cur.id) {
+      const was = LESSON.steps.listened;
+      LESSON.progress.listened = d.listened; LESSON.progress.pos = audio.currentTime; LESSON.steps.listened = d.done;
+      if (d.passed) LESSON.progress.passed = true;
+      if (!was && d.done) { LESSON = await api(`/api/lessons/${cur.id}`); LESSON.audio = BOOKS.books.flatMap((b) => b.lessons).find((l) => l.id === cur.id).audio; toast("Аудио гӯш карда шуд ✓ Акнун маводро хонед"); }
+      if (!$("vLesson").classList.contains("hide")) renderLesson();
+    }
+  } catch (er) { /* offline: the next heartbeat will try again */ }
 }
-
-function save(force){
-  if(!cur) return; const now=Date.now(); if(!force&&now-lastSave<3000) return; lastSave=now;
-  const p=P(cur.id), d=audio.duration||cur.duration;
-  if(d && d-audio.currentTime<10){ p.listened=true; p.pos=0 } else p.pos=audio.currentTime;
-  saveP(); render();
-}
-
-audio.addEventListener("timeupdate",()=>{
-  if(!cur) return; const t=audio.currentTime;
-  if(!audio.paused&&t>lastT&&t-lastT<2) P(cur.id).heard=(P(cur.id).heard||0)+(t-lastT);
-  lastT=t; if(!seeking){ $("seek").value=t; $("tCur").textContent=fmt(t) } save(false);
+audio.addEventListener("timeupdate", () => {
+  if (!cur) return;
+  const t = audio.currentTime;
+  if (segStart === null && !audio.paused) segStart = t;
+  if (Math.abs(t - lastT) > 3) { const keep = lastT; lastT = keep; flush(); segStart = t; } // a jump (seek) ends the segment
+  lastT = t;
+  if (!seeking) { $("seek").value = t; $("tCur").textContent = fmt(t); }
+  if (Date.now() - lastFlush > 12000) flush();
 });
-audio.addEventListener("play",()=>icon("playing"));
-audio.addEventListener("playing",()=>{icon("playing");$("pState").textContent=""});
-audio.addEventListener("waiting",()=>icon("loading"));
-audio.addEventListener("pause",()=>{icon("paused");save(true)});
-audio.addEventListener("error",()=>{icon("paused");$("pState").textContent="Аудио бор нашуд"});
-audio.addEventListener("ended",()=>{ const p=P(cur.id); p.listened=true; p.pos=0; saveP(); render(); if(cur.questions.length&&!p.passed) openQuiz(cur) });
+audio.addEventListener("play", () => { icon("playing"); segStart = audio.currentTime; lastT = audio.currentTime; lastFlush = Date.now(); if (LESSON) renderLesson(); });
+audio.addEventListener("playing", () => { icon("playing"); $("pState").textContent = ""; });
+audio.addEventListener("waiting", () => icon("loading"));
+audio.addEventListener("pause", () => { icon("paused"); flush(); if (LESSON) renderLesson(); });
+audio.addEventListener("ended", () => { flush(true); });
+audio.addEventListener("error", () => { icon("paused"); $("pState").textContent = "Аудио бор нашуд"; });
+$("seek").addEventListener("input", (e) => { seeking = true; $("tCur").textContent = fmt(+e.target.value); });
+$("seek").addEventListener("change", (e) => { seeking = false; flush(); audio.currentTime = +e.target.value; segStart = audio.currentTime; lastT = audio.currentTime; });
+$("play").onclick = () => { if (!cur) return; audio.paused ? audio.play().catch(() => {}) : audio.pause(); };
+$("back").onclick = () => { audio.currentTime = Math.max(0, audio.currentTime - 10); };
+$("fwd").onclick = () => { audio.currentTime = Math.min(audio.duration || 1e9, audio.currentTime + 10); };
+function renderSpeeds() { $("speeds").innerHTML = SPEEDS.map((s) => `<button class="chip ${s === speed ? "on" : ""}" data-s="${s}">${s}×</button>`).join(""); }
+$("speeds").onclick = (e) => { const c = e.target.closest(".chip"); if (!c) return; speed = +c.dataset.s; audio.playbackRate = speed; store.set("speed", speed); renderSpeeds(); };
+window.addEventListener("pagehide", () => flush());
+document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
+icon("paused"); renderSpeeds();
 
-$("seek").addEventListener("input",e=>{seeking=true;$("tCur").textContent=fmt(+e.target.value)});
-$("seek").addEventListener("change",e=>{seeking=false;audio.currentTime=+e.target.value;save(true)});
-$("list").addEventListener("click",e=>{
-  const q=e.target.closest("[data-quiz]"); if(q) return openQuiz(ALL.find(l=>l.id==q.dataset.quiz));
-  const b=e.target.closest(".lesson"); if(b) open(ALL.find(l=>l.id==b.dataset.id));
-});
-$("play").onclick=()=>{ if(!cur) return; audio.paused?audio.play().catch(()=>{}):audio.pause() };
-$("back").onclick=()=>{ audio.currentTime=Math.max(0,audio.currentTime-10) };
-$("fwd").onclick=()=>{ audio.currentTime=Math.min(audio.duration||1e9,audio.currentTime+10) };
-$("prev").onclick=()=>{ const i=ALL.indexOf(cur); if(i>0) open(ALL[i-1]) };
-$("next").onclick=()=>{ const i=ALL.indexOf(cur); if(i<ALL.length-1) open(ALL[i+1]) };
-$("speeds").addEventListener("click",e=>{const c=e.target.closest(".chip"); if(!c) return; speed=+c.dataset.s; audio.playbackRate=speed; store.set("speed",speed); render()});
-window.addEventListener("pagehide",()=>save(true));
-
-let qz=null;
-function openQuiz(l){ if(!audio.paused) audio.pause(); qz={l,i:0,right:0,picked:null,checked:false}; $("quiz").classList.add("show"); drawQ() }
-function closeQuiz(){ $("quiz").classList.remove("show"); qz=null; render() }
-$("qX").onclick=closeQuiz;
-function drawQ(){
-  const {l,i}=qz, box=$("qbody"), n=l.questions.length;
-  if(i>=n){
-    const ok=qz.right*100>=l.pass_percent*n, nxt=ALL[ALL.indexOf(l)+1];
-    if(ok){ P(l.id).passed=true; P(l.id).score=`${qz.right}/${n}`; saveP() }
-    box.innerHTML=`<div class="qres"><div class="big">${ok?"🎉":"📖"}</div><h3>${ok?"Офарин! Тест супорида шуд":"Боз як бор кӯшиш кунед"}</h3>
-      <p>Ҷавобҳои дуруст: <b>${qz.right} аз ${n}</b><br>${ok?(nxt?`«${esc(nxt.title)}» кушода шуд.`:"Шумо ҳамаи дарсҳоро тамом кардед!"):`Барои гузаштан камаш ${Math.ceil(n*l.pass_percent/100)} ҷавоби дуруст лозим аст. Дарсро боз гӯш кунед.`}</p>
-      ${ok&&nxt?'<button class="qbtn" id="qNext">Ба дарси навбатӣ</button>':ok?'':'<button class="qbtn" id="qRetry">Аз нав супоридан</button>'}
-      <button class="qlink" id="qClose">Ба рӯйхат баргаштан</button></div>`;
-    $("qClose").onclick=closeQuiz;
-    if($("qNext")) $("qNext").onclick=()=>{closeQuiz();open(nxt)};
-    if($("qRetry")) $("qRetry").onclick=()=>{qz={l,i:0,right:0,picked:null,checked:false};drawQ()};
+/* ---------- quiz (graded on the server) ---------- */
+let qz = null;
+function openQuiz() { if (!audio.paused) audio.pause(); qz = { i: 0, answers: [], picked: null, result: null }; $("quiz").classList.add("show"); drawQ(); }
+function closeQuiz() { $("quiz").classList.remove("show"); qz = null; }
+$("qX").onclick = closeQuiz;
+function drawQ() {
+  const L = LESSON, qs = L.questions, n = qs.length, box = $("qbody");
+  if (qz.result) {
+    const r = qz.result;
+    box.innerHTML = `<div class="qres"><div class="big">${r.passed ? "🎉" : "📖"}</div><h3>${r.passed ? "Офарин! Тест супорида шуд" : "Боз як бор кӯшиш кунед"}</h3>
+      <p>Ҷавобҳои дуруст: <b>${r.correct} аз ${r.total}</b> (${r.percent}%)<br>${r.passed ? (r.next ? `«${esc(r.next.title)}» кушода шуд.` : "Ин дарс тамом шуд!") : `Барои гузаштан ${r.pass_percent}% лозим аст. Дарс ва маводро такрор кунед.`}</p>
+      <div class="res">${r.results.map((ok, i) => `<span class="${ok ? "y" : "n"}">${i + 1}: ${ok ? "✓" : "✗"}</span>`).join("")}</div>
+      ${r.passed && r.next ? '<button class="qbtn" id="qNext">Ба дарси навбатӣ</button>' : r.passed ? "" : '<button class="qbtn" id="qRetry">Аз нав супоридан</button>'}
+      <button class="qlink" id="qClose">Пӯшидан</button></div>`;
+    $("qClose").onclick = async () => { closeQuiz(); await refreshLesson(); };
+    if ($("qNext")) $("qNext").onclick = async () => { closeQuiz(); await loadBooksQuiet(); openLesson(r.next.id); };
+    if ($("qRetry")) $("qRetry").onclick = () => { qz = { i: 0, answers: [], picked: null, result: null }; drawQ(); };
     return;
   }
-  const q=l.questions[i];
-  box.innerHTML=`<div class="qhead"><span>${esc(l.title)} · Тест</span><span>${i+1} / ${n}</span></div><div class="qprog"><i style="width:${i/n*100}%"></i></div>
-    <h3 class="qq">${esc(q.text)}</h3><div class="opts">${q.options.map((a,k)=>`<button class="opt ${isAr(a)?"arx":""}" data-k="${k}">${esc(a)}</button>`).join("")}</div>
-    <button class="qbtn" id="qGo" disabled>Тафтиш</button>`;
-  box.querySelectorAll(".opt").forEach(o=>o.onclick=()=>{ if(qz.checked) return; box.querySelectorAll(".opt").forEach(x=>x.classList.remove("sel")); o.classList.add("sel"); qz.picked=+o.dataset.k; $("qGo").disabled=false });
-  $("qGo").onclick=()=>{
-    if(!qz.checked){ qz.checked=true; const os=box.querySelectorAll(".opt"); os[q.correct].classList.add("right");
-      if(qz.picked!==q.correct) os[qz.picked].classList.add("wrong"); else qz.right++;
-      $("qGo").textContent=i+1<n?"Саволи навбатӣ":"Натиҷа" }
-    else { qz.i++; qz.picked=null; qz.checked=false; drawQ() }
+  const i = qz.i, q = qs[i];
+  box.innerHTML = `<div class="qhead"><span>${esc(L.title)} · Тест</span><span>${i + 1} / ${n}</span></div><div class="qprog"><i style="width:${i / n * 100}%"></i></div>
+    <h3 class="qq" dir="auto">${esc(q.text)}</h3><div class="opts">${q.options.map((a, k) => `<button class="opt ${isAr(a) ? "arx" : ""}" data-k="${k}" dir="auto">${esc(a)}</button>`).join("")}</div>
+    <button class="qbtn" id="qGo" disabled>${i + 1 < n ? "Саволи навбатӣ" : "Супоридан"}</button>`;
+  box.querySelectorAll(".opt").forEach((o) => (o.onclick = () => { box.querySelectorAll(".opt").forEach((x) => x.classList.remove("sel")); o.classList.add("sel"); qz.picked = +o.dataset.k; $("qGo").disabled = false; }));
+  $("qGo").onclick = async () => {
+    qz.answers[i] = qz.picked; qz.picked = null;
+    if (i + 1 < n) { qz.i++; drawQ(); return; }
+    $("qGo").disabled = true; $("qGo").textContent = "Санҷида истодааст…";
+    try { qz.result = await api(`/api/lessons/${L.id}/quiz`, { method: "POST", body: JSON.stringify({ answers: qz.answers }) }); drawQ(); }
+    catch (er) { toast(er.message); $("qGo").disabled = false; $("qGo").textContent = "Супоридан"; }
   };
 }
-icon("paused");
-loadContent();
+async function loadBooksQuiet() { try { BOOKS = await api("/api/books"); } catch {} }
+async function refreshLesson() { await loadBooksQuiet(); await openLesson(LESSON.id); }
+
+/* ---------- rating ---------- */
+async function loadRating() {
+  try {
+    const d = await api("/api/leaderboard");
+    const medal = (r) => (r <= 3 ? ["🥇", "🥈", "🥉"][r - 1] : r);
+    const row = (u) => `<div class="urow ${u.me ? "me" : ""}"><div class="rk">${medal(u.rank)}</div><div class="ava">${ava(u.avatar)}</div>
+      <div class="meta"><div class="title">${esc(u.name)}${u.me ? " (шумо)" : ""}</div><div class="info">${u.completed} дарс · ${u.active_days} рӯзи фаъол</div></div>
+      <div class="pts">${u.points}<small>хол</small></div></div>`;
+    let html = d.top.map(row).join("");
+    if (d.me && !d.top.some((u) => u.me)) html += `<div class="muted" style="text-align:center">…</div>` + row(d.me);
+    $("rList").innerHTML = html || `<div class="note" style="margin:0">Ҳоло касе нест. Аввалин шавед!</div>`;
+    view("vRating");
+  } catch (er) { toast(er.message); }
+}
+
+/* ---------- profile ---------- */
+let editAva = "a1";
+async function loadProfile() {
+  try {
+    const d = await api("/api/me"); ME = d.user; const s = d.stats;
+    $("pAva").textContent = ava(ME.avatar); $("pName").textContent = ME.name; $("pUser").textContent = "@" + ME.username;
+    $("pPts").textContent = s.points; $("pRank").textContent = s.rank ? `${s.rank} / ${s.users}` : "—";
+    $("pDone").textContent = `${s.completed} / ${s.total_lessons}`; $("pPct").textContent = s.percent + "%"; $("pBar").style.width = s.percent + "%";
+    $("pDays").textContent = s.active_days; $("pLast").textContent = ago(ME.last_active);
+    $("pHist").innerHTML = d.history.length ? d.history.map((h) => `<div class="hist"><div><b>${esc(h.lesson)}</b><div class="muted">${esc(h.book)} · ${dt(h.created_at)}</div></div><div style="text-align:right;white-space:nowrap"><b style="color:${h.passed ? "#1f8a5b" : "#c2452d"}">${h.percent}%</b><div class="muted">${h.correct}/${h.total} ${h.passed ? "✓" : "✗"}</div></div></div>`).join("") : `<div class="muted">Ҳанӯз тест насупоридаед</div>`;
+    $("eName").value = ME.name; editAva = ME.avatar; avatarGrid($("eAva"), editAva, (a) => (editAva = a));
+    view("vProfile");
+  } catch (er) { toast(er.message); }
+}
+$("eSave").onclick = async () => { try { await api("/api/me", { method: "PUT", body: JSON.stringify({ name: $("eName").value, avatar: editAva }) }); toast("Нигоҳ дошта шуд ✓"); loadProfile(); } catch (er) { toast(er.message); } };
+$("ePw").onclick = async () => { try { await api("/api/me", { method: "PUT", body: JSON.stringify({ old_password: $("eOld").value, new_password: $("eNew").value }) }); $("eOld").value = $("eNew").value = ""; toast("Парол иваз шуд ✓"); } catch (er) { toast(er.message); } };
+$("eOut").onclick = logout;
+
+/* ---------- start ---------- */
+if (TOKEN) loadHome(); else view("vAuth");
 </script>
 </body>
 </html>
