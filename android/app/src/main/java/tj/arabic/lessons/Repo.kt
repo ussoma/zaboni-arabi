@@ -45,7 +45,8 @@ data class LessonItem(
 data class Bab(val n: Int, val name: String, val group: String, val pattern: String, val count: Int)
 data class VerbItem(val id: Int, val madi: String, val mudari: String, val masdar: String, val meaning: String, val masdarTj: String,
     val bab: Int, val babName: String, val group: String, val lazim: Boolean)
-data class VerbRow(val label: String, val ar: String, val tj: String)
+data class VerbRow(val label: String, val ar: String, val tj: String, val stem: String? = null, val end: String? = null,
+    val pronAr: String? = null, val pronTj: String? = null, val pronGram: String? = null)
 data class VerbTable(val title: String, val voice: String, val rows: List<VerbRow>)
 data class VerbDetail(val verb: VerbItem, val pattern: String, val saghir: List<VerbRow>, val tables: List<VerbTable>, val note: String)
 
@@ -366,7 +367,12 @@ object Repo {
     // ---------- verbs ----------
     private fun verbOf(o: JSONObject) = VerbItem(o.getInt("id"), o.optString("madi"), o.optString("mudari"), o.optString("masdar"),
         o.optString("meaning"), o.optString("masdar_tj"), o.optInt("bab"), o.optString("bab_name"), o.optString("group"), o.optBoolean("lazim"))
-    private fun rowsOf(o: JSONObject, n: String) = o.list(n).map { VerbRow(it.optString("label"), it.optString("ar"), it.optString("tj")) }
+    private fun rowsOf(o: JSONObject, n: String) = o.list(n).map {
+        val p = it.optJSONObject("pron")
+        VerbRow(it.optString("label"), it.optString("ar"), it.optString("tj"),
+            if (it.has("stem")) it.optString("stem") else null, if (it.has("end")) it.optString("end") else null,
+            p?.optString("ar"), p?.optString("tj"), p?.optString("gram"))
+    }
     var abwabCache: List<Bab>? = null
     suspend fun abwab(): List<Bab> = abwabCache ?: call("GET", "/api/abwab").list("abwab").map {
         Bab(it.getInt("n"), it.optString("name"), it.optString("group"), it.optString("pattern"), it.optInt("count"))

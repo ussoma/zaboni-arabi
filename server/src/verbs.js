@@ -214,6 +214,21 @@ const IMP_WHO = ["Ту (як мард)", "Шумо (ду мард ё ду зан
 const IMP_LABEL = ["Муфради музаккар", "Тасниа (музаккар ва муаннас)", "Ҷамъи музаккар", "Муфради муаннас", "Тасниа (муаннас ва музаккар)", "Ҷамъи муаннас"];
 const NOUN_LABEL = ["Муфради музаккар", "Таснияи музаккар", "Ҷамъи музаккар", "Муфради муаннас", "Таснияи муаннас", "Ҷамъи муаннас"];
 const NOUN_WHO = ["як мард", "ду мард", "мардон", "як зан", "ду зан", "занон"];
+// pronoun (fāʿil) of each of the 14 forms: Arabic pronoun, Tajik, grammar in Arabic
+const PRON = [
+  ["هُوَ", "вай (як мард)", "مُذَكَّرٌ مُفْرَدٌ غَائِبٌ"], ["هُمَا", "он ду мард", "مُثَنًّى مُذَكَّرٌ غَائِبٌ"], ["هُمْ", "онҳо (мардон)", "جَمْعُ مُذَكَّرٍ غَائِبٍ"],
+  ["هِيَ", "вай (як зан)", "مُؤَنَّثٌ مُفْرَدٌ غَائِبَةٌ"], ["هُمَا", "он ду зан", "مُثَنًّى مُؤَنَّثٌ غَائِبٌ"], ["هُنَّ", "онҳо (занон)", "جَمْعُ مُؤَنَّثٍ غَائِبٍ"],
+  ["أَنْتَ", "ту (як мард)", "مُذَكَّرٌ مُفْرَدٌ مُخَاطَبٌ"], ["أَنْتُمَا", "шумо ду мард", "مُثَنًّى مُذَكَّرٌ مُخَاطَبٌ"], ["أَنْتُمْ", "шумо (мардон)", "جَمْعُ مُذَكَّرٍ مُخَاطَبٍ"],
+  ["أَنْتِ", "ту (як зан)", "مُؤَنَّثٌ مُفْرَدٌ مُخَاطَبَةٌ"], ["أَنْتُمَا", "шумо ду зан", "مُثَنًّى مُؤَنَّثٌ مُخَاطَبٌ"], ["أَنْتُنَّ", "шумо (занон)", "جَمْعُ مُؤَنَّثٍ مُخَاطَبٍ"],
+  ["أَنَا", "ман (мард ё зан)", "مُتَكَلِّمٌ وَحْدَهُ"], ["نَحْنُ", "мо (мардон ё занон)", "مُتَكَلِّمٌ مَعَ الْغَيْرِ"],
+];
+const IMP_PRON = [6, 7, 8, 9, 10, 11].map((k) => PRON[k]);
+/** split a form into the stem and the ending that marks the fāʿil; a vowel on the stem's last letter stays with the stem */
+function splitEnd(stem, end) {
+  const m = end.match(/^[\u064B-\u0652]+/);
+  if (m && m[0].length < end.length) { stem += m[0]; end = end.slice(m[0].length); }
+  return { stem, end };
+}
 const fixAlif = (s) => s.replace(/^ا([ُِ])/, "ا$1"); // hamzat al-waṣl written as plain alif with its vowel
 
 function nounForms(base) { // base without case ending
@@ -242,7 +257,12 @@ export function detail(id) {
   if (!v) return null;
   const { bab, st, madi, mud, masdar } = verbInfo(v);
   const lz = !!v.lz;
-  const row = (label, ar, tj) => ({ label, ar, tj });
+  const row = (label, ar, tj, stem, end, pron) => {
+    const r = { label, ar, tj };
+    if (stem !== undefined) { const sp = splitEnd(stem, end); r.stem = sp.stem; r.end = sp.end; }
+    if (pron) r.pron = { ar: pron[0], tj: pron[1], gram: pron[2] };
+    return r;
+  };
   const saghir = [];
   if (v.fixed) {
     saghir.push(row("Феъли мозӣ", madi, v.p), row("Феъли музореъ", mud, tjPresent(v.s, "3s")), row("Масдар", masdar, tjMasdar(v.p)),
@@ -264,14 +284,14 @@ export function detail(id) {
     row("Исми тафзил", st.tafdil, "бештар " + tjAgent(v.s)),
   );
   const tables = [];
-  tables.push({ title: "Феъли мозии маълум", voice: "m", rows: PERSONS.map(([lab, who, pp], k) => row(`${k + 1}. ${lab}`, st.madi + MADI_END[k], `${who} ${tjPast(v.p, pp)} (замони гузашта)`)) });
-  tables.push({ title: "Феъли музореъи маълум", voice: "m", rows: PERSONS.map(([lab, who, pp], k) => row(`${k + 1}. ${lab}`, MUD_PRE[k] + st.pv + st.mud + MUD_END[k], `${who} ${tjPresent(v.s, pp)} (ҳозир ё оянда)`)) });
-  tables.push({ title: "Феъли амри ҳозир", voice: "m", rows: JUSS_END.map((e, k) => row(IMP_LABEL[k], fixAlif(st.amr) + e, `${IMP_WHO[k]}: ${tjImper(v.s, k !== 0 && k !== 3)}!`)) });
-  tables.push({ title: "Наҳй (манъ)", voice: "m", rows: JUSS_END.map((e, k) => row(IMP_LABEL[k], "لَا " + "ت" + st.pv + st.mud + e, `${IMP_WHO[k]}: ${tjImper(v.s, k !== 0 && k !== 3, true)}!`)) });
+  tables.push({ title: "Феъли мозии маълум", voice: "m", rows: PERSONS.map(([lab, who, pp], k) => row(`${k + 1}. ${lab}`, st.madi + MADI_END[k], `${who} ${tjPast(v.p, pp)} (замони гузашта)`, st.madi, MADI_END[k], PRON[k])) });
+  tables.push({ title: "Феъли музореъи маълум", voice: "m", rows: PERSONS.map(([lab, who, pp], k) => row(`${k + 1}. ${lab}`, MUD_PRE[k] + st.pv + st.mud + MUD_END[k], `${who} ${tjPresent(v.s, pp)} (ҳозир ё оянда)`, MUD_PRE[k] + st.pv + st.mud, MUD_END[k], PRON[k])) });
+  tables.push({ title: "Феъли амри ҳозир", voice: "m", rows: JUSS_END.map((e, k) => row(IMP_LABEL[k], fixAlif(st.amr) + e, `${IMP_WHO[k]}: ${tjImper(v.s, k !== 0 && k !== 3)}!`, fixAlif(st.amr), e, IMP_PRON[k])) });
+  tables.push({ title: "Наҳй (манъ)", voice: "m", rows: JUSS_END.map((e, k) => row(IMP_LABEL[k], "لَا " + "ت" + st.pv + st.mud + e, `${IMP_WHO[k]}: ${tjImper(v.s, k !== 0 && k !== 3, true)}!`, "لَا " + "ت" + st.pv + st.mud, e, IMP_PRON[k])) });
   tables.push({ title: "Исми фоил", voice: "m", rows: nounForms(st.fail).map((f, k) => row(NOUN_LABEL[k], f, `${NOUN_WHO[k]}и ${tjAgent(v.s)}`)) });
   if (!lz && st.madiM) {
-    tables.push({ title: "Феъли мозии маҷҳул", voice: "j", rows: PERSONS.map(([lab, who, pp], k) => row(`${k + 1}. ${lab}`, st.madiM + MADI_END[k], `${who} ${tjPart(v.p)} ${tjPast("шуд", pp)}`)) });
-    tables.push({ title: "Феъли музореъи маҷҳул", voice: "j", rows: PERSONS.map(([lab, who, pp], k) => row(`${k + 1}. ${lab}`, MUD_PRE[k] + u + st.mudM + MUD_END[k], `${who} ${tjPart(v.p)} ${tjPresent("шав", pp)}`)) });
+    tables.push({ title: "Феъли мозии маҷҳул", voice: "j", rows: PERSONS.map(([lab, who, pp], k) => row(`${k + 1}. ${lab}`, st.madiM + MADI_END[k], `${who} ${tjPart(v.p)} ${tjPast("шуд", pp)}`, st.madiM, MADI_END[k], PRON[k])) });
+    tables.push({ title: "Феъли музореъи маҷҳул", voice: "j", rows: PERSONS.map(([lab, who, pp], k) => row(`${k + 1}. ${lab}`, MUD_PRE[k] + u + st.mudM + MUD_END[k], `${who} ${tjPart(v.p)} ${tjPresent("шав", pp)}`, MUD_PRE[k] + u + st.mudM, MUD_END[k], PRON[k])) });
     tables.push({ title: "Исми мафъул", voice: "j", rows: nounForms(st.maful).map((f, k) => row(NOUN_LABEL[k], f, `${NOUN_WHO[k]}и ${tjPart(v.p)} шуда`)) });
   }
   return { verb: summary(v), pattern: bab.pattern, saghir, tables, note: lz ? "Ин феъл лозим аст, бинобар ин сийғаҳои маҷҳул надорад." : "" };

@@ -16,6 +16,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
@@ -25,6 +29,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 private val ArStyle = androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Rtl)
+/** gold for the fāʿil endings, dark enough to read on the light green cards */
+private val Gold2 = Color(0xFFB8860B)
 
 @Composable
 fun VerbSearch(onVerb: (Int) -> Unit) {
@@ -157,10 +163,21 @@ fun VerbTableView(title: String, rows: List<VerbRow>) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(r.label, color = Muted, fontSize = 12.sp)
+                    if (r.pronAr != null) {
+                        Text(buildAnnotatedString {
+                            withStyle(SpanStyle(color = Gold2, fontWeight = FontWeight.Bold, fontSize = 16.sp)) { append(r.pronAr) }
+                            append(" · " + (r.pronTj ?: ""))
+                        }, color = Ink, fontSize = 13.sp)
+                        Text(r.pronGram ?: "", color = Gold2, fontSize = 14.sp, style = ArStyle)
+                    }
                     Text(r.tj, color = Ink, fontSize = 14.sp)
                 }
                 Spacer(Modifier.width(10.dp))
-                Text(r.ar, color = Ink, fontSize = 23.sp, textAlign = TextAlign.End, style = ArStyle)
+                // the ending that marks the fāʿil is shown in gold
+                Text(if (r.stem != null && r.end != null) buildAnnotatedString {
+                    append(r.stem)
+                    withStyle(SpanStyle(color = Gold2, fontWeight = FontWeight.Bold)) { append(r.end) }
+                } else AnnotatedString(r.ar), color = Ink, fontSize = 23.sp, textAlign = TextAlign.End, style = ArStyle)
             }
         }
     }

@@ -129,6 +129,9 @@
   .pdfbtn{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 16px 0;background:var(--card);color:var(--green);border-radius:16px;padding:14px;font-weight:700;text-decoration:none}
   .tstat{font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;background:#fff;color:var(--green);flex:none}
   .arx{font-family:Amiri,"Noto Naskh Arabic",serif;direction:rtl}
+  .fa{color:#B8860B;font-weight:700}
+  .pron{margin-top:4px;font-size:13px;color:var(--ink);line-height:1.5}
+  .pron .arx{font-size:16px;color:#B8860B}
   .vtab{flex:1;border:2px solid var(--green);background:#fff;color:var(--green);font:inherit;font-weight:700;border-radius:14px;padding:12px;cursor:pointer}
   .vtab.on{background:var(--green);color:#fff}
   .vtab:disabled{opacity:.4}
@@ -647,7 +650,9 @@ async function showVerb(id) {
 function renderVerb() {
   const d = VDATA, v = d.verb;
   $("vTitle").textContent = v.madi + " " + v.mudari; $("vSub").textContent = `${v.masdar_tj} · ${v.bab_name} (${d.pattern}) · ${v.group}${v.lazim ? " · лозим" : " · мутаъаддӣ"}`;
-  const tr = (r) => `<tr><td style="color:var(--muted);font-size:13px;padding:8px 10px">${esc(r.label)}</td><td class="arx" dir="rtl" style="font-size:22px;padding:8px 10px;color:var(--ink);white-space:nowrap">${esc(r.ar)}</td><td style="font-size:14px;padding:8px 10px">${esc(r.tj)}</td></tr>`;
+  const arCell = (r) => r.stem !== undefined ? `${esc(r.stem)}<span class="fa">${esc(r.end)}</span>` : esc(r.ar);
+  const pron = (r) => r.pron ? `<div class="pron"><span class="arx">${esc(r.pron.ar)}</span> · ${esc(r.pron.tj)}<br><span class="arx">${esc(r.pron.gram)}</span></div>` : "";
+  const tr = (r) => `<tr><td style="color:var(--muted);font-size:13px;padding:8px 10px">${esc(r.label)}${pron(r)}</td><td class="arx" dir="rtl" style="font-size:22px;padding:8px 10px;color:var(--ink);white-space:nowrap">${arCell(r)}</td><td style="font-size:14px;padding:8px 10px">${esc(r.tj)}</td></tr>`;
   const table = (t, rows) => `<div class="section">${esc(t)}</div><div style="margin:0 16px;background:var(--card);border-radius:16px;overflow-x:auto"><table style="border-collapse:collapse;width:100%">${rows.map(tr).join("")}</table></div>`;
   let h = table("Сарфи сағир (12 сийға)", d.saghir);
   const hasJ = d.tables.some((t) => t.voice === "j");
