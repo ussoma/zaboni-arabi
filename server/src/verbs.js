@@ -52,15 +52,15 @@ function stems(bab, r, masdarMuj) {
     8: { madi: F + a + A + sh + a + L, madiM: F + u + A + sh + i + L, mud: F + a + A + sh + i + L, pv: u, mudM: F + a + A + sh + a + L, amr: F + a + A + sh + i + L, masdar: "تَ" + F + o + A + i + "ي" + L + un, fail: "مُ" + F + a + A + sh + i + L, maful: "مُ" + F + a + A + sh + a + L },
     9: { madi: F + a + "ا" + A + a + L, madiM: F + u + "و" + A + i + L, mud: F + a + "ا" + A + i + L, pv: u, mudM: F + a + "ا" + A + a + L, amr: F + a + "ا" + A + i + L, masdar: "مُ" + F + a + "ا" + A + a + L + a + "ةٌ", fail: "مُ" + F + a + "ا" + A + i + L, maful: "مُ" + F + a + "ا" + A + a + L },
     10: { madi: "اِ" + F + o + "تَ" + A + a + L, madiM: "اُ" + F + o + "تُ" + A + i + L, mud: F + o + "تَ" + A + i + L, pv: a, mudM: F + o + "تَ" + A + a + L, amr: "اِ" + F + o + "تَ" + A + i + L, masdar: "اِ" + F + o + "تِ" + A + a + "ا" + L + un, fail: "مُ" + F + o + "تَ" + A + i + L, maful: "مُ" + F + o + "تَ" + A + a + L },
-    11: { madi: "اِنْ" + F + a + A + a + L, madiM: null, mud: "نْ" + F + a + A + i + L, pv: a, mudM: null, amr: "اِنْ" + F + a + A + i + L, masdar: "اِنْ" + F + i + A + a + "ا" + L + un, fail: "مُنْ" + F + a + A + i + L, maful: "مُنْ" + F + a + A + a + L },
+    11: { madi: "اِنْ" + F + a + A + a + L, madiM: "اُنْ" + F + u + A + i + L, mud: "نْ" + F + a + A + i + L, pv: a, mudM: "نْ" + F + a + A + a + L, amr: "اِنْ" + F + a + A + i + L, masdar: "اِنْ" + F + i + A + a + "ا" + L + un, fail: "مُنْ" + F + a + A + i + L, maful: "مُنْ" + F + a + A + a + L },
     13: { madi: "تَ" + F + a + A + sh + a + L, madiM: "تُ" + F + u + A + sh + i + L, mud: "تَ" + F + a + A + sh + a + L, pv: a, mudM: "تَ" + F + a + A + sh + a + L, amr: "تَ" + F + a + A + sh + a + L, masdar: "تَ" + F + a + A + sh + u + L + un, fail: "مُتَ" + F + a + A + sh + i + L, maful: "مُتَ" + F + a + A + sh + a + L },
     14: { madi: "تَ" + F + a + "ا" + A + a + L, madiM: "تُ" + F + u + "و" + A + i + L, mud: "تَ" + F + a + "ا" + A + a + L, pv: a, mudM: "تَ" + F + a + "ا" + A + a + L, amr: "تَ" + F + a + "ا" + A + a + L, masdar: "تَ" + F + a + "ا" + A + u + L + un, fail: "مُتَ" + F + a + "ا" + A + i + L, maful: "مُتَ" + F + a + "ا" + A + a + L },
     15: { madi: "اِسْتَ" + F + o + A + a + L, madiM: "اُسْتُ" + F + o + A + i + L, mud: "سْتَ" + F + o + A + i + L, pv: a, mudM: "سْتَ" + F + o + A + a + L, amr: "اِسْتَ" + F + o + A + i + L, masdar: "اِسْتِ" + F + o + A + a + "ا" + L + un, fail: "مُسْتَ" + F + o + A + i + L, maful: "مُسْتَ" + F + o + A + a + L },
-    16: { madi: "اِ" + F + o + A + a + "وْ" + A + a + L, madiM: null, mud: F + o + A + a + "وْ" + A + i + L, pv: a, mudM: null, amr: "اِ" + F + o + A + a + "وْ" + A + i + L, masdar: "اِ" + F + o + A + i + "ي" + A + a + "ا" + L + un, fail: "مُ" + F + o + A + a + "وْ" + A + i + L, maful: "مُ" + F + o + A + a + "وْ" + A + a + L },
-    17: { madi: "اِ" + F + o + A + a + "وَّ" + L, madiM: null, mud: F + o + A + a + "وِّ" + L, pv: a, mudM: null, amr: "اِ" + F + o + A + a + "وِّ" + L, masdar: "اِ" + F + o + A + i + "وَّا" + L + un, fail: "مُ" + F + o + A + a + "وِّ" + L, maful: "مُ" + F + o + A + a + "وَّ" + L },
+    16: { madi: "اِ" + F + o + A + a + "وْ" + A + a + L, madiM: "اُ" + F + o + A + u + "و" + A + i + L, mud: F + o + A + a + "وْ" + A + i + L, pv: a, mudM: F + o + A + a + "وْ" + A + a + L, amr: "اِ" + F + o + A + a + "وْ" + A + i + L, masdar: "اِ" + F + o + A + i + "ي" + A + a + "ا" + L + un, fail: "مُ" + F + o + A + a + "وْ" + A + i + L, maful: "مُ" + F + o + A + a + "وْ" + A + a + L },
+    17: { madi: "اِ" + F + o + A + a + "وَّ" + L, madiM: "اُ" + F + o + A + u + "وِّ" + L, mud: F + o + A + a + "وِّ" + L, pv: a, mudM: F + o + A + a + "وَّ" + L, amr: "اِ" + F + o + A + a + "وِّ" + L, masdar: "اِ" + F + o + A + i + "وَّا" + L + un, fail: "مُ" + F + o + A + a + "وِّ" + L, maful: "مُ" + F + o + A + a + "وَّ" + L },
     19: { madi: F + a + A + o + L + a + Q, madiM: F + u + A + o + L + i + Q, mud: F + a + A + o + L + i + Q, pv: u, mudM: F + a + A + o + L + a + Q, amr: F + a + A + o + L + i + Q, masdar: F + a + A + o + L + a + Q + a + "ةٌ", fail: "مُ" + F + a + A + o + L + i + Q, maful: "مُ" + F + a + A + o + L + a + Q },
-    20: { madi: "تَ" + F + a + A + o + L + a + Q, madiM: null, mud: "تَ" + F + a + A + o + L + a + Q, pv: a, mudM: null, amr: "تَ" + F + a + A + o + L + a + Q, masdar: "تَ" + F + a + A + o + L + u + Q + un, fail: "مُتَ" + F + a + A + o + L + i + Q, maful: "مُتَ" + F + a + A + o + L + a + Q },
-    21: { madi: "اِ" + F + o + A + a + "نْ" + L + a + Q, madiM: null, mud: F + o + A + a + "نْ" + L + i + Q, pv: a, mudM: null, amr: "اِ" + F + o + A + a + "نْ" + L + i + Q, masdar: "اِ" + F + o + A + i + "نْ" + L + a + "ا" + Q + un, fail: "مُ" + F + o + A + a + "نْ" + L + i + Q, maful: "مُ" + F + o + A + a + "نْ" + L + a + Q },
+    20: { madi: "تَ" + F + a + A + o + L + a + Q, madiM: "تُ" + F + u + A + o + L + i + Q, mud: "تَ" + F + a + A + o + L + a + Q, pv: a, mudM: "تَ" + F + a + A + o + L + a + Q, amr: "تَ" + F + a + A + o + L + a + Q, masdar: "تَ" + F + a + A + o + L + u + Q + un, fail: "مُتَ" + F + a + A + o + L + i + Q, maful: "مُتَ" + F + a + A + o + L + a + Q },
+    21: { madi: "اِ" + F + o + A + a + "نْ" + L + a + Q, madiM: "اُ" + F + o + A + u + "نْ" + L + i + Q, mud: F + o + A + a + "نْ" + L + i + Q, pv: a, mudM: F + o + A + a + "نْ" + L + a + Q, amr: "اِ" + F + o + A + a + "نْ" + L + i + Q, masdar: "اِ" + F + o + A + i + "نْ" + L + a + "ا" + Q + un, fail: "مُ" + F + o + A + a + "نْ" + L + i + Q, maful: "مُ" + F + o + A + a + "نْ" + L + a + Q },
   }[bab];
   if (!T) return null;
   // ism zamān/makān of mazīd = ism mafʿūl; ālat and tafḍīl are formed only from mujarrad
@@ -343,12 +343,12 @@ function paradigm(v) {
     }
     const amrStem = v.amrDrop ? A + u + L : st.amr;
     P.amr = JUSS14.slice(6, 12).map((e) => F_(amrStem, e));
-    if (!lz && st.madiM) {
+    if (st.madiM) {
       P.madiJ = MADI_END.map((e) => F_(st.madiM, e));
       P.mudJ = MUD_END.map((e, k) => F_(pre(k, u) + st.mudM, e));
       P.jussJ = JUSS14.map((e, k) => F_(pre(k, u) + st.mudM, e));
     }
-    P.failBase = st.fail; P.mafulBase = lz ? null : st.maful;
+    P.failBase = st.fail; P.mafulBase = st.maful;
     if (mujarrad) {
       const zb = F + o + A + (mu === "i" ? i : a) + L;
       P.zarf = [F_("مَ" + zb + un), F_("مَ" + zb + a + "انِ"), F_("مَ" + F + a + "ا" + A + i + L + u)];
@@ -373,12 +373,12 @@ function paradigm(v) {
       P.mudM.push(F_(ms, MUD_END[k])); P.jussM.push(F_(ms, JUSS14[k]));
     }
     P.amr = JUSS14.slice(6, 12).map((e) => F_(drop ? A + V[mu] + L : "اِي" + A + V[mu] + L, e));
-    if (!lz) {
+    {
       P.madiJ = MADI_END.map((e) => F_(F + u + A + i + L, e));
       P.mudJ = MUD_END.map((e, k) => F_(pre(k, u) + W + A + a + L, e));
       P.jussJ = JUSS14.map((e, k) => F_(pre(k, u) + W + A + a + L, e));
     }
-    P.failBase = F + a + "ا" + A + i + L; P.mafulBase = lz ? null : "مَ" + F + o + A + u + W + L;
+    P.failBase = F + a + "ا" + A + i + L; P.mafulBase = "مَ" + F + o + A + u + W + L;
     const zb = F + o + A + i + L;
     P.zarf = [F_("مَ" + zb + un), F_("مَ" + zb + a + "انِ"), F_("مَ" + F + a + "ا" + A + i + L + u)];
     P.alatPatterns = [[F_("مِي" + A + a + L + un)], [F_("مِي" + A + a + L + a + "ةٌ")], [F_("مِي" + A + a + "ا" + L + un)]];
@@ -396,13 +396,13 @@ function paradigm(v) {
       P.jussM.push(F_(pre(k, a) + (SUKUN_END(JUSS14[k]) ? sht : lng), JUSS14[k]));
     }
     P.amr = JUSS14.slice(6, 12).map((e) => F_(SUKUN_END(e) ? sht : lng, e));
-    if (!lz) {
+    {
       P.madiJ = MADI_END.map((e, k) => F_(VOWEL_SUFFIX(k) ? F + i + Y + L : F + i + L, e));
       P.mudJ = MUD_END.map((e, k) => F_(pre(k, u) + (SUKUN_END(e) ? F + a + L : F + a + "ا" + L), e));
       P.jussJ = JUSS14.map((e, k) => F_(pre(k, u) + (SUKUN_END(e) ? F + a + L : F + a + "ا" + L), e));
     }
     P.failBase = F + a + "ا" + "ئِ" + L;
-    P.mafulBase = lz ? null : (A === W ? "مَ" + F + u + W + L : "مَ" + F + i + Y + L);
+    P.mafulBase = (A === W ? "مَ" + F + u + W + L : "مَ" + F + i + Y + L);
     const z = mu === "i" ? "مَ" + F + i + Y + L : "مَ" + F + a + "ا" + L;
     P.zarf = [F_(z + un), F_(z + a + "انِ"), F_(z + a + "اتٌ")];
     P.alatPatterns = [[F_("مِ" + F + o + A + a + L + un)], [F_("مِ" + F + o + A + a + L + a + "ةٌ")], [F_("مِ" + F + o + A + a + "ا" + L + un)]];
@@ -440,14 +440,14 @@ function paradigm(v) {
       P.jussM.push(F_(st(k, a) + JUS[t][k][0], JUS[t][k][1]));
     }
     P.amr = [6, 7, 8, 9, 10, 11].map((k) => F_(wasl(F + o + A, t === "u" ? u : i) + JUS[t][k][0], JUS[t][k][1]));
-    if (!lz) {
+    {
       P.madiJ = SUF.map((s2, k) => k === 2 ? F_(F + u + A + u, "وا") : k === 0 ? F_(F + u + A + i + Y, a) : F_(F + u + A + i + Y + (VOWEL_SUFFIX(k) ? a : ""), s2));
       P.mudJ = MUD.a.map(([x, e], k) => F_(st(k, u) + x, e));
       P.jussJ = JUS.a.map(([x, e], k) => F_(st(k, u) + x, e));
     }
     P.failManqus = F + a + "ا" + A;
     P.mafulBase = null;
-    if (!lz) P.mafulForms = L === W && t === "u"
+    P.mafulForms = L === W && t === "u"
       ? ["وٌّ", "وَّانِ", "وُّونَ", "وَّةٌ", "وَّتَانِ", "وَّاتٌ"].map((e) => F_("مَ" + F + o + A + u, e))
       : ["يٌّ", "يَّانِ", "يُّونَ", "يَّةٌ", "يَّتَانِ", "يَّاتٌ"].map((e) => F_("مَ" + F + o + A + i, e));
     P.zarf = [F_("مَ" + F + o + A + an + "ى"), F_("مَ" + F + o + A + a + "يَانِ"), F_("مَ" + F + a + "ا" + A + in_)];
@@ -467,12 +467,12 @@ function paradigm(v) {
     P.amrNote = mu === "u" ? `Дар амр чор ваҷҳ раво аст: ${fixHamza(F + u + A + sh + a)}، ${F + u + A + sh + i}، ${F + u + A + sh + u}، ${"اُ" + F + o + A + u + L + o}.`
       : `Дар амр се ваҷҳ раво аст: ${F + V[mu] + A + sh + a}، ${F + V[mu] + A + sh + i}، ${"اِ" + F + o + A + V[mu] + L + o}.`;
     P.jussNote = `Дар ҷаҳд ва наҳй ба ҷойи ${MUD_PRE[0] + a + F + V[mu] + A + sh + a} шакли бе идғом ${MUD_PRE[0] + a + F + o + A + V[mu] + L + o} низ раво аст.`;
-    if (!lz) {
+    {
       P.madiJ = MADI_END.map((e, k) => VOWEL_SUFFIX(k) ? F_(F + u + A + sh, e) : F_(F + u + A + i + L, e));
       P.mudJ = MUD_END.map((e, k) => F_(SUKUN_END(e) ? pre(k, u) + F + o + A + a + L : pre(k, u) + F + a + A + sh, e));
       P.jussJ = JUSS14.map((j, k) => j === o ? F_(pre(k, u) + F + a + A + sh, a) : F_(SUKUN_END(j) ? pre(k, u) + F + o + A + a + L : pre(k, u) + F + a + A + sh, j));
     }
-    P.failBase = F + a + "ا" + A + sh; P.mafulBase = lz ? null : "مَ" + F + o + A + u + W + L;
+    P.failBase = F + a + "ا" + A + sh; P.mafulBase = "مَ" + F + o + A + u + W + L;
     P.zarf = [F_("مَ" + F + a + A + sh + un), F_("مَ" + F + a + A + sh + a + "انِ"), F_("مَ" + F + a + A + sh + a + "اتٌ")];
     P.alatPatterns = [[F_("مِ" + F + a + A + sh + un)], [F_("مِ" + F + a + A + sh + a + "ةٌ")], [F_("مِ" + F + o + A + a + "ا" + L + un)]];
     P.tafdil = [F_("أَ" + F + a + A + sh + u), F_("أَ" + F + a + A + sh + a + "انِ"), F_("أَ" + F + a + A + sh + u + "ونَ"),
@@ -492,6 +492,13 @@ function paradigm(v) {
     }
     P.amr = JUSS14.slice(6, 12).map((j) => j === o ? F_(T.ma, a) : SUKUN_END(j) ? F_("اِ" + T.un, j) : F_(T.ma, j));
     P.amrNote = `Дар амр ва ҷаҳд бе идғом низ раво аст: ${fixHamza("اِ" + T.un + o)}.`;
+    const TJ = v.b === 12 ? { mv: "اُ" + F + o + A + u + L + sh, mc: "اُ" + F + o + A + u + L + i + L, uv: F + o + A + a + L + sh, un: F + o + A + a + L + a + L, maf: "مُ" + F + o + A + a + L + sh }
+      : v.b === 18 ? { mv: "اُ" + F + o + A + u + "و" + L + sh, mc: "اُ" + F + o + A + u + "و" + L + i + L, uv: F + o + A + a + "ا" + L + sh, un: F + o + A + a + "ا" + L + a + L, maf: "مُ" + F + o + A + a + "ا" + L + sh }
+      : { mv: "اُ" + F + o + A + u + L + i + Q + sh, mc: "اُ" + F + o + A + u + L + o + Q + i + Q, uv: F + o + A + a + L + a + Q + sh, un: F + o + A + a + L + o + Q + a + Q, maf: "مُ" + F + o + A + a + L + a + Q + sh };
+    P.madiJ = MADI_END.map((e, k) => F_(VOWEL_SUFFIX(k) ? TJ.mv : TJ.mc, e));
+    P.mudJ = MUD_END.map((e, k) => F_(pre(k, u) + (SUKUN_END(e) ? TJ.un : TJ.uv), e));
+    P.jussJ = JUSS14.map((j, k) => j === o ? F_(pre(k, u) + TJ.uv, a) : F_(pre(k, u) + (SUKUN_END(j) ? TJ.un : TJ.uv), j));
+    P.mafulBase = TJ.maf;
     P.failBase = T.fa;
     P.zarf = [F_(T.fa + un), F_(T.fa + a + "انِ"), F_(T.fa + a + "اتٌ")];
     P.tafdilNote = "أَشَدُّ " + (v.m || "").replace(/ٌ$/, an + "ا");
@@ -556,34 +563,36 @@ export function detail(id) {
   const plain = (label, f, tj) => ({ label, ar: f.ar, tj });
   const P14 = (arr, tjf, prefix = "") => arr.map((f, k) => row(`${k + 1}. ${PERSONS[k][0]}`, prefix ? F_(prefix + f.stem, f.end) : f, tjf(k, PERSONS[k][1], PERSONS[k][2]), PRON[k]));
   const prefixed = (arr, px) => arr.map((f) => ({ ar: px + f.ar, stem: px + f.stem, end: f.end }));
-  const LAZIM_J = "Ин феъл лозим аст (мафъул надорад), бинобар ин сийғаҳои маҷҳул надорад.";
+  const LAZIM_J = "";
+  const LZ_NOTE = lz ? "Ин феъл лозим аст: маҷҳули он бо ҳарфи ҷарр ё ба таври ғайришахсӣ (асосан сийғаи муфради музаккари ғоиб) истифода мешавад, масалан: ذُهِبَ بِهِ — ӯро бурданд." : "";
   const sec = {};
 
   sec.madi = { m: { title: "Феъли мозии маълум", rows: P14(P.madiM, (k, who, pp) => `${who} ${tjPast(v.p, pp)} (замони гузашта)`) },
-    j: P.madiJ ? { title: "Феъли мозии маҷҳул", rows: P14(P.madiJ, (k, who, pp) => `${who} ${tjPart(v.p)} ${tjPast("шуд", pp)}`) } : null, note: P.madiJ ? "" : LAZIM_J };
+    j: P.madiJ ? { title: "Феъли мозии маҷҳул", rows: P14(P.madiJ, (k, who, pp) => `${who} ${tjPart(v.p)} ${tjPast("шуд", pp)}`) } : null, note: LZ_NOTE };
   sec.mudari = { m: { title: "Феъли музореъи маълум", rows: P14(P.mudM, (k, who, pp) => `${who} ${tjPresent(v.s, pp)} (ҳозир ё оянда)`) },
-    j: P.mudJ ? { title: "Феъли музореъи маҷҳул", rows: P14(P.mudJ, (k, who, pp) => `${who} ${tjPart(v.p)} ${tjPresent("шав", pp)}`) } : null, note: P.mudJ ? "" : LAZIM_J };
+    j: P.mudJ ? { title: "Феъли музореъи маҷҳул", rows: P14(P.mudJ, (k, who, pp) => `${who} ${tjPart(v.p)} ${tjPresent("шав", pp)}`) } : null, note: LZ_NOTE };
   const fail = P.failManqus ? manqusSix(P.failManqus) : nounSix(P.failBase);
   sec.fail = { m: { title: "Исми фоил", rows: fail.map((f, k) => plain(NOUN_LABEL[k], f, `${NOUN_WHO[k]}и ${tjAgent(v.s)}`)) }, j: null,
     note: "Исми фоил барои ҳамаи шахсҳо истифода мешавад: أَنَا، أَنْتَ، هُوَ " + fail[0].ar + "؛ هِيَ، أَنْتِ " + fail[3].ar + "." };
   const maful = P.mafulForms || (P.mafulBase ? nounSix(P.mafulBase) : null);
-  sec.maful = maful ? { m: { title: "Исми мафъул", rows: maful.map((f, k) => plain(NOUN_LABEL[k], f, `${NOUN_WHO[k]}и ${tjPart(v.p)} шуда`)) }, j: null, note: "" }
+  sec.maful = maful ? { m: { title: "Исми мафъул", rows: maful.map((f, k) => plain(NOUN_LABEL[k], f, `${NOUN_WHO[k]}и ${tjPart(v.p)} шуда`)) }, j: null,
+      note: lz ? `Феъл лозим аст, бинобар ин исми мафъул бо ҳарфи ҷарр меояд, масалан: ${maful[0].ar} بِهِ.` : "" }
     : { m: null, j: null, note: "Ин феъл лозим аст: амал ба касе ё чизе намегузарад, бинобар ин исми мафъул аз он сохта намешавад (танҳо бо ҳарфи ҷарр, масалан مَذْهُوبٌ بِهِ)." };
   sec.jahd = { m: { title: "Маълуми феъли ҷаҳд", rows: P14(prefixed(P.jussM, "لَمْ "), (k, who, pp) => `${who} ${tjNegPerf(v.p, pp)}`) },
     j: P.jussJ ? { title: "Маҷҳули феъли ҷаҳд", rows: P14(prefixed(P.jussJ, "لَمْ "), (k, who, pp) => `${who} ${tjNegPerf(tjPart(v.p) + " шуд", pp)}`) } : null,
-    note: (P.jussNote || "") + (P.jussJ ? "" : " " + LAZIM_J) };
+    note: ((P.jussNote || "") + " " + LZ_NOTE).trim() };
   sec.nafy = { m: { title: "Маълуми феъли нафй", rows: P14(prefixed(P.mudM, "لَا "), (k, who, pp) => `${who} ${tjNegPres(v.s, pp)}`) },
-    j: P.mudJ ? { title: "Маҷҳули феъли нафй", rows: P14(prefixed(P.mudJ, "لَا "), (k, who, pp) => `${who} ${tjNegPres(tjPart(v.p) + " шав", pp)}`) } : null, note: P.mudJ ? "" : LAZIM_J };
+    j: P.mudJ ? { title: "Маҷҳули феъли нафй", rows: P14(prefixed(P.mudJ, "لَا "), (k, who, pp) => `${who} ${tjNegPres(tjPart(v.p) + " шав", pp)}`) } : null, note: LZ_NOTE };
   // amr: 6 without lām (ḥāḍir) + 8 with lām (ghāʾib and mutakallim)
   const amrRows = [];
   P.amr.forEach((f, k) => amrRows.push(row(`Амри ҳозир · ${IMP_LABEL[k]}`, f, `${IMP_WHO[k]}: ${tjImper(v.s, k !== 0 && k !== 3)}!`, IMP_PRON[k])));
   [0, 1, 2, 3, 4, 5, 12, 13].forEach((k) => { const f = P.jussM[k]; amrRows.push(row(`Амри бо лом · ${PERSONS[k][0]}`, F_("لِ" + f.stem, f.end), `Бояд ${PERSONS[k][1].toLowerCase()} ${tjSubj(v.s, PERSONS[k][2])}`, PRON[k])); });
   sec.amr = { m: { title: "Маълуми амр (6 сийғаи ҳозир + 8 сийға бо лом)", rows: amrRows },
     j: P.jussJ ? { title: "Маҷҳули амр (бо лом)", rows: P14(P.jussJ.map((f) => F_("لِ" + f.stem, f.end)), (k, who, pp) => `Бояд ${who.toLowerCase()} ${tjSubj(tjPart(v.p) + " шав", pp)}`) } : null,
-    note: (P.amrNote || "") + (P.jussJ ? "" : " " + LAZIM_J) };
+    note: ((P.amrNote || "") + " " + LZ_NOTE).trim() };
   sec.nahy = { m: { title: "Маълуми феъли наҳй", rows: P14(prefixed(P.jussM, "لَا "), (k, who, pp) => `${who} ${tjProh(v.s, pp)}`) },
     j: P.jussJ ? { title: "Маҷҳули феъли наҳй", rows: P14(prefixed(P.jussJ, "لَا "), (k, who, pp) => `${who} ${tjProh(tjPart(v.p) + " шав", pp)}`) } : null,
-    note: (P.jussNote || "") + (P.jussJ ? "" : " " + LAZIM_J) };
+    note: ((P.jussNote || "") + " " + LZ_NOTE).trim() };
   const NUM3 = ["Муфрад", "Тасния", "Ҷамъ"];
   const zNote = mujarrad ? (P.cls === "naqis" ? "Аз ноқис мутлақан бар вазни مَفْعَلٌ." : P.cls === "mithal" ? "Аз мисол мутлақан бар вазни مَفْعِلٌ." : P.cls === "mudaaf" ? "Аз музоъаф бар вазни مَفْعَلٌ." : (MUJ[v.b][1] === "i" ? "Айни музореъ касра аст, бинобар ин бар вазни مَفْعِلٌ." : "Айни музореъ касра нест, бинобар ин бар вазни مَفْعَلٌ."))
     : "Аз ғайри сулосии муҷаррад бар вазни исми мафъул; аз ҷумла маълум мешавад, ки исми мафъул аст, исми замон, исми макон ё масдари мимӣ.";
@@ -610,7 +619,7 @@ export function detail(id) {
   for (const s2 of sections) { if (s2.m && ["madi", "mudari", "fail", "maful"].includes(s2.key)) tables.push({ title: s2.m.title, voice: "m", rows: s2.m.rows });
     if (s2.j) tables.push({ title: s2.j.title, voice: "j", rows: s2.j.rows }); }
   return { verb: summary(v), pattern: bab.pattern, kind: CLASS_NAME[P.cls], masdar, saghir, sections, tables,
-    note: lz ? "Ин феъл лозим аст, бинобар ин сийғаҳои маҷҳул ва исми мафъул надорад." : "" };
+    note: LZ_NOTE };
 }
 
 // ---------- search ----------
