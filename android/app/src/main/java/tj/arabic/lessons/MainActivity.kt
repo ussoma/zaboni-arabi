@@ -456,7 +456,10 @@ fun HomeScreen(ui: PlayerUi, onBook: (Int) -> Unit, onOpen: (LessonItem) -> Unit
     val downloads by Repo.downloads.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-        GreenHeader { BannerTitle(b.appTitle, "Дарсҳои забони арабӣ аз китобҳои гуногун", "Омӯзиш, фаҳмиш ва такмили дониши забони арабӣ.") }
+        GreenHeader {
+            RefreshButton(Modifier.align(Alignment.End))
+            BannerTitle(b.appTitle, "Дарсҳои забони арабӣ аз китобҳои гуногун", "Омӯзиш, фаҳмиш ва такмили дониши забони арабӣ.")
+        }
         UpdateCard()
         SearchField(query) { query = it }
         val q = query.trim().lowercase()
@@ -473,6 +476,20 @@ fun HomeScreen(ui: PlayerUi, onBook: (Int) -> Unit, onOpen: (LessonItem) -> Unit
                 BigButton("Рейтинг", modifier = Modifier.weight(1f), onClick = onRating)
             }
         }
+    }
+}
+
+/** Refresh: loads the newest lessons, books and tests from the server and checks for a new app version. */
+@Composable
+fun RefreshButton(modifier: Modifier = Modifier) {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    Box(modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = .12f)).clickable(enabled = !busy) {
+        busy = true
+        scope.launch { try { Repo.refreshAll() } finally { busy = false } }
+    }, contentAlignment = Alignment.Center) {
+        if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+        else Icon(Icons.Rounded.Refresh, "Навсозӣ", tint = Color.White)
     }
 }
 

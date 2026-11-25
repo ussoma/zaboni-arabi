@@ -141,6 +141,9 @@
   .sbtn .arx{font-size:15px}
   .sbtn.on{background:var(--green);color:#fff}
   .note,.mat,.dq,.dexp,.info,.muted{unicode-bidi:plaintext}
+  .refresh{position:absolute;top:14px;right:14px;z-index:2;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .refresh.spin svg{animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
   .vtab{flex:1;border:2px solid var(--green);background:#fff;color:var(--green);font:inherit;font-weight:700;border-radius:14px;padding:12px;cursor:pointer}
   .vtab.on{background:var(--green);color:#fff}
   .vtab:disabled{opacity:.4}
@@ -259,6 +262,7 @@
 <!-- ===== HOME ===== -->
 <div id="vHome" class="wrap hide">
   <header>
+    <button id="homeRefresh" class="refresh" aria-label="Навсозӣ" title="Навсозӣ"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
     <h1 class="appTitle">Забони Арабӣ</h1>
     <div class="sub">Дарсҳои забони арабӣ аз китобҳои гуногун</div>
     <div class="extra">Омӯзиш, фаҳмиш ва такмили дониши забони арабӣ.</div>
@@ -522,6 +526,15 @@ async function fetchAll() {
 function bookGrid(el) {
   el.innerHTML = BOOKS.books.map((b) => `<button class="bcard" data-b="${b.id}">${BOOK_ICON}<b>${esc(b.title)}</b><span>${b.lessons.length ? `${b.lessons.filter((l) => l.passed).length} / ${b.lessons.length} дарс` : "Ба зудӣ"}</span></button>`).join("");
 }
+$("homeRefresh").onclick = async () => {
+  const b = $("homeRefresh"); if (b.classList.contains("spin")) return; b.classList.add("spin");
+  try {
+    const v = await (await fetch("/api/version", { cache: "no-store" })).json();
+    if (v.build && v.build !== BUILD && BUILD !== "__" + "BUILD__") { toast("Версияи нав ҳаст — бор карда мешавад…"); setTimeout(() => location.reload(), 600); return; }
+    await fetchAll(); bookGrid($("homeBooks")); renderSearch(); toast("Ҳамаи дарсҳо ва маводҳо нав карда шуданд ✓");
+  } catch (er) { toast("Пайваст нашуд. Интернетро санҷед."); }
+  finally { b.classList.remove("spin"); }
+};
 async function loadHome() {
   try { await fetchAll(); bookGrid($("homeBooks")); renderSearch(); view("vHome"); }
   catch (er) { toast(er.message); if (!TOKEN) view("vAuth"); }

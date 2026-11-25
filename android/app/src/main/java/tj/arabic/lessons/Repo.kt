@@ -224,6 +224,17 @@ object Repo {
         }.onFailure { messages.tryEmit("Насбкунанда кушода нашуд") }
     }
 
+    /** the refresh button: newest content from the server + check for a newer app version */
+    suspend fun refreshAll() {
+        val ok = runCatching { loadBooks(); loadMe() }.isSuccess
+        checkUpdate()
+        when {
+            update.value != null -> { updateAsked.value = false; messages.tryEmit("Версияи нави барнома ҳаст: ${update.value}") }
+            ok -> messages.tryEmit("Ҳамаи дарсҳо ва маводҳо нав карда шуданд ✓")
+            else -> messages.tryEmit("Пайваст нашуд. Интернетро санҷед ва боз пахш кунед.")
+        }
+    }
+
     suspend fun checkUpdate() {
         runCatching {
             val o = withContext(Dispatchers.IO) { request("GET", "/api/app-version") }
