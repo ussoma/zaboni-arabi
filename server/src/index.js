@@ -64,9 +64,30 @@ function cleanQuestions(list) {
     if (!text) throw new Error(`Саволи ${i + 1}: матн холӣ аст`);
     if (options.length < 2) throw new Error(`Саволи ${i + 1}: камаш 2 ҷавоб лозим аст`);
     if (!(correct >= 0 && correct < options.length)) throw new Error(`Саволи ${i + 1}: ҷавоби дурустро қайд кунед`);
-    return { text, options, correct };
+    if (options.length > 10) throw new Error(`Саволи ${i + 1}: аз 10 ҷавоб зиёд набошад`);
+    const explanation = String(q.explanation || "").trim().slice(0, 2000);
+    return explanation ? { text, options, correct, explanation } : { text, options, correct };
   });
 }
+const KINDS = ["audio", "video", "pdf", "text"];
+const KIND_NAMES = { audio: "аудио", video: "видео", pdf: "PDF", text: "матн" };
+const kindOf = (l) => (KINDS.includes(l.kind) ? l.kind : "audio");
+/** questions the learner sees (none when the test is hidden) */
+const qsOf = (l) => (l.quiz_hidden ? [] : l.questions || []);
+/** the lesson's main content is in place (needed for publishing) */
+function hasMain(l) {
+  const k = kindOf(l);
+  if (k === "audio") return !!l.audio_key;
+  if (k === "text") return !!(l.material || "").trim();
+  if (!l.media_key) return false;
+  return k === "video" ? String(l.media_type || "").startsWith("video/") : l.media_type === "application/pdf";
+}
+const fileUrl = (key) => (key ? `/file/${key}` : null);
+const FILE_KINDS = ["video", "audio", "doc", "extra"];
+const ALLOWED = /^(audio\/|video\/|image\/|application\/pdf|text\/plain|application\/(msword|vnd\.openxmlformats|vnd\.ms-|vnd\.oasis|zip|epub|octet-stream))/;
+const EXT2 = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov", "video/x-matroska": "mkv", "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
+  "text/plain": "txt", "application/msword": "doc", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx", "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+  "application/zip": "zip", "application/epub+zip": "epub" };
 
 const EXT = { "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/aac": "aac", "audio/ogg": "ogg", "audio/wav": "wav", "audio/x-wav": "wav", "audio/webm": "webm" };
 
@@ -150,6 +171,10 @@ export class Store extends DurableObject {
           audio: l.audio_key ? `/audio/${l.audio_key}` : null, audio_size: l.audio_size || 0, audio_type: l.audio_type,
           duration: l.duration || 0, pass_percent: l.pass_percent ?? 70, updated_at: l.updated_at || 0,
           questions: (l.questions || []).map((q, i) => ({ id: i + 1, ...q })),
+          kind: kindOf(l), task: l.task || "", max_attempts: l.max_attempts || 0, quiz_hidden: !!l.quiz_hidden,
+          media: fileUrl(l.media_key), media_type: l.media_type || "", media_size: l.media_size || 0, media_name: l.media_name || "",
+          cover: fileUrl(l.cover_key), has_main: hasMain(l),
+          files: (l.files || []).map((x) => ({ ...x, url: fileUrl(x.key) })),
         })),
       })),
     };
@@ -204,7 +229,7 @@ export class Store extends DurableObject {
     for (const c of db.chapters) {
       let prevDone = true;
       for (const l of c.lessons) {
-        if (l.status === "hidden" || (l.status === "published" && !l.audio_key)) continue;
+        if (l.status === "hidden" || (l.status === "published" && !hasMain(l))) continue;
         const p = prog.get(l.id);
         const passed = !!p?.passed;
         let state;
@@ -217,15 +242,15 @@ export class Store extends DurableObject {
     return states;
   }
   stepsDone(l, p) {
-    const listened = !!p && p.listened_pct >= LISTEN_NEEDED;
+    const listened = kindOf(l) !== "audio" || !l.duration || (!!p && p.listened_pct >= LISTEN_NEEDED);
     const material = !(l.material || "").trim() || !!p?.material_read;
-    return { listened, material, quiz: !(l.questions || []).length || !!p?.passed };
+    return { listened, material, quiz: !qsOf(l).length || !!p?.passed };
   }
   maybeComplete(l, userId) {
     const p = this.getProgress(userId, l.id);
     if (!p || p.passed) return;
     const s = this.stepsDone(l, p);
-    if (s.listened && s.material && !(l.questions || []).length) {
+    if (s.listened && s.material && !qsOf(l).length) {
       this.sql.exec("UPDATE progress SET passed = 1, best_score = 100, completed_at = ? WHERE user_id = ? AND lesson_id = ?", nowS(), userId, l.id);
     }
   }
@@ -306,6 +331,24 @@ export class Store extends DurableObject {
           for (const c of db.chapters) for (const l of c.lessons) if (l.audio_key === key) lesson = l;
           if (!lesson) return err("Ёфт нашуд", 404);
           if (this.lessonStates(db, u.id).get(lesson.id)?.state !== "open") return err("Ин дарс ҳанӯз қулф аст", 403);
+        }
+        return await this.serveAudio(request, key);
+      }
+      if (path.startsWith("/file/")) {
+        const key = decodeURIComponent(path.slice(6));
+        if (!/^[\w.-]+$/.test(key)) return err("Нодуруст");
+        const db = await this.readDb();
+        if (!(await this.isAdmin(request, false))) {
+          const u = await this.auth(request);
+          if (!u) return err("Аввал ворид шавед", 401);
+          let lesson = null, cover = false;
+          for (const c of db.chapters) for (const l of c.lessons) {
+            if (l.cover_key === key) { lesson = l; cover = true; }
+            if (l.media_key === key || (l.files || []).some((x) => x.key === key)) lesson = l;
+          }
+          if (!lesson) return err("Ёфт нашуд", 404);
+          const st = this.lessonStates(db, u.id).get(lesson.id)?.state;
+          if (!st || (!cover && st !== "open")) return err("Ин дарс ҳанӯз қулф аст", 403);
         }
         return await this.serveAudio(request, key);
       }
@@ -467,8 +510,9 @@ export class Store extends DurableObject {
           return {
             id: l.id, title: l.title, description: l.description || "", duration: l.duration || 0,
             audio: l.audio_key ? `/audio/${l.audio_key}` : null, audio_size: l.audio_size || 0, audio_type: l.audio_type || "audio/mpeg",
-            has_material: !!(l.material || "").trim(), questions: (l.questions || []).length, pass_percent: l.pass_percent ?? 70,
-            state: s.state, passed: s.passed, listened: Math.round((p?.listened_pct || 0) * 100), pos: p?.pos || 0,
+            has_material: !!(l.material || "").trim(), questions: qsOf(l).length, pass_percent: l.pass_percent ?? 70,
+            kind: kindOf(l), cover: fileUrl(l.cover_key), max_attempts: l.max_attempts || 0,
+            state: s.state, passed: s.passed, listened: kindOf(l) !== "audio" ? 100 : Math.round((p?.listened_pct || 0) * 100), pos: p?.pos || 0,
             material_read: !!p?.material_read, best: p?.best_score || 0, attempts: p?.attempts || 0, updated_at: l.updated_at || 0,
           };
         }),
@@ -492,9 +536,15 @@ export class Store extends DurableObject {
         return json({
           id: l.id, title: l.title, book: f.chapter.title, description: l.description || "", duration: l.duration || 0,
           material: steps.listened ? (l.material || "") : "", has_material: !!(l.material || "").trim(),
-          questions: steps.listened && steps.material ? (l.questions || []).map((q) => ({ text: q.text, options: q.options })) : [],
-          question_count: (l.questions || []).length, pass_percent: l.pass_percent ?? 70,
-          progress: { listened: Math.round((p?.listened_pct || 0) * 100), pos: p?.pos || 0, material_read: !!p?.material_read,
+          questions: steps.listened && steps.material ? qsOf(l).map((q) => ({ text: q.text, options: q.options })) : [],
+          question_count: qsOf(l).length, pass_percent: l.pass_percent ?? 70,
+          kind: kindOf(l), kind_name: KIND_NAMES[kindOf(l)], cover: fileUrl(l.cover_key),
+          media: fileUrl(l.media_key), media_type: l.media_type || "", media_size: l.media_size || 0,
+          files: (l.files || []).map((x) => ({ id: x.id, kind: x.kind, title: x.title, type: x.type, size: x.size, url: fileUrl(x.key) })),
+          task: steps.listened ? (l.task || "") : "", has_task: !!(l.task || "").trim(),
+          max_attempts: l.max_attempts || 0,
+          attempts_left: l.max_attempts ? Math.max(0, l.max_attempts - (p?.attempts || 0)) : null,
+          progress: { listened: kindOf(l) !== "audio" ? 100 : Math.round((p?.listened_pct || 0) * 100), pos: p?.pos || 0, material_read: !!p?.material_read,
             passed: !!p?.passed, best: p?.best_score || 0, attempts: p?.attempts || 0 },
           steps, listen_needed: Math.round(LISTEN_NEEDED * 100),
         });
@@ -530,23 +580,25 @@ export class Store extends DurableObject {
       }
 
       if (action === "material" && method === "POST") {
-        const p = this.getProgress(u.id, id);
+        const p = this.ensureProgress(u.id, id);
         if (!this.stepsDone(l, p).listened) return err("Аввал аудиоро то охир гӯш кунед");
         this.sql.exec("UPDATE progress SET material_read = 1 WHERE user_id = ? AND lesson_id = ?", u.id, id);
         this.markActive(u.id);
         this.maybeComplete(l, u.id);
         const after = this.getProgress(u.id, id);
         return json({ ok: true, passed: !!after.passed,
-          questions: (l.questions || []).map((q) => ({ text: q.text, options: q.options })) });
+          questions: qsOf(l).map((q) => ({ text: q.text, options: q.options })) });
       }
 
       if (action === "quiz" && method === "POST") {
-        const p = this.getProgress(u.id, id);
+        const p = this.ensureProgress(u.id, id);
         const steps = this.stepsDone(l, p);
         if (!steps.listened) return err("Аввал аудиоро то охир гӯш кунед");
         if (!steps.material) return err("Аввал маводи дарсро хонед");
-        const qs = l.questions || [];
+        const qs = qsOf(l);
         if (!qs.length) return err("Ин дарс тест надорад");
+        if (l.max_attempts && !p.passed && (p.attempts || 0) >= l.max_attempts)
+          return err(`Ҳамаи ${l.max_attempts} кӯшиш тамом шуд. Барои кӯшиши нав ба омӯзгор муроҷиат кунед.`, 403);
         const b = await body();
         const answers = Array.isArray(b.answers) ? b.answers.map((x) => (x === null || x === undefined ? -1 : Number(x))) : [];
         const results = qs.map((q, i) => answers[i] === q.correct);
@@ -569,7 +621,10 @@ export class Store extends DurableObject {
           if (n && states.get(n.id).state === "open") next = { id: n.id, title: n.title };
         }
         // Only right/wrong is returned, never the right option, so a retry still tests knowledge.
-        return json({ correct, total: qs.length, percent, pass_percent: pass, passed: ok, first_pass: ok && !wasPassed, results, next });
+        // explanations: for the questions answered right, and for all of them once the test is passed
+        const explanations = qs.map((q, i) => (q.explanation && (results[i] || ok) ? q.explanation : ""));
+        const attempts_left = l.max_attempts ? Math.max(0, l.max_attempts - (p.attempts || 0) - 1) : null;
+        return json({ correct, total: qs.length, percent, pass_percent: pass, passed: ok, first_pass: ok && !wasPassed, results, explanations, attempts_left, next });
       }
     }
     return err("Ёфт нашуд", 404);
@@ -654,7 +709,8 @@ export class Store extends DurableObject {
       if (!title) return err("Номи дарс холӣ аст");
       if (!c) return err("Китоб интихоб нашудааст");
       const id = db.next_id++;
-      c.lessons.push({ id, title, description: String(b.description || ""), material: "", status: "hidden",
+      c.lessons.push({ id, title, description: String(b.description || ""), material: String(b.material || "").slice(0, 50000), status: "hidden",
+        kind: KINDS.includes(b.kind) ? b.kind : "audio", task: "", files: [], max_attempts: 0, quiz_hidden: false,
         pass_percent: clampPct(b.pass_percent ?? 70), audio_key: null, audio_size: 0, audio_type: "audio/mpeg", duration: 0, questions: [], updated_at: now });
       return done({ id });
     }
@@ -672,11 +728,23 @@ export class Store extends DurableObject {
         if (b.description !== undefined) l.description = String(b.description);
         if (b.material !== undefined) l.material = String(b.material).slice(0, 50000);
         if (b.pass_percent !== undefined) l.pass_percent = clampPct(b.pass_percent);
+        if (b.kind !== undefined) {
+          if (!KINDS.includes(b.kind)) return err("Навъи нодуруст");
+          l.kind = b.kind;
+          if (l.status === "published" && !hasMain(l)) l.status = "hidden";
+        }
+        if (b.task !== undefined) l.task = String(b.task).slice(0, 20000);
+        if (b.max_attempts !== undefined) l.max_attempts = Math.max(0, Math.min(100, Math.round(Number(b.max_attempts) || 0)));
+        if (b.quiz_hidden !== undefined) l.quiz_hidden = !!b.quiz_hidden;
         let status = b.status;
         if (status === undefined && b.published !== undefined) status = b.published ? "published" : "hidden";
         if (status !== undefined) {
           if (!STATUSES.includes(status)) return err("Ҳолати нодуруст");
-          if (status === "published" && !l.audio_key) return err("Аввал аудиоро бор кунед");
+          if (status === "published" && !hasMain(l) && b.kind !== undefined) status = "hidden"; // new kind, file not uploaded yet
+          if (status === "published" && !hasMain(l)) {
+            const k = kindOf(l);
+            return err(k === "audio" ? "Аввал аудиоро бор кунед" : k === "text" ? "Аввал матни дарсро нависед" : `Аввал файли ${KIND_NAMES[k]}-ро бор кунед`);
+          }
           l.status = status;
         }
         const target = Number(b.chapter_id);
@@ -688,7 +756,7 @@ export class Store extends DurableObject {
         return done();
       }
       if (method === "DELETE") {
-        if (l.audio_key) await this.env.AUDIO.delete(l.audio_key);
+        for (const k of [l.audio_key, l.media_key, l.cover_key, ...(l.files || []).map((x) => x.key)]) if (k) await this.env.AUDIO.delete(k);
         f.chapter.lessons.splice(f.index, 1);
         return done();
       }
@@ -715,6 +783,70 @@ export class Store extends DurableObject {
       const res = await done({ audio: `/audio/${key}` });
       if (old) await this.env.AUDIO.delete(old);
       return res;
+    }
+    // main file (video / PDF lesson), cover, extra files
+    if ((m = path.match(/^\/api\/admin\/lessons\/(\d+)\/(media|cover|files)(?:\/(\d+))?$/))) {
+      const f = this.findLesson(db, Number(m[1]));
+      if (!f) return err("Дарс ёфт нашуд", 404);
+      const l = f.lesson, what = m[2];
+      if (method === "DELETE") {
+        let key = null;
+        if (what === "cover") { key = l.cover_key; l.cover_key = null; }
+        else if (what === "media") { key = l.media_key; Object.assign(l, { media_key: null, media_type: "", media_size: 0, media_name: "" }); if (l.status === "published" && !hasMain(l)) l.status = "hidden"; }
+        else { const i = (l.files || []).findIndex((x) => x.id === Number(m[3])); if (i < 0) return err("Файл ёфт нашуд", 404); key = l.files[i].key; l.files.splice(i, 1); }
+        l.updated_at = now;
+        const res = await done();
+        if (key) await this.env.AUDIO.delete(key);
+        return res;
+      }
+      if (method === "PUT" && !m[3]) {
+        const type = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+        const size = Number(request.headers.get("content-length") || 0);
+        const name = decodeURIComponent(request.headers.get("x-name") || "").slice(0, 200);
+        if (!size) return err("Файл холӣ аст");
+        if (size > 99 * 1024 * 1024) return err("Файл аз 95 MB калон аст");
+        if (!ALLOWED.test(type)) return err("Ин навъи файл дастгирӣ намешавад: " + (type || "номаълум"));
+        if (what === "cover" && !type.startsWith("image/")) return err("Барои муқова танҳо расм");
+        if (what === "media") {
+          const k = kindOf(l);
+          if (k === "video" && !type.startsWith("video/")) return err("Барои дарси видеоӣ файли видео (MP4) лозим аст");
+          if (k === "pdf" && type !== "application/pdf") return err("Барои дарси PDF файли PDF лозим аст");
+          if (k === "audio" || k === "text") return err("Аввал навъи дарсро «видео» ё «PDF» интихоб кунед");
+        }
+        const ext = EXT2[type] || EXT[type] || (name.match(/\.([a-z0-9]{1,5})$/i)?.[1] || "bin").toLowerCase();
+        const key = `${what}-${l.id}-${Date.now().toString(36)}.${ext}`;
+        await this.env.AUDIO.put(key, request.body, { httpMetadata: { contentType: type } });
+        let old = null;
+        if (what === "cover") { old = l.cover_key; l.cover_key = key; }
+        else if (what === "media") { old = l.media_key; Object.assign(l, { media_key: key, media_type: type, media_size: size, media_name: name }); }
+        else {
+          const kind = request.headers.get("x-kind");
+          const title = decodeURIComponent(request.headers.get("x-title") || "").trim().slice(0, 200) || name || "Файл";
+          l.files = l.files || [];
+          const fid = (l.files.reduce((mx, x) => Math.max(mx, x.id), 0) || 0) + 1;
+          l.files.push({ id: fid, kind: FILE_KINDS.includes(kind) ? kind : "extra", title, key, type, size, name });
+        }
+        l.updated_at = now;
+        const res = await done({ key });
+        if (old) await this.env.AUDIO.delete(old);
+        return res;
+      }
+      if (method === "PUT" && m[3] && what === "files") {
+        const x = (l.files || []).find((z) => z.id === Number(m[3]));
+        if (!x) return err("Файл ёфт нашуд", 404);
+        const b = await body();
+        if (b.title !== undefined && String(b.title).trim()) x.title = String(b.title).trim().slice(0, 200);
+        if (b.kind !== undefined && FILE_KINDS.includes(b.kind)) x.kind = b.kind;
+        if (b.move !== undefined) { const i = l.files.indexOf(x), j = i + (b.move < 0 ? -1 : 1); if (j >= 0 && j < l.files.length) [l.files[i], l.files[j]] = [l.files[j], l.files[i]]; }
+        return done();
+      }
+    }
+    if ((m = path.match(/^\/api\/admin\/lessons\/(\d+)\/reset-attempts$/)) && method === "POST") {
+      const id = Number(m[1]);
+      if (!this.findLesson(db, id)) return err("Дарс ёфт нашуд", 404);
+      const n = this.sql.exec("SELECT COUNT(*) AS n FROM progress WHERE lesson_id = ? AND passed = 0 AND attempts > 0", id).one().n;
+      this.sql.exec("UPDATE progress SET attempts = 0 WHERE lesson_id = ? AND passed = 0", id);
+      return json({ ok: true, reset: n });
     }
     if ((m = path.match(/^\/api\/admin\/lessons\/(\d+)\/questions$/)) && method === "PUT") {
       const f = this.findLesson(db, Number(m[1]));
@@ -845,7 +977,7 @@ export default {
       if (path === "/api/verbs") return J({ verbs: Verbs.search(url.searchParams.get("q") || "") });
       if ((m = path.match(/^\/api\/verbs\/(\d+)$/))) { const d = Verbs.detail(+m[1]); return d ? J(d) : J({ error: "Феъл ёфт нашуд" }, 404); }
     }
-    if (path.startsWith("/api/") || path.startsWith("/audio/") || path.startsWith("/pdf/")) {
+    if (path.startsWith("/api/") || path.startsWith("/audio/") || path.startsWith("/pdf/") || path.startsWith("/file/")) {
       return env.STORE.get(env.STORE.idFromName("main")).fetch(request);
     }
     return env.ASSETS.fetch(request);

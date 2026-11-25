@@ -173,6 +173,11 @@
   .snum{width:40px;height:40px;flex:none;border-radius:12px;display:grid;place-items:center;background:#fff;color:var(--green);font-weight:700;font-size:18px}
   .step.ok .snum{background:var(--green);color:#fff}
   .step.off{opacity:.5}
+  .fl{display:flex;align-items:center;gap:10px;padding:12px;background:#fff;border-radius:12px;margin-top:8px;text-decoration:none;color:var(--ink);font-weight:600}
+  .fl small{display:block;color:var(--muted);font-weight:400}
+  .lcov{display:block;width:calc(100% - 32px);max-height:220px;object-fit:cover;margin:12px 16px 0;border-radius:18px}
+  video.lv{width:100%;border-radius:14px;margin-top:10px;background:#000;max-height:60vh}
+  .expl{font-size:14px;text-align:left;background:var(--card);border-radius:12px;padding:10px 12px;margin-top:8px;color:var(--ink)}
   .mat{white-space:pre-wrap;font-size:17px;line-height:1.7;margin-top:12px;padding:14px;background:#fff;border-radius:14px;unicode-bidi:plaintext}
   .res{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
   .res span{font-size:13px;font-weight:700;padding:5px 10px;border-radius:999px}
@@ -278,8 +283,10 @@
     <div class="sub" id="lSub"></div>
   </header>
   <div id="lPdf"></div>
+  <div id="lCover"></div>
   <div class="card step" id="st1"><div class="snum">1</div><div class="meta">
-    <h3>Гӯш кардани дарс</h3>
+    <h3 id="st1h">Гӯш кардани дарс</h3>
+    <div id="st1media"></div>
     <div class="info" id="st1info"></div>
     <div class="bar"><i id="st1bar"></i></div>
     <button class="big" id="st1go">▶ Гӯш кардан</button>
@@ -290,6 +297,8 @@
     <div class="mat hide" id="st2mat" dir="auto"></div>
     <button class="big hide" id="st2go">Хондам ✓</button>
   </div></div>
+  <div class="card hide" id="lTask"><h3 style="margin:0 0 6px">✍️ Супориши амалӣ</h3><div class="mat" id="lTaskText" dir="auto"></div></div>
+  <div class="card hide" id="lFiles"><h3 style="margin:0 0 6px">📎 Маводи иловагӣ</h3><div id="lFilesList"></div></div>
   <div class="card step" id="st3"><div class="snum">3</div><div class="meta">
     <h3>Тест</h3>
     <div class="info" id="st3info"></div>
@@ -472,7 +481,7 @@ async function loadBooksView() {
 }
 function lessonCard(l, n, prefix = "") {
   if (l.state !== "open") return `<div class="lesson locked" data-id="${l.id}" data-state="${l.state}"><div class="num"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><div class="meta"><div class="title">${esc(l.title)}</div><div class="info">${prefix}${l.state === "closed" ? "Ҳозир баста аст" : `Аввал тести дарси ${n - 1}-ро супоред`}</div></div></div>`;
-  const info = l.passed ? `Тамом шуд ✓ · тест ${l.best}%` : l.listened ? `Гӯш кардед ${l.listened}%` : `${Math.round((l.duration || 0) / 60)} дақиқа`;
+  const info = l.passed ? `Тамом шуд ✓ · тест ${l.best}%` : (l.kind && l.kind !== "audio") ? ({ video: "🎬 Видеодарс", pdf: "📄 Дарси PDF", text: "📝 Дарси матнӣ" }[l.kind]) : l.listened ? `Гӯш кардед ${l.listened}%` : `${Math.round((l.duration || 0) / 60)} дақиқа`;
   const q = l.questions ? (l.passed ? `<span class="qchip pass">✓ ${l.best}%</span>` : `<span class="qchip">Тест</span>`) : "";
   return `<div class="lesson ${l.passed ? "done" : ""}" data-id="${l.id}"><div class="num">${l.passed ? "✓" : n}</div><div class="meta"><div class="title">${esc(l.title)}</div><div class="info">${prefix}${info}</div><div class="bar"><i style="width:${l.passed ? 100 : Math.min(100, l.listened)}%"></i></div></div>${q}</div>`;
 }
@@ -582,13 +591,39 @@ async function openLesson(id) {
     renderLesson(); view("vLesson");
   } catch (er) { toast(er.message); }
 }
+const withT = (u) => `${u}${u.includes("?") ? "&" : "?"}t=${encodeURIComponent(TOKEN)}`;
+const fmtSize = (b) => (b ? (b / 1048576).toFixed(1) + " МБ" : "");
+const FICON = { video: "🎬", doc: "📄", audio: "🎧", extra: "📎" };
 function renderLesson() {
-  const L = LESSON, p = L.progress, s = L.steps;
-  $("lTitle").textContent = L.title; $("lSub").textContent = `${L.book} · ${fmt(L.duration)}`;
+  const L = LESSON, p = L.progress, s = L.steps, k = L.kind || "audio";
+  $("lTitle").textContent = L.title; $("lSub").textContent = `${L.book} · ${k === "audio" ? fmt(L.duration) : L.kind_name || ""}`;
+  $("lCover").innerHTML = L.cover ? `<img class="lcov" src="${withT(L.cover)}" alt="">` : "";
+  // files and practical task
+  $("lFiles").classList.toggle("hide", !(L.files || []).length);
+  $("lFilesList").innerHTML = (L.files || []).map((f) => `<a class="fl" href="${withT(f.url)}" target="_blank" rel="noopener"><span style="font-size:24px">${FICON[f.kind] || "📎"}</span><span>${esc(f.title)}<small>${fmtSize(f.size)}</small></span></a>`).join("");
+  $("lTask").classList.toggle("hide", !L.task); $("lTaskText").textContent = L.task || "";
+  if (k !== "audio") {
+    $("st1h").textContent = k === "video" ? "Тамошои видео" : k === "pdf" ? "Хондани дарс (PDF)" : "Дарс";
+    $("st1").classList.add("ok"); $("st1go").classList.add("hide"); $("st1bar").parentElement.classList.add("hide");
+    $("st1info").textContent = k === "text" ? "Матни дарс дар қадами 2 аст" : "";
+    const box = $("st1media");
+    if (box.dataset.id != L.id) {
+      box.dataset.id = L.id;
+      box.innerHTML = k === "video" && L.media ? `<video class="lv" controls playsinline preload="metadata" src="${withT(L.media)}"></video>`
+        : k === "pdf" && L.media ? `<a class="fl" href="${withT(L.media)}" target="_blank" rel="noopener"><span style="font-size:24px">📄</span><span>Кушодани дарс (PDF)<small>${fmtSize(L.media_size)}</small></span></a>` : "";
+    }
+  } else {
+    $("st1h").textContent = "Гӯш кардани дарс"; $("st1media").innerHTML = ""; $("st1media").dataset.id = "";
+    $("st1go").classList.remove("hide"); $("st1bar").parentElement.classList.remove("hide");
+  }
+  if (k !== "audio") { renderSteps23(L, p, s); return; }
   $("st1").classList.toggle("ok", s.listened);
   $("st1info").textContent = s.listened ? "Аудио гӯш карда шуд ✓" : `Гӯш карда шуд: ${p.listened}%. Барои гузаштан бояд камаш ${L.listen_needed}%-и аудиоро воқеан гӯш кунед.`;
   $("st1bar").style.width = Math.min(100, p.listened) + "%";
   $("st1go").textContent = cur && cur.id === L.id && !audio.paused ? "⏸ Таваққуф" : p.pos > 5 && p.pos < L.duration - 10 ? `▶ Давом додан аз ${fmt(p.pos)}` : s.listened ? "▶ Аз нав гӯш кардан" : "▶ Гӯш кардан";
+  renderSteps23(L, p, s);
+}
+function renderSteps23(L, p, s) {
   // material
   $("st2").classList.toggle("ok", s.material && s.listened);
   $("st2").classList.toggle("off", !s.listened);
@@ -602,9 +637,11 @@ function renderLesson() {
   if (!L.question_count) { $("st3info").textContent = "Ин дарс тест надорад"; $("st3go").classList.add("hide"); }
   else if (!testReady) { $("st3info").textContent = "Баъди гӯш кардан ва хондани мавод кушода мешавад 🔒"; $("st3go").classList.add("hide"); }
   else {
-    $("st3info").textContent = (p.passed ? `Супорида шуд ✓ · натиҷаи беҳтарин ${p.best}%` : p.attempts ? `Натиҷаи беҳтарин ${p.best}% · барои гузаштан ${L.pass_percent}% лозим` : `${L.question_count} савол · барои гузаштан ${L.pass_percent}% лозим`) + (p.attempts ? ` · кӯшишҳо: ${p.attempts}` : "");
+    const out = !p.passed && L.attempts_left === 0;
+    $("st3info").textContent = (p.passed ? `Супорида шуд ✓ · натиҷаи беҳтарин ${p.best}%` : p.attempts ? `Натиҷаи беҳтарин ${p.best}% · барои гузаштан ${L.pass_percent}% лозим` : `${L.question_count} савол · барои гузаштан ${L.pass_percent}% лозим`) + (p.attempts ? ` · кӯшишҳо: ${p.attempts}` : "")
+      + (L.max_attempts && !p.passed ? (out ? " · кӯшишҳо тамом шуданд. Ба омӯзгор муроҷиат кунед." : ` · боқӣ: ${L.attempts_left} аз ${L.max_attempts}`) : "");
     $("st3go").textContent = p.passed ? "Боз супоридан" : p.attempts ? "Аз нав супоридан" : "Тестро оғоз кунед";
-    $("st3go").classList.remove("hide");
+    $("st3go").classList.toggle("hide", out);
   }
 }
 $("lBack").onclick = async () => { if (ROOT === "vTests") return loadTests(); await fetchAll().catch(() => {}); if (BOOK) openBook(BOOK); else loadHome(); };
@@ -688,7 +725,9 @@ function drawQ() {
     box.innerHTML = `<div class="qres"><div class="big">${r.passed ? "🎉" : "📖"}</div><h3>${r.passed ? "Офарин! Тест супорида шуд" : "Боз як бор кӯшиш кунед"}</h3>
       <p>Ҷавобҳои дуруст: <b>${r.correct} аз ${r.total}</b> (${r.percent}%)<br>${r.passed ? (r.next ? `«${esc(r.next.title)}» кушода шуд.` : "Ин дарс тамом шуд!") : `Барои гузаштан ${r.pass_percent}% лозим аст. Дарс ва маводро такрор кунед.`}</p>
       <div class="res">${r.results.map((ok, i) => `<span class="${ok ? "y" : "n"}">${i + 1}: ${ok ? "✓" : "✗"}</span>`).join("")}</div>
-      ${r.passed && r.next ? '<button class="qbtn" id="qNext">Ба дарси навбатӣ</button>' : r.passed ? "" : '<button class="qbtn" id="qRetry">Аз нав супоридан</button>'}
+      ${(r.explanations || []).map((e, i) => e ? `<div class="expl" dir="auto"><b>${i + 1}.</b> ${esc(e)}</div>` : "").join("")}
+      ${r.attempts_left !== null && r.attempts_left !== undefined && !r.passed ? `<p style="margin-top:8px">Кӯшишҳои боқимонда: <b>${r.attempts_left}</b></p>` : ""}
+      ${r.passed && r.next ? '<button class="qbtn" id="qNext">Ба дарси навбатӣ</button>' : r.passed || r.attempts_left === 0 ? "" : '<button class="qbtn" id="qRetry">Аз нав супоридан</button>'}
       <button class="qlink" id="qClose">Пӯшидан</button></div>`;
     $("qClose").onclick = async () => { closeQuiz(); await refreshLesson(); };
     if ($("qNext")) $("qNext").onclick = async () => { closeQuiz(); await loadBooksQuiet(); openLesson(r.next.id); };

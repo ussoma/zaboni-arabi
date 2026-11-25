@@ -331,7 +331,7 @@ fun MainScreens(ui: PlayerUi) {
                 Screen.Home -> HomeScreen(ui, onBook = { push(Screen.Book(it)) }, onOpen = ::openLesson, onTests = { go(Screen.Tests) }, onRating = { go(Screen.Rating) })
                 Screen.Books -> PdfListScreen { p -> openPdf(p) { push(Screen.Pdf(it.id)) } }
                 is Screen.Pdf -> {
-                    val p = Repo.pdfs.value?.firstOrNull { it.id == s.id } ?: Repo.books.value?.books?.mapNotNull { it.pdf }?.firstOrNull { it.id == s.id }
+                    val p = Repo.adhocPdfs[s.id] ?: Repo.pdfs.value?.firstOrNull { it.id == s.id } ?: Repo.books.value?.books?.mapNotNull { it.pdf }?.firstOrNull { it.id == s.id }
                     if (p != null) PdfViewerScreen(p, onBack = ::back) else LaunchedEffect(Unit) { back() }
                 }
                 is Screen.Book -> BookScreen(s.id, ui, onBack = ::back, onOpen = ::openLesson, onPdf = { p -> openPdf(p) { push(Screen.Pdf(it.id)) } })
@@ -588,6 +588,9 @@ fun LessonRow(l: LessonItem, number: Int, downloaded: Boolean, progress: Float?,
                 !open -> "Аввал тести дарси ${number - 1}-ро супоред"
                 progress != null -> "Зеркашӣ… ${(progress * 100).toInt()}%"
                 l.passed -> "Тамом шуд ✓ · тест ${l.best}%"
+                l.kind == "video" -> "🎬 Видеодарс"
+                l.kind == "pdf" -> "📄 Дарси PDF"
+                l.kind == "text" -> "📝 Дарси матнӣ"
                 l.listened > 0 -> "Гӯш кардед ${l.listened}%" + if (downloaded) " · дар телефон ✓" else ""
                 else -> "${(l.duration + 30) / 60} дақ" + if (downloaded) " · дар телефон ✓" else if (l.audioSize > 0) " · ${mb(l.audioSize)}" else ""
             }
@@ -638,7 +641,7 @@ fun LessonScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (Int) -> Uni
             BackChip(onBack)
             Spacer(Modifier.height(14.dp))
             Text(detail?.title ?: item?.title ?: "", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text(listOfNotNull(detail?.book, detail?.let { fmt(it.duration * 1000L) }).joinToString(" · "), color = BannerText, fontSize = 14.sp)
+            Text(listOfNotNull(detail?.book, detail?.let { if (it.kind == "audio") fmt(it.duration * 1000L) else mapOf("video" to "Видеодарс", "pdf" to "Дарси PDF", "text" to "Дарси матнӣ")[it.kind] }).joinToString(" · "), color = BannerText, fontSize = 14.sp)
         }
         val d = detail
         if (d == null) {
@@ -652,8 +655,9 @@ fun LessonScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (Int) -> Uni
         val listenedPct = maxOf(d.listened, liveListened ?: 0)
         books?.books?.firstOrNull { bk -> bk.lessons.any { it.id == id } }?.pdf?.let { PdfButton(it, onPdf) }
 
-        // 1. listen
-        key(filesVersion) {
+        // 1. listen (video / PDF / text lessons have their own first step)
+        if (d.kind != "audio") LessonMediaStep(d, onPdf)
+        else key(filesVersion) {
             Card {
                 StepHead(1, "Гӯш кардани дарс", d.stepListened)
                 Text(if (d.stepListened) "Аудио гӯш карда шуд ✓" else "Гӯш карда шуд: $listenedPct%. Барои гузаштан бояд камаш ${d.listenNeeded}%-и аудиоро воқеан гӯш кунед.",
@@ -713,6 +717,12 @@ fun LessonScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (Int) -> Uni
             }
         }
 
+        if (d.task.isNotBlank()) Card {
+            Text("✍️ Супориши амалӣ", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            SelectionContainer { Text(d.task, fontSize = 16.sp, lineHeight = 26.sp, color = Ink, modifier = Modifier.padding(top = 8.dp)) }
+        }
+        if (d.files.isNotEmpty()) LessonFilesCard(d.id, d.files, onPdf)
+
         // 3. test
         val testReady = d.stepListened && d.stepMaterial
         Card(alpha = if (testReady) 1f else .5f) {
@@ -723,10 +733,11 @@ fun LessonScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (Int) -> Uni
                 else -> {
                     Text(
                         (if (d.passed) "Супорида шуд ✓ · натиҷаи беҳтарин ${d.best}%" else if (d.attempts > 0) "Натиҷаи беҳтарин ${d.best}% · барои гузаштан ${d.passPercent}% лозим"
-                        else "${d.questionCount} савол · барои гузаштан ${d.passPercent}% лозим") + if (d.attempts > 0) " · кӯшишҳо: ${d.attempts}" else "",
+                        else "${d.questionCount} савол · барои гузаштан ${d.passPercent}% лозим") + (if (d.attempts > 0) " · кӯшишҳо: ${d.attempts}" else "") +
+                            (if (d.maxAttempts > 0 && !d.passed) (if (d.attemptsLeft == 0) " · кӯшишҳо тамом шуданд. Ба омӯзгор муроҷиат кунед." else " · боқӣ: ${d.attemptsLeft} аз ${d.maxAttempts}") else ""),
                         color = Muted, fontSize = 13.sp)
                     Spacer(Modifier.height(14.dp))
-                    BigButton(if (d.passed) "Боз супоридан" else if (d.attempts > 0) "Аз нав супоридан" else "Тестро оғоз кунед") {
+                    if (d.passed || d.attemptsLeft != 0) BigButton(if (d.passed) "Боз супоридан" else if (d.attempts > 0) "Аз нав супоридан" else "Тестро оғоз кунед") {
                         if (ui.playing) ui.toggle(); quiz = true
                     }
                 }
@@ -793,10 +804,16 @@ fun QuizScreen(lesson: LessonDetail, onClose: () -> Unit, onNext: (Int) -> Unit)
                             modifier = Modifier.clip(RoundedCornerShape(50)).background(if (ok) Color(0xFFE3F4EA) else Color(0xFFFBE9E5)).padding(horizontal = 10.dp, vertical = 5.dp))
                     }
                 }
+                r.explanations.forEachIndexed { i, e ->
+                    if (e.isNotBlank()) Text("${i + 1}. $e", fontSize = 14.sp, color = Ink,
+                        modifier = Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CardC).padding(10.dp))
+                }
+                if (!r.passed && r.attemptsLeft != null) Text("Кӯшишҳои боқимонда: ${r.attemptsLeft}", color = Muted, fontSize = 14.sp,
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp), textAlign = TextAlign.Center)
                 Spacer(Modifier.height(26.dp))
                 when {
                     r.passed && r.nextId != null -> BigButton("Ба дарси навбатӣ") { onNext(r.nextId) }
-                    !r.passed -> BigButton("Аз нав супоридан") { index = 0; picked = null; answers.clear(); result = null }
+                    !r.passed && r.attemptsLeft != 0 -> BigButton("Аз нав супоридан") { index = 0; picked = null; answers.clear(); result = null }
                 }
                 TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Пӯшидан", color = Muted) }
                 return@Column

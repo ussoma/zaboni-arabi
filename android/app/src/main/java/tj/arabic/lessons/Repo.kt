@@ -36,6 +36,7 @@ data class LessonItem(
     val id: Int, val title: String, val description: String, val duration: Int, val audio: String?, val audioSize: Long,
     val hasMaterial: Boolean, val questions: Int, val passPercent: Int, val state: String, val passed: Boolean,
     val listened: Int, val pos: Double, val materialRead: Boolean, val best: Int, val attempts: Int,
+    val kind: String = "audio",
 ) {
     val fileName: String get() = audio?.substringAfterLast('/') ?: "lesson-$id"
     val open: Boolean get() = state == "open"
@@ -64,11 +65,18 @@ data class LessonDetail(
     val questions: List<Question>, val questionCount: Int, val passPercent: Int, val listenNeeded: Int,
     val listened: Int, val pos: Double, val materialRead: Boolean, val passed: Boolean, val best: Int, val attempts: Int,
     val stepListened: Boolean, val stepMaterial: Boolean,
+    val kind: String = "audio", val media: String? = null, val mediaType: String = "", val mediaSize: Long = 0,
+    val files: List<LessonFile> = emptyList(), val task: String = "", val maxAttempts: Int = 0, val attemptsLeft: Int? = null,
 )
+data class LessonFile(val id: Int, val kind: String, val title: String, val type: String, val size: Long, val url: String) {
+    val fileName: String get() = url.substringAfterLast('/')
+    val isPdf: Boolean get() = type == "application/pdf" || url.endsWith(".pdf")
+}
 
 data class QuizResult(
     val correct: Int, val total: Int, val percent: Int, val passPercent: Int, val passed: Boolean,
     val results: List<Boolean>, val nextId: Int?, val nextTitle: String?,
+    val explanations: List<String> = emptyList(), val attemptsLeft: Int? = null,
 )
 
 data class LeaderRow(val rank: Int, val id: Int, val name: String, val avatar: String, val points: Int, val completed: Int, val activeDays: Int, val me: Boolean)
@@ -101,7 +109,7 @@ private fun parseBooks(o: JSONObject) = Books(
                 audioSize = l.optLong("audio_size"), hasMaterial = l.optBoolean("has_material"), questions = l.optInt("questions"),
                 passPercent = l.optInt("pass_percent", 70), state = l.optString("state", "locked"), passed = l.optBoolean("passed"),
                 listened = l.optInt("listened"), pos = l.optDouble("pos", 0.0), materialRead = l.optBoolean("material_read"),
-                best = l.optInt("best"), attempts = l.optInt("attempts"),
+                best = l.optInt("best"), attempts = l.optInt("attempts"), kind = l.optString("kind", "audio"),
             )
         })
     },
@@ -120,6 +128,11 @@ private fun parseLesson(o: JSONObject): LessonDetail {
         listened = p.optInt("listened"), pos = p.optDouble("pos", 0.0), materialRead = p.optBoolean("material_read"),
         passed = p.optBoolean("passed"), best = p.optInt("best"), attempts = p.optInt("attempts"),
         stepListened = s.optBoolean("listened"), stepMaterial = s.optBoolean("material"),
+        kind = o.optString("kind", "audio"), media = if (o.isNull("media")) null else o.optString("media").ifEmpty { null },
+        mediaType = o.optString("media_type"), mediaSize = o.optLong("media_size"),
+        files = o.list("files").map { LessonFile(it.optInt("id"), it.optString("kind"), it.optString("title"), it.optString("type"), it.optLong("size"), it.optString("url")) },
+        task = o.optString("task"), maxAttempts = o.optInt("max_attempts"),
+        attemptsLeft = if (o.isNull("attempts_left") || !o.has("attempts_left")) null else o.optInt("attempts_left"),
     )
 }
 
@@ -249,7 +262,9 @@ object Repo {
         val r = o.getJSONArray("results")
         val next = o.optJSONObject("next")
         return QuizResult(o.optInt("correct"), o.optInt("total"), o.optInt("percent"), o.optInt("pass_percent"), o.optBoolean("passed"),
-            (0 until r.length()).map { r.getBoolean(it) }, next?.optInt("id"), next?.optString("title"))
+            (0 until r.length()).map { r.getBoolean(it) }, next?.optInt("id"), next?.optString("title"),
+            o.optJSONArray("explanations")?.let { e -> (0 until e.length()).map { e.optString(it) } } ?: emptyList(),
+            if (o.isNull("attempts_left") || !o.has("attempts_left")) null else o.optInt("attempts_left"))
     }
     suspend fun leaderboard(): Leaderboard {
         val o = call("GET", "/api/leaderboard")
@@ -297,6 +312,9 @@ object Repo {
         }
     }
 
+    /** link with the session token, for files opened in another app (video player, browser) */
+    fun withToken(path: String): String = BuildConfig.SERVER_URL + path + (if ('?' in path) "&" else "?") + "t=" + java.net.URLEncoder.encode(token.value ?: "", "UTF-8")
+
     // ---------- verbs ----------
     private fun verbOf(o: JSONObject) = VerbItem(o.getInt("id"), o.optString("madi"), o.optString("mudari"), o.optString("masdar"),
         o.optString("meaning"), o.optString("masdar_tj"), o.optInt("bab"), o.optString("bab_name"), o.optString("group"), o.optBoolean("lazim"))
@@ -318,6 +336,9 @@ object Repo {
     val pdfs = MutableStateFlow<List<PdfBook>?>(null)
     val pdfDownloads = MutableStateFlow<Map<Int, Float>>(emptyMap())
     private fun pdfDir() = File(app.filesDir, "pdf").apply { mkdirs() }
+    /** PDFs that belong to a lesson (main file or extra material), opened in the same reader */
+    val adhocPdfs = mutableMapOf<Int, PdfBook>()
+    fun adhocPdf(p: PdfBook): PdfBook { adhocPdfs[p.id] = p; return p }
     fun pdfFile(p: PdfBook) = File(pdfDir(), p.fileName)
     fun isPdfDownloaded(p: PdfBook) = pdfFile(p).let { it.exists() && it.length() > 0 }
     suspend fun loadPdfs(): List<PdfBook> {
@@ -325,7 +346,7 @@ object Repo {
         val list = o.list("pdfs").map { PdfBook(it.getInt("id"), it.optString("title"), it.optString("book"), it.optLong("size"), it.getString("url")) }
         withContext(Dispatchers.IO) {
             val keep = list.map { it.fileName }.toSet()
-            pdfDir().listFiles()?.forEach { f -> if (!f.name.endsWith(".part") && f.name !in keep) f.delete() }
+            pdfDir().listFiles()?.forEach { f -> if (!f.name.endsWith(".part") && f.name !in keep && !f.name.startsWith("media-") && !f.name.startsWith("files-")) f.delete() }
         }
         pdfs.value = list
         return list
@@ -369,7 +390,7 @@ object Repo {
     // ---------- audio downloads ----------
     private fun cleanupOldFiles(b: Books) {
         val keep = b.all.map { it.fileName }.toSet()
-        audioDir().listFiles()?.forEach { f -> if (!f.name.endsWith(".part") && f.name !in keep) f.delete() }
+        audioDir().listFiles()?.forEach { f -> if (!f.name.endsWith(".part") && f.name !in keep && !f.name.startsWith("media-") && !f.name.startsWith("files-")) f.delete() }
         filesVersion.update { it + 1 }
     }
 

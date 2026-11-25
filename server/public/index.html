@@ -91,7 +91,20 @@
   .toast.show{transform:translate(-50%,0)}
   .toast.bad{background:var(--red)}
   .modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:grid;place-items:center;z-index:40;padding:16px}
-  .modal .card{width:100%;max-width:420px;margin:0}
+  .modal .card{width:100%;max-width:420px;margin:0;max-height:88vh;overflow:auto}
+  .modal .card.wide{max-width:720px}
+  .kinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+  .kinds label{border:1.5px solid var(--line);border-radius:12px;padding:10px;cursor:pointer;background:#fff;text-align:center;font-weight:600}
+  .kinds label:has(input:checked){border-color:var(--green);background:var(--search)}
+  .kinds input{display:none}
+  .addrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .addrow .btn{padding:8px 12px;font-size:14px}
+  .frow{display:flex;align-items:center;gap:10px;background:#fff;border-radius:12px;padding:10px 12px;margin-top:8px}
+  .cover{width:96px;height:96px;border-radius:14px;object-fit:cover;background:#fff;display:grid;place-items:center;color:var(--muted);flex:none}
+  .pq{background:#fff;border-radius:12px;padding:10px 12px;margin-top:8px;font-size:14px}
+  .pq.bad{outline:2px solid #e3b4a9}
+  .pq .ok{color:#1f8a5b;font-weight:700}
+  video.prev{width:100%;border-radius:12px;margin-top:10px;background:#000}
 </style>
 </head>
 <body>
@@ -116,6 +129,7 @@
   </div>
   <nav class="tabs" id="tabs">
     <button class="tab on" data-tab="vList">📚 Китобҳо</button>
+    <button class="tab" data-tab="vTestsA">📝 Тестҳо</button>
     <button class="tab" data-tab="vPdfs">📄 Китобҳои PDF</button>
     <button class="tab" data-tab="vUsers">👥 Корбарон</button>
     <button class="tab" data-tab="vRating">🏆 Рейтинг</button>
@@ -137,6 +151,13 @@
       <div class="card">
         <label class="f" for="eTitle" style="margin-top:0">Номи дарс</label>
         <input type="text" id="eTitle" placeholder="Масалан: Ҳарфҳои ب ت ث">
+        <label class="f">Навъи дарс</label>
+        <div class="kinds" id="eKind">
+          <label><input type="radio" name="eKind" value="audio">🎧 Аудиодарс</label>
+          <label><input type="radio" name="eKind" value="video">🎬 Видеодарс</label>
+          <label><input type="radio" name="eKind" value="pdf">📄 Дарси PDF</label>
+          <label><input type="radio" name="eKind" value="text">📝 Дарси матнӣ</label>
+        </div>
         <label class="f" for="eDesc">Тавсиф (ихтиёрӣ)</label>
         <textarea id="eDesc" placeholder="Дар ин дарс чӣ меомӯзем"></textarea>
         <div class="row">
@@ -152,6 +173,26 @@
       </div>
 
       <div class="card">
+        <h3 style="margin:0 0 10px">Муқова (ихтиёрӣ)</h3>
+        <div class="row"><div class="cover" id="coverBox">🖼</div>
+          <div class="grow"><button class="btn sec" id="btnCover">Интихоби расм</button> <button class="btn danger hide" id="btnCoverDel">Нест кардан</button>
+          <div class="hint">JPG, PNG ё WEBP, то 5 МБ.</div><div class="prog hide" id="coverProg"><i></i></div></div></div>
+        <input type="file" id="coverFile" accept="image/*" hidden>
+      </div>
+
+      <div class="card hide" id="mediaCard">
+        <h3 style="margin:0 0 10px" id="mediaTitle">Файли дарс</h3>
+        <div class="audio-box">
+          <div id="mediaInfo" class="empty"></div>
+          <div id="mediaPrev"></div>
+          <div class="prog hide" id="mediaProg"><i></i></div>
+          <input type="file" id="mediaFile" hidden>
+          <button class="btn sec" id="btnMedia" style="margin-top:12px">Интихоби файл</button>
+          <div class="hint" id="mediaHint"></div>
+        </div>
+      </div>
+
+      <div class="card" id="audioCard">
         <h3 style="margin:0 0 10px">Аудиои дарс</h3>
         <div class="audio-box">
           <div id="audioInfo" class="empty">Аудио ҳанӯз бор нашудааст</div>
@@ -160,7 +201,7 @@
           <div class="prog hide" id="upProg"><i></i></div>
           <input type="file" id="audioFile" accept="audio/*,.mp3,.m4a,.aac,.ogg,.wav" hidden>
           <button class="btn sec" id="btnAudio" style="margin-top:12px">Интихоби файли аудио</button>
-          <div class="hint">MP3 ё M4A. Файл фавран ба сервер бор мешавад.</div>
+          <div class="hint">MP3, M4A, WAV, OGG, AAC. То 95 МБ. Файл фавран ба сервер бор мешавад.</div>
         </div>
       </div>
 
@@ -168,11 +209,52 @@
         <h3 style="margin:0 0 4px">Маводи таълимӣ</h3>
         <div class="hint">Корбар ин матнро баъди гӯш кардани аудио мехонад ва баъд тест месупорад. Агар холӣ бошад, ин қадам гузаронида мешавад.</div>
         <textarea id="eMat" class="mat" dir="auto" placeholder="Қоидаҳо, мисолҳо, луғат…"></textarea>
+        <input type="file" id="matFile" accept=".docx,.txt,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+        <button class="btn sec" id="btnMatFile" style="margin-top:10px">📥 Матн аз файл (DOCX ё TXT)</button>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 4px">Супориши амалӣ (ихтиёрӣ)</h3>
+        <div class="hint">Машқ ё вазифа барои корбар. Баъди гӯш кардани дарс нишон дода мешавад.</div>
+        <textarea id="eTask" class="mat" style="min-height:120px" dir="auto" placeholder="Масалан: феъли كَتَبَ-ро дар ҳамаи 14 сийға нависед"></textarea>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 4px">Маводи иловагӣ</h3>
+        <div class="hint">Видео, ҳуҷҷат (PDF, DOCX), аудиои иловагӣ ё ҳар файли дигар. Корбар онҳоро дар саҳифаи дарс мебинад.</div>
+        <div id="filesList"></div>
+        <div class="prog hide" id="fileProg"><i></i></div>
+        <div class="addrow">
+          <button class="btn sec" data-addf="video">+ Видео</button>
+          <button class="btn sec" data-addf="doc">+ Ҳуҷҷат (PDF/DOCX)</button>
+          <button class="btn sec" data-addf="audio">+ Аудиои иловагӣ</button>
+          <button class="btn sec" data-addf="extra">+ Файли дигар</button>
+        </div>
+        <input type="file" id="extraFile" hidden>
       </div>
 
       <div class="card">
         <div class="row"><h3 style="margin:0" class="grow">Тест</h3><span id="qCount" class="tag"></span></div>
         <div class="hint">Ҷавоби дурустро бо доира ✓ қайд кунед. Корбар дарси навбатиро танҳо баъди супоридани ин тест мекушояд.</div>
+        <div class="row" style="margin-top:10px">
+          <label class="switch grow"><input type="checkbox" id="eQuizOn"> <span><b>Тест нашр шудааст</b><br><span class="hint">Агар хомӯш бошад, корбарон тестро намебинанд ва дарс бе тест тамом мешавад</span></span></label>
+          <div style="width:170px"><label class="f" for="eMaxAtt" style="margin-top:0">Шумораи кӯшишҳо</label><input type="number" id="eMaxAtt" min="0" max="100" placeholder="0 = беҳад"></div>
+        </div>
+        <div class="addrow">
+          <button class="btn sec" id="btnImportQ">📥 Воридот аз файл (JSON, CSV, DOCX, TXT)</button>
+          <button class="btn ghost" id="btnExportQ">📤 Содирот (JSON)</button>
+          <button class="btn ghost" id="btnResetAtt">↺ Кӯшишҳоро аз нав</button>
+        </div>
+        <details class="hint" style="margin-top:8px"><summary>Формати файл барои воридот</summary>
+<b>DOCX ё TXT:</b> рақами савол, баъд ҷавобҳо бо ҳарф. Ҷавоби дурустро бо * қайд кунед, ё бо ғафс (bold) нависед, ё сатри «Ҷавоб: б» илова кунед. Шарҳ ихтиёрӣ аст.
+<pre style="background:#fff;padding:8px;border-radius:8px;white-space:pre-wrap">1. Калимаи كَتَبَ чӣ маъно дорад?
+а) хонд
+б) навишт *
+в) рафт
+Шарҳ: كَتَبَ — навишт</pre>
+<b>CSV (Excel):</b> савол; ҷавоби 1; ҷавоби 2; …; рақами ҷавоби дуруст; шарҳ<br>
+<b>JSON:</b> [{"text": "…", "options": ["…", "…"], "correct": 0, "explanation": "…"}] (correct аз 0 ҳисоб мешавад)</details>
+        <input type="file" id="qFile" accept=".json,.csv,.txt,.docx,application/json,text/csv,text/plain" hidden>
         <div id="questions"></div>
         <button class="btn sec" id="btnAddQ" style="margin-top:12px;width:100%">+ Илова кардани савол</button>
       </div>
@@ -190,6 +272,12 @@
         <button class="btn danger" id="btnDelLesson" style="flex:0 0 auto">Нест кардан</button>
         <button class="btn" id="btnSave">Нигоҳ доштан</button>
       </div>
+    </section>
+
+    <!-- tests overview -->
+    <section id="vTestsA" class="hide">
+      <div class="card"><b>Ҳамаи тестҳо</b><div class="hint">Тест ба дарс тааллуқ дорад: дарси навбатӣ баъди супоридани он кушода мешавад. Барои сохтан ё тағйир додани тест дарсро пахш кунед.</div></div>
+      <div id="taList"></div>
     </section>
 
     <!-- pdf books -->
@@ -249,6 +337,9 @@ const AVA = {a1:"🦁",a2:"🐯",a3:"🦊",a4:"🐻",a5:"🐼",a6:"🐨",a7:"�
 const ava = (k) => AVA[k] || "🙂";
 const ago = (t) => { if (!t) return "—"; const d = Math.floor(Date.now() / 1000) - t; if (d < 120) return "ҳозир"; if (d < 3600) return Math.floor(d / 60) + " дақ пеш"; if (d < 86400) return Math.floor(d / 3600) + " соат пеш"; return Math.floor(d / 86400) + " рӯз пеш"; };
 const dt = (t) => t ? new Date(t * 1000).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+const KNAME = { audio: "Аудиодарс", video: "Видеодарс", pdf: "Дарси PDF", text: "Дарси матнӣ" };
+const KICON = { audio: "🎧", video: "🎬", pdf: "📄", text: "📝" };
+const FKIND = { video: "🎬 Видео", doc: "📄 Ҳуҷҷат", audio: "🎧 Аудио", extra: "📎 Файл" };
 const STATUS = { published: ["ok", "Нашр шуд"], hidden: ["", "Пинҳон"], locked: ["lock", "Қулф"] };
 let USERS = null;
 
@@ -286,7 +377,7 @@ function ask({ title, text = "", input = null, ok = "Хуб", danger = false }) 
 
 /* auth */
 function show(v) { ["vLogin", "vApp"].forEach((x) => $(x).classList.toggle("hide", x !== v)); }
-const VIEWS = ["vList", "vEdit", "vPdfs", "vUsers", "vUser", "vRating", "vSettings"];
+const VIEWS = ["vList", "vEdit", "vTestsA", "vPdfs", "vUsers", "vUser", "vRating", "vSettings"];
 function view(v) {
   VIEWS.forEach((x) => $(x).classList.toggle("hide", x !== v));
   const tab = v === "vEdit" ? "vList" : v === "vUser" ? "vUsers" : v;
@@ -298,6 +389,7 @@ $("tabs").onclick = async (e) => {
   try {
     if (b.dataset.tab === "vList") { await load(); renderList(); }
     if (b.dataset.tab === "vPdfs") { await load(); renderPdfs(); view("vPdfs"); }
+    if (b.dataset.tab === "vTestsA") { await load(); renderTestsA(); view("vTestsA"); }
     if (b.dataset.tab === "vUsers") { await loadUsers(); renderUsers(); view("vUsers"); }
     if (b.dataset.tab === "vRating") { await loadUsers(); renderRating(); view("vRating"); }
     if (b.dataset.tab === "vSettings") { await load(); $("sTitle").value = DATA.app_title || ""; $("sReg").checked = DATA.registration_open !== false; view("vSettings"); }
@@ -329,9 +421,12 @@ function renderList() {
       const st = STATUS[l.status] || STATUS.hidden;
       const tags = [
         `<span class="tag ${st[0]}">${st[1]}</span>`,
-        l.audio ? `<span class="tag">${fmtDur(l.duration)} · ${fmtMB(l.audio_size)}</span>` : `<span class="tag warn">Аудио нест</span>`,
+        `<span class="tag">${KICON[l.kind] || "🎧"} ${KNAME[l.kind] || "Аудио"}</span>`,
+        l.kind === "audio" ? (l.audio ? `<span class="tag">${fmtDur(l.duration)} · ${fmtMB(l.audio_size)}</span>` : `<span class="tag warn">Аудио нест</span>`)
+          : l.kind === "text" ? "" : l.media ? `<span class="tag">${fmtMB(l.media_size)}</span>` : `<span class="tag warn">Файл нест</span>`,
+        l.files && l.files.length ? `<span class="tag">📎 ${l.files.length}</span>` : "",
         l.material ? `<span class="tag">Мавод ✓</span>` : `<span class="tag warn">Мавод нест</span>`,
-        l.questions.length ? `<span class="tag">${l.questions.length} савол</span>` : `<span class="tag warn">Тест нест</span>`,
+        l.questions.length ? `<span class="tag ${l.quiz_hidden ? "warn" : ""}">${l.questions.length} савол${l.quiz_hidden ? " · пинҳон" : ""}</span>` : `<span class="tag warn">Тест нест</span>`,
       ].join("");
       return `<div class="lesson" data-lesson="${l.id}"><div class="lnum">${n}</div><div class="grow"><div class="ltitle">${esc(l.title)}</div><div class="tags">${tags}</div></div>
         <button class="icon" data-lup="${l.id}" title="Боло">▲</button><button class="icon" data-ldown="${l.id}" title="Поён">▼</button></div>`;
@@ -342,7 +437,8 @@ function renderList() {
       <button class="icon" data-cren="${c.id}" title="Иваз кардани ном">✎</button>
       <button class="icon" data-cdel="${c.id}" title="Нест кардан">🗑</button></div>
       <div class="lessons">${ls || `<div class="empty">Дар ин китоб ҳоло дарс нест</div>`}</div>
-      <button class="btn ghost" data-addl="${c.id}" style="margin-top:6px">+ Дарси нав</button></div>`;
+      <div class="addrow"><button class="btn sec" data-addl="${c.id}" data-kind="audio">+ 🎧 Аудиодарс</button><button class="btn sec" data-addl="${c.id}" data-kind="video">+ 🎬 Видеодарс</button>
+        <button class="btn sec" data-addl="${c.id}" data-kind="pdf">+ 📄 Дарси PDF</button><button class="btn sec" data-addl="${c.id}" data-kind="text">+ 📝 Дарси матнӣ</button></div></div>`;
   }).join("");
   $("chapters").innerHTML = html || `<div class="card empty">Аввал китоби нав созед. Баъд ба он дарс илова кунед.</div>`;
   $("summary").textContent = `${DATA.chapters.length} китоб · ${n} дарс · ${pub} нашр шуд`;
@@ -384,8 +480,8 @@ $("chapters").onclick = async (e) => {
       await api(`/api/admin/chapters/${c.id}`, { method: "DELETE" }); await load(); renderList(); toast("Нест шуд"); return;
     }
     if (d.addl) {
-      const t = await ask({ title: "Дарси нав", input: "", ok: "Сохтан" }); if (!t) return;
-      const r = await api("/api/admin/lessons", { method: "POST", body: JSON.stringify({ chapter_id: +d.addl, title: t, pass_percent: 70 }) });
+      const t = await ask({ title: `${KICON[d.kind]} ${KNAME[d.kind]}и нав`, text: "Номи дарсро нависед", input: "", ok: "Сохтан" }); if (!t) return;
+      const r = await api("/api/admin/lessons", { method: "POST", body: JSON.stringify({ chapter_id: +d.addl, title: t, pass_percent: 70, kind: d.kind }) });
       await load(); openEditor(r.id); return;
     }
     if (d.lesson) openEditor(+d.lesson);
@@ -506,13 +602,320 @@ function findLesson(id) { for (const c of DATA.chapters) for (const l of c.lesso
 function openEditor(id) {
   const { l, c } = findLesson(id);
   editing = l;
-  questions = l.questions.map((q) => ({ text: q.text, options: [...q.options], correct: q.correct }));
+  questions = l.questions.map((q) => ({ text: q.text, options: [...q.options], correct: q.correct, explanation: q.explanation || "" }));
   view("vEdit");
   $("eTitle").value = l.title; $("eDesc").value = l.description || ""; $("ePass").value = l.pass_percent; $("eMat").value = l.material || "";
   document.querySelectorAll('[name="eStatus"]').forEach((r) => (r.checked = r.value === (l.status || "hidden")));
   $("eChapter").innerHTML = DATA.chapters.map((x) => `<option value="${x.id}" ${x.id === c.id ? "selected" : ""}>${esc(x.title)}</option>`).join("");
-  renderAudio(); renderQs();
+  document.querySelectorAll('[name="eKind"]').forEach((r) => (r.checked = r.value === (l.kind || "audio")));
+  $("eTask").value = l.task || ""; $("eQuizOn").checked = !l.quiz_hidden; $("eMaxAtt").value = l.max_attempts || "";
+  renderAudio(); renderQs(); renderKind(); renderCover(); renderFiles();
 }
+/* ---------- kinds, media, cover, files ---------- */
+const curKind = () => (document.querySelector('[name="eKind"]:checked') || {}).value || "audio";
+function renderKind() {
+  const k = curKind(), l = editing;
+  $("audioCard").classList.toggle("hide", k !== "audio");
+  $("mediaCard").classList.toggle("hide", k !== "video" && k !== "pdf");
+  if (k === "video" || k === "pdf") {
+    const same = (l.kind || "audio") === k && l.media;
+    $("mediaTitle").textContent = k === "video" ? "Видеои дарс" : "Файли PDF-и дарс";
+    $("mediaFile").accept = k === "video" ? "video/*,.mp4,.webm,.mov,.mkv" : "application/pdf,.pdf";
+    $("mediaHint").textContent = k === "video" ? "MP4 (беҳтар), WEBM ё MOV, то 95 МБ." : "PDF, то 95 МБ.";
+    $("mediaInfo").innerHTML = same ? `<b>Файл бор шудааст</b> · ${esc(l.media_name || "")} · ${fmtMB(l.media_size)}` : "Файл ҳанӯз бор нашудааст";
+    $("mediaPrev").innerHTML = same ? `<button class="btn ghost" id="btnMediaPrev">${k === "video" ? "▶ Тамошо кардан" : "Кушодан"}</button>` : "";
+    $("btnMedia").textContent = same ? "Иваз кардани файл" : "Интихоби файл";
+    if (k !== (l.kind || "audio")) $("mediaInfo").innerHTML += `<div class="hint">Аввал «Нигоҳ доштан»-ро пахш кунед, баъд файлро бор кунед.</div>`;
+  }
+}
+$("eKind").onchange = renderKind;
+async function adminBlob(url) { const r = await fetch(url, { headers: { "x-admin-key": KEY } }); if (!r.ok) throw new Error("Файл бор нашуд"); return URL.createObjectURL(await r.blob()); }
+$("mediaPrev").onclick = async (e) => {
+  if (!e.target.closest("#btnMediaPrev")) return;
+  try {
+    const u = await adminBlob(editing.media);
+    if (curKind() === "video") $("mediaPrev").innerHTML = `<video class="prev" controls autoplay src="${u}"></video>`; else window.open(u, "_blank");
+  } catch (er) { toast(er.message, true); }
+};
+/** PUT a file with progress */
+function upload(url, file, bar, headers = {}) {
+  bar.classList.remove("hide"); bar.firstElementChild.style.width = "0";
+  return new Promise((res, rej) => {
+    const x = new XMLHttpRequest();
+    x.open("PUT", url);
+    x.setRequestHeader("content-type", file.type || guessType(file.name)); x.setRequestHeader("x-admin-key", KEY);
+    x.setRequestHeader("x-name", encodeURIComponent(file.name));
+    for (const [k, v] of Object.entries(headers)) x.setRequestHeader(k, v);
+    x.upload.onprogress = (ev) => ev.lengthComputable && (bar.firstElementChild.style.width = (ev.loaded / ev.total * 100) + "%");
+    x.onload = () => { bar.classList.add("hide"); let d = {}; try { d = JSON.parse(x.responseText); } catch {} if (x.status < 300) { if (d.content) { DATA = d.content; fresh = true; } res(d); } else rej(new Error(d.error || "Хато " + x.status)); };
+    x.onerror = () => { bar.classList.add("hide"); rej(new Error("Пайвастшавӣ қатъ шуд. Интернетро санҷед.")); };
+    x.send(file);
+  });
+}
+const TYPES = { mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime", mkv: "video/x-matroska", pdf: "application/pdf", mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg", aac: "audio/aac",
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", txt: "text/plain", doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation", zip: "application/zip", epub: "application/epub+zip" };
+function guessType(name) { return TYPES[(name.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase()] || "application/octet-stream"; }
+function checkFile(f, max, re, what) {
+  if (!f) return false;
+  if (!f.size) { toast("Файл холӣ аст", true); return false; }
+  if (f.size > max * 1048576) { toast(`Файл аз ${max} МБ калон аст (${fmtMB(f.size)}). Онро фишурда кунед.`, true); return false; }
+  const t = f.type || guessType(f.name);
+  if (re && !re.test(t)) { toast(`Ин файл ${what} нест: ${f.name}`, true); return false; }
+  return true;
+}
+async function refreshEditing() { await load(); editing = findLesson(editing.id).l; }
+$("btnMedia").onclick = () => { if (curKind() !== (editing.kind || "audio")) return toast("Аввал «Нигоҳ доштан»-ро пахш кунед", true); $("mediaFile").click(); };
+$("mediaFile").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = "";
+  const k = curKind();
+  if (!checkFile(f, 95, k === "video" ? /^video\// : /^application\/pdf$/, k === "video" ? "видео" : "PDF")) return;
+  $("btnMedia").disabled = true; $("mediaInfo").textContent = `Бор шуда истодааст: ${f.name} (${fmtMB(f.size)})`;
+  try { await upload(`/api/admin/lessons/${editing.id}/media`, f, $("mediaProg")); await refreshEditing(); toast("Файл бор шуд ✓"); }
+  catch (er) { toast(er.message, true); }
+  $("btnMedia").disabled = false; renderKind();
+};
+function renderCover() {
+  const l = editing;
+  $("btnCoverDel").classList.toggle("hide", !l.cover); $("btnCover").textContent = l.cover ? "Иваз кардан" : "Интихоби расм";
+  $("coverBox").innerHTML = "🖼";
+  if (l.cover) adminBlob(l.cover).then((u) => { if (editing === l) $("coverBox").innerHTML = `<img class="cover" src="${u}" alt="">`; }).catch(() => {});
+}
+$("btnCover").onclick = () => $("coverFile").click();
+$("coverFile").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!checkFile(f, 5, /^image\//, "расм")) return;
+  try { await upload(`/api/admin/lessons/${editing.id}/cover`, f, $("coverProg")); await refreshEditing(); renderCover(); toast("Муқова бор шуд ✓"); } catch (er) { toast(er.message, true); }
+};
+$("btnCoverDel").onclick = async () => {
+  try { await api(`/api/admin/lessons/${editing.id}/cover`, { method: "DELETE" }); await refreshEditing(); renderCover(); } catch (er) { toast(er.message, true); }
+};
+function renderFiles() {
+  const fs = editing.files || [];
+  $("filesList").innerHTML = fs.map((x, i) => `<div class="frow"><div class="grow"><b>${esc(x.title)}</b><div class="small">${FKIND[x.kind] || "📎"} · ${esc(x.name || "")} · ${fmtMB(x.size)}</div></div>
+    <button class="icon" data-fopen="${x.id}" title="Кушодан">👁</button><button class="icon" data-fup="${x.id}" ${i === 0 ? "disabled" : ""}>▲</button><button class="icon" data-fdown="${x.id}" ${i === fs.length - 1 ? "disabled" : ""}>▼</button>
+    <button class="icon" data-fren="${x.id}" title="Иваз кардани ном">✎</button><button class="icon" data-fdel="${x.id}" title="Нест кардан">🗑</button></div>`).join("") || `<div class="empty">Ҳоло маводи иловагӣ нест</div>`;
+}
+let addKind = "extra";
+const FACCEPT = { video: "video/*,.mp4,.webm,.mov", doc: ".pdf,.docx,.doc,.txt,.pptx,application/pdf", audio: "audio/*,.mp3,.m4a,.wav,.ogg", extra: "" };
+const FRE = { video: [/^video\//, "видео"], doc: [/^(application\/(pdf|msword|vnd\.)|text\/plain)/, "ҳуҷҷат"], audio: [/^audio\//, "аудио"], extra: [null, ""] };
+document.querySelector("#vEdit").addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+  try {
+    if (d.addf) { addKind = d.addf; $("extraFile").accept = FACCEPT[addKind]; $("extraFile").click(); }
+    if (d.fopen) { const x = editing.files.find((z) => z.id == d.fopen); window.open(await adminBlob(x.url), "_blank"); }
+    if (d.fup || d.fdown) { await api(`/api/admin/lessons/${editing.id}/files/${d.fup || d.fdown}`, { method: "PUT", body: JSON.stringify({ move: d.fup ? -1 : 1 }) }); await refreshEditing(); renderFiles(); }
+    if (d.fren) { const x = editing.files.find((z) => z.id == d.fren); const t = await ask({ title: "Номи файл", input: x.title, ok: "Нигоҳ доштан" }); if (!t) return;
+      await api(`/api/admin/lessons/${editing.id}/files/${x.id}`, { method: "PUT", body: JSON.stringify({ title: t }) }); await refreshEditing(); renderFiles(); }
+    if (d.fdel) { const x = editing.files.find((z) => z.id == d.fdel); if (!(await ask({ title: `«${x.title}» нест карда шавад?`, ok: "Нест кардан", danger: true }))) return;
+      await api(`/api/admin/lessons/${editing.id}/files/${x.id}`, { method: "DELETE" }); await refreshEditing(); renderFiles(); toast("Нест шуд"); }
+  } catch (er) { toast(er.message, true); }
+});
+$("extraFile").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!checkFile(f, 95, FRE[addKind][0], FRE[addKind][1])) return;
+  const title = await ask({ title: "Номи файл", text: "Корбар ин номро мебинад", input: f.name.replace(/\.[^.]+$/, ""), ok: "Бор кардан" }); if (!title) return;
+  try { toast("Бор шуда истодааст…"); await upload(`/api/admin/lessons/${editing.id}/files`, f, $("fileProg"), { "x-kind": addKind, "x-title": encodeURIComponent(title) }); await refreshEditing(); renderFiles(); toast("Файл бор шуд ✓"); }
+  catch (er) { toast(er.message, true); }
+};
+
+/* ---------- reading DOCX / TXT in the browser (no libraries) ---------- */
+async function unzipEntry(buf, name) {
+  const v = new DataView(buf), u8 = new Uint8Array(buf);
+  let eocd = -1; for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 70000); i--) if (v.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error("Файли DOCX вайрон аст");
+  let off = v.getUint32(eocd + 16, true); const n = v.getUint16(eocd + 10, true);
+  for (let k = 0; k < n; k++) {
+    const method = v.getUint16(off + 10, true), csize = v.getUint32(off + 20, true), nl = v.getUint16(off + 28, true), el = v.getUint16(off + 30, true), cl = v.getUint16(off + 32, true), lho = v.getUint32(off + 42, true);
+    const fname = new TextDecoder().decode(u8.subarray(off + 46, off + 46 + nl));
+    if (fname === name) {
+      const start = lho + 30 + v.getUint16(lho + 26, true) + v.getUint16(lho + 28, true);
+      const data = u8.subarray(start, start + csize);
+      if (method === 0) return new TextDecoder().decode(data);
+      const ds = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      return await new Response(ds).text();
+    }
+    off += 46 + nl + el + cl;
+  }
+  throw new Error("Дар файл матн ёфт нашуд");
+}
+async function readTextFile(f) {
+  if (/\.docx$/i.test(f.name)) {
+    const xml = await unzipEntry(await f.arrayBuffer(), "word/document.xml");
+    const doc = new DOMParser().parseFromString(xml, "application/xml");
+    const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const out = [];
+    for (const p of doc.getElementsByTagNameNS(W, "p")) {
+      let t = "", bold = false;
+      for (const r of p.getElementsByTagNameNS(W, "r")) {
+        const tx = [...r.childNodes].map((c) => c.localName === "t" ? c.textContent : c.localName === "tab" ? "\t" : c.localName === "br" ? "\n" : "").join("");
+        if (tx.trim() && r.getElementsByTagNameNS(W, "b").length) bold = true;
+        t += tx;
+      }
+      out.push(bold && t.trim() && !/^\s*[*+]/.test(t) ? t + "\u0000" : t); // \0 marks a bold paragraph (a possible right answer)
+    }
+    return out.join("\n");
+  }
+  if (/\.doc$/i.test(f.name)) throw new Error("Формати кӯҳнаи .doc дастгирӣ намешавад. Онро дар Word ҳамчун .docx нигоҳ доред.");
+  return await f.text();
+}
+$("btnMatFile").onclick = () => $("matFile").click();
+$("matFile").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  if (f.size > 20 * 1048576) return toast("Файл хеле калон аст", true);
+  try {
+    const t = (await readTextFile(f)).replace(/\u0000/g, "").replace(/\n{3,}/g, "\n\n").trim();
+    if (!t) return toast("Дар файл матн ёфт нашуд", true);
+    const cur = $("eMat").value.trim();
+    let mode = "replace";
+    if (cur) { const r = await ask({ title: "Матни нав чӣ кор шавад?", text: `${t.length} аломат хонда шуд. «Хуб» — ба охири матни ҳозира илова мешавад. Барои иваз кардан аввал матнро тоза кунед.`, ok: "Илова кардан" }); if (!r) return; mode = "append"; }
+    $("eMat").value = mode === "append" ? cur + "\n\n" + t : t;
+    toast("Матн гузошта шуд. «Нигоҳ доштан»-ро пахш кунед.");
+  } catch (er) { toast(er.message, true); }
+};
+
+/* ---------- importing questions ---------- */
+const OPT_RE = /^\s*([*+✓✔]\s*)?(?:[a-zA-Zа-яА-ЯёӣӯқғҳҷЁӢӮҚҒҲҶ\u0627-\u064a]|\d{1,2})\s*[).]\s+|^\s*([*+✓✔]\s*)?[-–•]\s+/;
+const Q_RE = /^\s*(?:\d{1,3}\s*[.)]|савол\s*\d*\s*[:.]|вопрос\s*\d*\s*[:.]|question\s*\d*\s*[:.]|س\s*\d*\s*[:.])\s*/i;
+const ANS_RE = /^\s*(?:ҷавоб|ответ|answer|дуруст|правильный(?:\s+ответ)?)\s*[:：-]\s*(.+)$/i;
+const EXP_RE = /^\s*(?:шарҳ|тавзеҳ|объяснение|пояснение|explanation)\s*[:：-]\s*(.+)$/i;
+const MARK_RE = /\s*(?:\(\s*(?:дуруст|правильно|верно|correct|✓)\s*\)|\*|✓|✔)\s*$/i;
+function parseTextQuestions(text) {
+  const lines = text.split(/\r?\n/).map((x) => x.replace(/\t/g, " ")).filter((x) => x.replace(/\u0000/g, "").trim());
+  const out = []; let q = null;
+  const push = () => { if (q) out.push(q); q = null; };
+  for (let raw of lines) {
+    const bold = raw.includes("\u0000"); raw = raw.replace(/\u0000/g, "");
+    let m;
+    if (q && (m = raw.match(EXP_RE))) { q.explanation = m[1].trim(); continue; }
+    if (q && (m = raw.match(ANS_RE))) { q._ans = m[1].trim(); continue; }
+    const isOpt = OPT_RE.test(raw) && q && !Q_RE.test(raw.replace(/^\s*[*+✓✔]\s*/, "")) || (q && q.text && OPT_RE.test(raw) && /^\s*[*+✓✔]?\s*[^\d]/.test(raw));
+    if (isOpt) {
+      const marked = /^\s*[*+✓✔]/.test(raw) || MARK_RE.test(raw) || bold;
+      const letter = (raw.replace(/^\s*[*+✓✔]\s*/, "").match(/^\s*([^\s).]{1,2})\s*[).]/) || [])[1];
+      const t = raw.replace(OPT_RE, "").replace(MARK_RE, "").trim();
+      if (marked) q.marks.push(q.options.length);
+      q.letters.push((letter || "").toLowerCase());
+      q.options.push(t);
+      continue;
+    }
+    if (Q_RE.test(raw) || !q || q.options.length) { push(); q = { text: raw.replace(Q_RE, "").trim(), options: [], marks: [], letters: [], explanation: "" }; continue; }
+    q.text += " " + raw.trim(); // question continues on the next line
+  }
+  push();
+  return out.map(finishQ);
+}
+function finishQ(q) {
+  let correct = q.marks && q.marks.length === 1 ? q.marks[0] : -1;
+  const warn = [];
+  if (q._ans !== undefined) {
+    const a = q._ans.toLowerCase().replace(/[).]$/, "");
+    let k = (q.letters || []).indexOf(a);
+    if (k < 0 && /^\d+$/.test(a)) k = +a - 1;
+    if (k < 0) k = q.options.findIndex((o) => o.toLowerCase() === a);
+    if (k >= 0 && k < q.options.length) correct = k;
+  }
+  if (q.marks && q.marks.length > 1 && correct < 0) warn.push("якчанд ҷавоб ҳамчун дуруст қайд шудааст");
+  if (!q.text) warn.push("матни савол нест");
+  if (q.options.length < 2) warn.push("камтар аз 2 ҷавоб");
+  if (correct < 0) warn.push("ҷавоби дуруст муайян нашуд");
+  return { text: q.text, options: q.options, correct, explanation: q.explanation || "", warn };
+}
+function parseCsv(text) {
+  const first = text.split(/\r?\n/)[0] || "";
+  const delim = [";", "\t", ","].map((d) => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const rows = []; let row = [], cell = "", inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQ) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') inQ = false; else cell += c; continue; }
+    if (c === '"') inQ = true; else if (c === delim) { row.push(cell); cell = ""; } else if (c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; } else if (c !== "\r") cell += c;
+  }
+  row.push(cell); rows.push(row);
+  const clean = rows.map((r) => r.map((x) => x.trim())).filter((r) => r.some(Boolean));
+  if (clean.length && /савол|вопрос|question/i.test(clean[0][0])) clean.shift();
+  return clean.map((r) => {
+    // question; option1; option2; …; correct (number); explanation (optional)
+    let ci = -1;
+    for (let k = r.length - 1; k >= 3; k--) if (/^\d{1,2}$/.test(r[k])) { ci = k; break; }
+    const options = (ci > 0 ? r.slice(1, ci) : r.slice(1)).filter(Boolean);
+    let correct = ci > 0 ? +r[ci] - 1 : -1;
+    const q = { text: r[0], options: [], marks: [], letters: [], explanation: ci > 0 ? r.slice(ci + 1).filter(Boolean).join("; ") : "" };
+    options.forEach((o) => { if (/^[*+]|\*$/.test(o)) q.marks.push(q.options.length); q.options.push(o.replace(/^[*+]\s*|\s*\*$/g, "")); });
+    const res = finishQ(q);
+    if (correct >= 0 && correct < res.options.length) { res.correct = correct; res.warn = res.warn.filter((w) => !w.startsWith("ҷавоби")); }
+    return res;
+  });
+}
+function parseJsonQuestions(text) {
+  let d = JSON.parse(text);
+  if (!Array.isArray(d)) d = d.questions || d.items || [];
+  return d.map((x) => {
+    const options = (x.options || x.answers || x.variants || []).map((o) => (typeof o === "object" ? o.text ?? "" : String(o)));
+    let correct = -1;
+    const objOk = (x.options || x.answers || []).findIndex((o) => o && typeof o === "object" && (o.correct || o.right || o.is_correct));
+    if (objOk >= 0) correct = objOk;
+    else if (typeof x.answer === "string" && isNaN(+x.answer)) correct = options.indexOf(x.answer);
+    else if (x.correct !== undefined || x.answer !== undefined) { const n = Number(x.correct ?? x.answer); correct = x.one_based ? n - 1 : n; }
+    return finishQ({ text: String(x.text || x.question || ""), options, marks: [], letters: [], explanation: String(x.explanation || ""), _ans: correct >= 0 ? String(correct + 1) : undefined });
+  });
+}
+$("btnImportQ").onclick = () => $("qFile").click();
+$("qFile").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  if (f.size > 20 * 1048576) return toast("Файл хеле калон аст", true);
+  try {
+    let list;
+    if (/\.json$/i.test(f.name)) list = parseJsonQuestions(await f.text());
+    else if (/\.csv$/i.test(f.name)) list = parseCsv(await f.text());
+    else if (/\.(docx|txt|doc)$/i.test(f.name)) list = parseTextQuestions(await readTextFile(f));
+    else return toast("Танҳо JSON, CSV, DOCX ё TXT", true);
+    if (!list.length) return toast("Дар файл савол ёфт нашуд. Намунаи форматро бинед.", true);
+    previewImport(list);
+  } catch (er) { toast("Файл хонда нашуд: " + er.message, true); }
+};
+function previewImport(list) {
+  const bad = list.filter((q) => q.warn.length).length;
+  $("modalCard").className = "card wide";
+  $("modalCard").innerHTML = `<h3 style="margin:0 0 6px">${list.length} савол ёфт шуд</h3>
+    <div class="hint">${bad ? `⚠️ ${bad} савол бояд санҷида шавад (бо ранги сурх). Онҳоро баъд аз воридот дар муҳаррир ислоҳ кунед.` : "Ҳамаи саволҳо дуруст шинохта шуданд. Санҷед ва тасдиқ кунед."}</div>
+    ${list.map((q, i) => `<div class="pq ${q.warn.length ? "bad" : ""}"><b>${i + 1}. ${esc(q.text)}</b>
+      <div>${q.options.map((o, k) => `<div class="${k === q.correct ? "ok" : ""}" dir="auto">${k === q.correct ? "✓" : "○"} ${esc(o)}</div>`).join("")}</div>
+      ${q.explanation ? `<div class="small">Шарҳ: ${esc(q.explanation)}</div>` : ""}${q.warn.length ? `<div class="small" style="color:var(--red)">⚠️ ${esc(q.warn.join(", "))}</div>` : ""}</div>`).join("")}
+    <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn sec" id="mNo">Бекор</button>
+      ${questions.length ? `<button class="btn sec" id="mRepl">Ҷои ${questions.length} саволи ҳозира</button>` : ""}<button class="btn" id="mOk">Илова кардан</button></div>`;
+  $("modal").classList.remove("hide");
+  const close = () => { $("modal").classList.add("hide"); $("modalCard").className = "card"; };
+  const take = (replace) => {
+    const add = list.map((q) => ({ text: q.text, options: q.options.length ? q.options : ["", ""], correct: q.correct, explanation: q.explanation }));
+    questions = replace ? add : questions.concat(add);
+    close(); renderQs(); toast(`${add.length} савол илова шуд. Барои сабт «Нигоҳ доштан»-ро пахш кунед.`);
+  };
+  $("mNo").onclick = close; $("mOk").onclick = () => take(false); if ($("mRepl")) $("mRepl").onclick = () => take(true);
+}
+$("btnExportQ").onclick = () => {
+  const blob = new Blob([JSON.stringify(questions.map((q) => ({ text: q.text, options: q.options, correct: q.correct, explanation: q.explanation || "" })), null, 2)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `test-${editing.id}.json`; a.click();
+};
+$("btnResetAtt").onclick = async () => {
+  if (!(await ask({ title: "Кӯшишҳо аз нав шурӯъ шаванд?", text: "Барои корбароне, ки ин тестро ҳанӯз насупоридаанд, шумораи кӯшишҳо ба 0 бармегардад.", ok: "Аз нав" }))) return;
+  try { const r = await api(`/api/admin/lessons/${editing.id}/reset-attempts`, { method: "POST", body: "{}" }); toast(`Аз нав шуд: ${r.reset} корбар`); } catch (er) { toast(er.message, true); }
+};
+
+/* ---------- tests overview ---------- */
+function renderTestsA() {
+  let html = "";
+  for (const c of DATA.chapters) {
+    if (!c.lessons.length) continue;
+    html += `<div class="card"><h2 style="font-size:17px;margin:0 0 8px">${esc(c.title)}</h2><div class="lessons">` + c.lessons.map((l) => `<div class="lesson" data-tlesson="${l.id}">
+      <div class="lnum">📝</div><div class="grow"><div class="ltitle">${esc(l.title)}</div><div class="tags">
+        ${l.questions.length ? `<span class="tag ${l.quiz_hidden ? "warn" : "ok"}">${l.questions.length} савол · ${l.quiz_hidden ? "пинҳон" : "нашр шуд"}</span>` : `<span class="tag warn">Тест нест</span>`}
+        <span class="tag">барои гузаштан ${l.pass_percent}%</span><span class="tag">${l.max_attempts ? `${l.max_attempts} кӯшиш` : "кӯшиш беҳад"}</span>
+        ${l.questions.some((q) => q.explanation) ? `<span class="tag">шарҳ ✓</span>` : ""}</div></div>
+      <button class="btn sec">${l.questions.length ? "Тағйир додан" : "Сохтани тест"}</button></div>`).join("") + `</div></div>`;
+  }
+  $("taList").innerHTML = html || `<div class="card empty">Аввал дарс созед</div>`;
+}
+$("taList").onclick = (e) => { const r = e.target.closest("[data-tlesson]"); if (!r) return; openEditor(+r.dataset.tlesson); setTimeout(() => $("btnAddQ").scrollIntoView({ block: "center" }), 50); };
 $("btnBack").onclick = async () => { await load(); renderList(); };
 
 function renderAudio() {
@@ -581,12 +984,15 @@ function renderQs() {
           <input type="text" class="${q.correct === k ? "correct" : ""}" data-opt="${i}:${k}" value="${esc(o)}" placeholder="Ҷавоби ${k + 1}" dir="auto">
           <button class="icon" data-odel="${i}:${k}" ${q.options.length <= 2 ? "disabled" : ""}>✕</button></div>`).join("")}
       <button class="btn ghost" data-oadd="${i}">+ Ҷавоб</button>
-    </div>`).join("");
+      <textarea data-qexp="${i}" rows="2" dir="auto" placeholder="Шарҳи ҷавоби дуруст (ихтиёрӣ): чаро ин ҷавоб дуруст аст" style="margin-top:6px">${esc(q.explanation || "")}</textarea>
+      ${q.correct < 0 ? `<div class="hint" style="color:var(--red)">⚠️ Ҷавоби дурустро қайд кунед</div>` : ""}
+    </div>`).join("") || `<div class="empty" style="margin-top:10px">Ҳоло савол нест. «+ Илова кардани савол»-ро пахш кунед ё аз файл ворид кунед.</div>`;
 }
-$("btnAddQ").onclick = () => { questions.push({ text: "", options: ["", "", ""], correct: -1 }); renderQs(); const t = document.querySelector(`[data-qtext="${questions.length - 1}"]`); t && t.focus(); };
+$("btnAddQ").onclick = () => { questions.push({ text: "", options: ["", "", ""], correct: -1, explanation: "" }); renderQs(); const t = document.querySelector(`[data-qtext="${questions.length - 1}"]`); t && t.focus(); };
 $("questions").oninput = (e) => {
   const d = e.target.dataset;
   if (d.qtext !== undefined) questions[+d.qtext].text = e.target.value;
+  if (d.qexp !== undefined) questions[+d.qexp].explanation = e.target.value;
   if (d.opt) { const [i, k] = d.opt.split(":").map(Number); questions[i].options[k] = e.target.value; }
 };
 $("questions").onchange = (e) => {
@@ -609,13 +1015,14 @@ $("btnSave").onclick = async () => {
     const qs = questions.map((q) => {
       const opts = [], map = {};
       q.options.forEach((o, k) => { if (o.trim()) { map[k] = opts.length; opts.push(o.trim()); } });
-      return { text: q.text, options: opts, correct: map[q.correct] ?? -1 };
+      return { text: q.text, options: opts, correct: map[q.correct] ?? -1, explanation: q.explanation || "" };
     });
     await api(`/api/admin/lessons/${editing.id}`, { method: "PUT", body: JSON.stringify({
       title: $("eTitle").value, description: $("eDesc").value, pass_percent: +$("ePass").value,
       chapter_id: +$("eChapter").value, material: $("eMat").value, questions: qs,
+      kind: curKind(), task: $("eTask").value, quiz_hidden: !$("eQuizOn").checked, max_attempts: +$("eMaxAtt").value || 0,
       status: (document.querySelector('[name="eStatus"]:checked') || {}).value || "hidden" }) });
-    await load(); openEditor(editing.id); toast("Нигоҳ дошта шуд ✓");
+    await load(); const keep = scrollY; openEditor(editing.id); scrollTo(0, keep); toast("Нигоҳ дошта шуд ✓");
   } catch (e) { toast(e.message, true); }
   btn.disabled = false;
 };
