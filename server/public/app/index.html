@@ -128,6 +128,10 @@
   .pdfrow .num{font-size:22px}
   .pdfbtn{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 16px 0;background:var(--card);color:var(--green);border-radius:16px;padding:14px;font-weight:700;text-decoration:none}
   .tstat{font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;background:#fff;color:var(--green);flex:none}
+  .arx{font-family:Amiri,"Noto Naskh Arabic",serif;direction:rtl}
+  .vtab{flex:1;border:2px solid var(--green);background:#fff;color:var(--green);font:inherit;font-weight:700;border-radius:14px;padding:12px;cursor:pointer}
+  .vtab.on{background:var(--green);color:#fff}
+  .vtab:disabled{opacity:.4}
   .tstat.y{background:var(--green);color:#fff}
   @media (min-width:900px){ .wrap{max-width:720px} }
 
@@ -254,7 +258,16 @@
 <!-- ===== TESTS ===== -->
 <div id="vTests" class="wrap hide">
   <header><h1>Тестҳо</h1><div class="sub">Тести ҳар дарс баъди гӯш кардан ва хондани мавод кушода мешавад</div></header>
+  <label class="search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#668071" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="vq" type="search" dir="auto" placeholder="Ҷустуҷӯи феъл: ضَرَبَ, يَكْتُبُ, зад…" autocomplete="off"></label>
+  <div id="vRes"></div>
   <div id="tList"></div>
+</div>
+
+<!-- ===== VERB ===== -->
+<div id="vVerb" class="wrap hide">
+  <header><button class="back" id="vBack">‹ Бозгашт</button><h1 id="vTitle" class="arx" style="font-size:34px"></h1><div class="sub" id="vSub"></div></header>
+  <div id="vBody"></div>
 </div>
 
 <!-- ===== LESSON ===== -->
@@ -386,7 +399,7 @@ async function api(path, opts = {}) {
 }
 
 /* ---------- views ---------- */
-const VIEWS = ["vAuth", "vHome", "vBooks", "vBook", "vLesson", "vTests", "vRating", "vProfile"];
+const VIEWS = ["vAuth", "vHome", "vBooks", "vBook", "vLesson", "vTests", "vVerb", "vRating", "vProfile"];
 let ROOT = "vHome";
 function view(v) {
   VIEWS.forEach((x) => $(x).classList.toggle("hide", x !== v));
@@ -508,10 +521,55 @@ async function loadTests() {
       }).join("") + `</div>`;
     });
     if (!BOOKS.books.some((b) => b.lessons.some((l) => l.questions))) html += `<div class="note">Ҳоло тест нест</div>`;
+    html += await abwabHtml().catch(() => "");
     $("tList").innerHTML = html; view("vTests");
   } catch (er) { toast(er.message); }
 }
-$("tList").onclick = onLessonClick;
+$("tList").onclick = (e) => { const b = e.target.closest("[data-bab]"); if (b) return showBab(+b.dataset.bab); onLessonClick(e); };
+// ---------- verbs ----------
+let ABWAB = null, VTIMER = null;
+const verbRow = (v) => `<div class="lesson" data-verb="${v.id}"><div class="num arx" style="font-size:15px">${v.bab}</div>
+  <div class="meta"><div class="title arx" style="font-size:20px">${esc(v.madi)} · ${esc(v.mudari)}</div><div class="info">${esc(v.meaning)} · ${esc(v.bab_name)} (${esc(v.group)})</div></div></div>`;
+async function abwabHtml() {
+  if (!ABWAB) ABWAB = (await api("/api/abwab")).abwab;
+  return `<div class="section">Феълҳо: 22 боб</div><div class="list">` + ABWAB.map((b) => `<div class="lesson" data-bab="${b.n}"><div class="num">${b.n}</div>
+    <div class="meta"><div class="title arx" style="font-size:18px">${esc(b.pattern)}</div><div class="info">${esc(b.name)} · ${esc(b.group)} · ${b.count} феъл</div></div></div>`).join("") + `</div>`;
+}
+$("vq").oninput = () => { clearTimeout(VTIMER); VTIMER = setTimeout(async () => {
+  const q = $("vq").value.trim();
+  if (!q) { $("vRes").innerHTML = ""; return; }
+  try { const r = (await api("/api/verbs?q=" + encodeURIComponent(q))).verbs;
+    $("vRes").innerHTML = r.length ? `<div class="list">${r.map(verbRow).join("")}</div>` : `<div class="note">Феъл ёфт нашуд. Шакли дигарашро нависед (масалан, мозӣ: كَتَبَ).</div>`;
+  } catch (er) { toast(er.message); } }, 250); };
+async function showBab(n) {
+  try { const r = await api("/api/abwab/" + n);
+    $("vTitle").textContent = r.bab.pattern; $("vSub").textContent = r.bab.name + " · " + r.bab.group;
+    $("vBody").innerHTML = `<div class="list" style="margin-top:12px">${r.verbs.map(verbRow).join("")}</div>`; VBACK = null; view("vVerb"); scrollTo(0, 0);
+  } catch (er) { toast(er.message); }
+}
+let VBACK = null, VDATA = null, VOICE = "m";
+async function showVerb(id) {
+  try {
+    if (!$("vVerb").classList.contains("hide")) VBACK = { title: $("vTitle").textContent, sub: $("vSub").textContent, body: $("vBody").innerHTML };
+    VDATA = await api("/api/verbs/" + id); VOICE = "m"; renderVerb(); view("vVerb"); scrollTo(0, 0);
+  } catch (er) { toast(er.message); }
+}
+function renderVerb() {
+  const d = VDATA, v = d.verb;
+  $("vTitle").textContent = v.madi + " " + v.mudari; $("vSub").textContent = `${v.masdar_tj} · ${v.bab_name} (${d.pattern}) · ${v.group}${v.lazim ? " · лозим" : " · мутаъаддӣ"}`;
+  const tr = (r) => `<tr><td style="color:var(--muted);font-size:13px;padding:8px 10px">${esc(r.label)}</td><td class="arx" dir="rtl" style="font-size:22px;padding:8px 10px;color:var(--ink);white-space:nowrap">${esc(r.ar)}</td><td style="font-size:14px;padding:8px 10px">${esc(r.tj)}</td></tr>`;
+  const table = (t, rows) => `<div class="section">${esc(t)}</div><div style="margin:0 16px;background:var(--card);border-radius:16px;overflow-x:auto"><table style="border-collapse:collapse;width:100%">${rows.map(tr).join("")}</table></div>`;
+  let h = table("Сарфи сағир (12 сийға)", d.saghir);
+  const hasJ = d.tables.some((t) => t.voice === "j");
+  if (d.tables.length) h += `<div style="display:flex;gap:8px;margin:18px 16px 0"><button class="vtab ${VOICE === "m" ? "on" : ""}" data-voice="m">Маълум</button>
+    <button class="vtab ${VOICE === "j" ? "on" : ""}" data-voice="j" ${hasJ ? "" : "disabled"}>Маҷҳул</button></div>`;
+  d.tables.filter((t) => t.voice === VOICE).forEach((t) => (h += table(t.title, t.rows)));
+  if (d.note) h += `<div class="note">${esc(d.note)}</div>`;
+  $("vBody").innerHTML = h + `<div style="height:20px"></div>`;
+}
+$("vBody").onclick = (e) => { const b = e.target.closest("[data-voice]"); if (b && !b.disabled) { VOICE = b.dataset.voice; renderVerb(); return; } const v = e.target.closest("[data-verb]"); if (v) showVerb(+v.dataset.verb); };
+$("vRes").onclick = (e) => { const v = e.target.closest("[data-verb]"); if (v) { VBACK = null; showVerb(+v.dataset.verb); } };
+$("vBack").onclick = () => { if (VBACK && VDATA) { $("vTitle").textContent = VBACK.title; $("vSub").textContent = VBACK.sub; $("vBody").innerHTML = VBACK.body; VBACK = null; VDATA = null; } else { VDATA = null; view("vTests"); } };
 
 /* ---------- lesson ---------- */
 async function openLesson(id) {

@@ -174,6 +174,8 @@ sealed interface Screen {
     data class Lesson(val id: Int) : Screen
     data object Tests : Screen
     data class Pdf(val id: Int) : Screen
+    data class Verb(val id: Int) : Screen
+    data class BabS(val n: Int) : Screen
     data object Rating : Screen
     data object Profile : Screen
 }
@@ -335,7 +337,9 @@ fun MainScreens(ui: PlayerUi) {
                 is Screen.Book -> BookScreen(s.id, ui, onBack = ::back, onOpen = ::openLesson, onPdf = { p -> openPdf(p) { push(Screen.Pdf(it.id)) } })
                 is Screen.Lesson -> LessonScreen(s.id, ui, onBack = { back(); refresh() }, onOpen = { id -> stack[stack.lastIndex] = Screen.Lesson(id) },
                     onPdf = { p -> openPdf(p) { push(Screen.Pdf(it.id)) } })
-                Screen.Tests -> TestsScreen(::openLesson)
+                Screen.Tests -> TestsScreen(::openLesson, onVerb = { push(Screen.Verb(it)) }, onBab = { push(Screen.BabS(it)) })
+                is Screen.Verb -> VerbScreen(s.id, onBack = ::back)
+                is Screen.BabS -> BabScreen(s.n, onBack = ::back, onVerb = { push(Screen.Verb(it)) })
                 Screen.Rating -> RatingScreen()
                 Screen.Profile -> ProfileScreen()
             }
@@ -348,7 +352,7 @@ fun MainScreens(ui: PlayerUi) {
 @Composable
 fun BottomNav(root: Screen, screen: Screen, go: (Screen) -> Unit) {
     val tab = when {
-        screen is Screen.Book || screen is Screen.Lesson || screen is Screen.Pdf -> root
+        screen is Screen.Book || screen is Screen.Lesson || screen is Screen.Pdf || screen is Screen.Verb || screen is Screen.BabS -> root
         else -> screen
     }
     Column(Modifier.fillMaxWidth().background(Bg).navigationBarsPadding()) {
@@ -374,7 +378,7 @@ fun BottomNav(root: Screen, screen: Screen, go: (Screen) -> Unit) {
 }
 
 @Composable
-fun SearchField(query: String, onChange: (String) -> Unit) {
+fun SearchField(query: String, placeholder: String = "Ҷустуҷӯи дарсҳо…", onChange: (String) -> Unit) {
     Row(
         Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(SearchBg).padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -382,7 +386,7 @@ fun SearchField(query: String, onChange: (String) -> Unit) {
         Icon(Icons.Rounded.Search, null, tint = Muted)
         TextField(
             value = query, onValueChange = onChange, singleLine = true, modifier = Modifier.weight(1f),
-            placeholder = { Text("Ҷустуҷӯи дарсҳо…", color = Muted, fontSize = 17.sp) },
+            placeholder = { Text(placeholder, color = Muted, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 17.sp, color = Ink),
             colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
                 focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, cursorColor = Green),
@@ -519,7 +523,7 @@ fun BackChip(onBack: () -> Unit) {
 }
 
 @Composable
-fun TestsScreen(onOpen: (LessonItem) -> Unit) {
+fun TestsScreen(onOpen: (LessonItem) -> Unit, onVerb: (Int) -> Unit, onBab: (Int) -> Unit) {
     val b = NeedBooks() ?: return
     val me by Repo.me.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
@@ -527,6 +531,7 @@ fun TestsScreen(onOpen: (LessonItem) -> Unit) {
             BannerTitle("Тестҳо", "Тести ҳар дарс баъди гӯш кардан ва хондани мавод кушода мешавад")
             me?.stats?.let { Text("Миёнаи натиҷа: ${it.avgScore}% · супорида: ${it.completed}", color = BannerText, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp)) }
         }
+        VerbSearch(onVerb)
         b.books.filter { bk -> bk.lessons.any { it.questions > 0 } }.forEach { bk ->
             Text(bk.title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
             bk.lessons.filter { it.questions > 0 }.forEach { l ->
@@ -554,6 +559,7 @@ fun TestsScreen(onOpen: (LessonItem) -> Unit) {
             }
         }
         if (b.books.none { bk -> bk.lessons.any { it.questions > 0 } }) Card { Text("Ҳоло тест нест", color = Muted) }
+        AbwabList(onBab)
     }
 }
 

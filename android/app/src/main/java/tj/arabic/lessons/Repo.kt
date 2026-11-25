@@ -41,6 +41,13 @@ data class LessonItem(
     val open: Boolean get() = state == "open"
 }
 
+data class Bab(val n: Int, val name: String, val group: String, val pattern: String, val count: Int)
+data class VerbItem(val id: Int, val madi: String, val mudari: String, val masdar: String, val meaning: String, val masdarTj: String,
+    val bab: Int, val babName: String, val group: String, val lazim: Boolean)
+data class VerbRow(val label: String, val ar: String, val tj: String)
+data class VerbTable(val title: String, val voice: String, val rows: List<VerbRow>)
+data class VerbDetail(val verb: VerbItem, val pattern: String, val saghir: List<VerbRow>, val tables: List<VerbTable>, val note: String)
+
 data class PdfBook(val id: Int, val title: String, val book: String, val size: Long, val url: String) {
     val fileName: String get() = url.substringAfterLast('/')
 }
@@ -288,6 +295,23 @@ object Repo {
             for (i in sent until q.length()) rest.put(q.get(i))
             prefs.edit().putString("queue", rest.toString()).apply()
         }
+    }
+
+    // ---------- verbs ----------
+    private fun verbOf(o: JSONObject) = VerbItem(o.getInt("id"), o.optString("madi"), o.optString("mudari"), o.optString("masdar"),
+        o.optString("meaning"), o.optString("masdar_tj"), o.optInt("bab"), o.optString("bab_name"), o.optString("group"), o.optBoolean("lazim"))
+    private fun rowsOf(o: JSONObject, n: String) = o.list(n).map { VerbRow(it.optString("label"), it.optString("ar"), it.optString("tj")) }
+    var abwabCache: List<Bab>? = null
+    suspend fun abwab(): List<Bab> = abwabCache ?: call("GET", "/api/abwab").list("abwab").map {
+        Bab(it.getInt("n"), it.optString("name"), it.optString("group"), it.optString("pattern"), it.optInt("count"))
+    }.also { abwabCache = it }
+    suspend fun babVerbs(n: Int): List<VerbItem> = call("GET", "/api/abwab/$n").list("verbs").map(::verbOf)
+    suspend fun searchVerbs(q: String): List<VerbItem> =
+        call("GET", "/api/verbs?q=" + java.net.URLEncoder.encode(q, "UTF-8")).list("verbs").map(::verbOf)
+    suspend fun verb(id: Int): VerbDetail {
+        val o = call("GET", "/api/verbs/$id")
+        return VerbDetail(verbOf(o.getJSONObject("verb")), o.optString("pattern"), rowsOf(o, "saghir"),
+            o.list("tables").map { VerbTable(it.optString("title"), it.optString("voice"), rowsOf(it, "rows")) }, o.optString("note"))
     }
 
     // ---------- PDF books ----------

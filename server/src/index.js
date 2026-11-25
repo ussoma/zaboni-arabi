@@ -15,6 +15,7 @@
 // Admin API (header  X-Admin-Key: <ADMIN_PASSWORD>): see admin() below.
 
 import { DurableObject } from "cloudflare:workers";
+import * as Verbs from "./verbs.js";
 
 const KEY = "content";
 const BUCKET = 10;          // seconds of audio per listening bucket
@@ -833,6 +834,16 @@ export default {
     if (path === "/api/app-version") {
       const obj = await env.AUDIO.get("app/version.json");
       return new Response(obj ? obj.body : '{"version_code":0}', { headers: { ...JSON_HEADERS, ...CORS, "cache-control": "no-store" } });
+    }
+    // verb dictionary (public, computed in the worker)
+    if (path.startsWith("/api/verbs") || path.startsWith("/api/abwab")) {
+      const url = new URL(request.url);
+      const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { ...JSON_HEADERS, ...CORS, "cache-control": "public, max-age=300" } });
+      let m;
+      if (path === "/api/abwab") return J({ abwab: Verbs.ababList() });
+      if ((m = path.match(/^\/api\/abwab\/(\d+)$/))) return J({ bab: Verbs.ABWAB[+m[1] - 1] || null, verbs: Verbs.byBab(+m[1]) });
+      if (path === "/api/verbs") return J({ verbs: Verbs.search(url.searchParams.get("q") || "") });
+      if ((m = path.match(/^\/api\/verbs\/(\d+)$/))) { const d = Verbs.detail(+m[1]); return d ? J(d) : J({ error: "Феъл ёфт нашуд" }, 404); }
     }
     if (path.startsWith("/api/") || path.startsWith("/audio/") || path.startsWith("/pdf/")) {
       return env.STORE.get(env.STORE.idFromName("main")).fetch(request);
