@@ -72,3 +72,14 @@ jobs:
           prerelease: true
           make_latest: true
           files: darsho-arabi-sanjish.apk
+
+      - name: Барои навсозии худкор (дар сервер)
+        working-directory: .
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "no Cloudflare token"; exit 0; }
+          echo "{\"version_code\": ${{ github.run_number }}, \"version_name\": \"1.${{ github.run_number }}\"}" > version.json
+          npx -y wrangler@4 r2 object put arabic-lessons-audio/app/zaboni-arabi.apk --file=darsho-arabi-sanjish.apk --content-type=application/vnd.android.package-archive --remote
+          npx -y wrangler@4 r2 object put arabic-lessons-audio/app/version.json --file=version.json --content-type=application/json --remote

@@ -303,7 +303,7 @@ fun MainScreens(ui: PlayerUi) {
     val stack = remember { mutableStateListOf<Screen>(Screen.Home) }
     val screen = stack.last()
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { runCatching { Repo.loadBooks() }; runCatching { Repo.loadMe() } }
+    LaunchedEffect(Unit) { runCatching { Repo.loadBooks() }; runCatching { Repo.loadMe() }; Repo.checkUpdate() }
     LaunchedEffect(ui.playing) { while (ui.playing) { ui.controller?.let { ui.position = it.currentPosition }; delay(500) } }
 
     fun go(s: Screen) { stack.clear(); stack.add(s) }
@@ -427,6 +427,7 @@ fun HomeScreen(ui: PlayerUi, onBook: (Int) -> Unit, onOpen: (LessonItem) -> Unit
     var query by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
         GreenHeader { BannerTitle(b.appTitle, "Дарсҳои забони арабӣ аз китобҳои гуногун", "Омӯзиш, фаҳмиш ва такмили дониши забони арабӣ.") }
+        UpdateCard()
         SearchField(query) { query = it }
         val q = query.trim().lowercase()
         if (q.isNotEmpty()) {
@@ -442,6 +443,28 @@ fun HomeScreen(ui: PlayerUi, onBook: (Int) -> Unit, onOpen: (LessonItem) -> Unit
                 BigButton("Рейтинг", modifier = Modifier.weight(1f), onClick = onRating)
             }
         }
+    }
+}
+
+/** Shows when a newer app version is on the server; the new APK installs over this one. */
+@Composable
+fun UpdateCard() {
+    val update by Repo.update.collectAsStateWithLifecycle()
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    if (update == null) return
+    Row(
+        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardC).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.SystemUpdate, null, tint = Green)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Версияи нав ҳаст", color = Ink, fontWeight = FontWeight.Bold)
+            Text("Зеркашӣ ва насб кунед. Пешрафти шумо нигоҳ дошта мешавад.", color = Muted, fontSize = 13.sp)
+        }
+        Spacer(Modifier.width(8.dp))
+        Button(onClick = { runCatching { uri.openUri(BuildConfig.SERVER_URL + "/download") } }, shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Green)) { Text("Навсозӣ", fontWeight = FontWeight.Bold) }
     }
 }
 

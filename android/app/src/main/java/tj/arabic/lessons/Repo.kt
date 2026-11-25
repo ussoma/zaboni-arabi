@@ -127,6 +127,15 @@ object Repo {
     /** lessonId -> latest listened % reported by the server */
     val listened = MutableStateFlow<Map<Int, Int>>(emptyMap())
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    /** name of a newer app version on the server, if there is one */
+    val update = MutableStateFlow<String?>(null)
+
+    suspend fun checkUpdate() {
+        runCatching {
+            val o = withContext(Dispatchers.IO) { request("GET", "/api/app-version") }
+            if (o.optInt("version_code") > BuildConfig.VERSION_CODE) update.value = o.optString("version_name")
+        }
+    }
 
     fun init(ctx: Context) {
         app = ctx.applicationContext

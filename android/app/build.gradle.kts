@@ -28,6 +28,14 @@ android {
     }
 
     signingConfigs {
+        // One fixed key for the test APK that is shared outside Google Play, so a new version
+        // installs over the old one (no uninstall, progress kept). Google Play uses its own key.
+        create("sideload") {
+            storeFile = rootProject.file("keys/sideload.jks")
+            storePassword = "***REMOVED***"
+            keyAlias = "sideload"
+            keyPassword = "***REMOVED***"
+        }
         if (keystore != null) {
             create("upload") {
                 storeFile = file(keystore)
@@ -39,6 +47,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("sideload")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

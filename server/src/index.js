@@ -747,6 +747,17 @@ export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+    // newest Android test APK and its version, uploaded to R2 by the GitHub build
+    if (path === "/download" || path === "/download/zaboni-arabi.apk") {
+      const obj = await env.AUDIO.get("app/zaboni-arabi.apk");
+      if (!obj) return new Response("Барнома ҳанӯз бор нашудааст", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+      return new Response(obj.body, { headers: { "content-type": "application/vnd.android.package-archive",
+        "content-disposition": 'attachment; filename="zaboni-arabi.apk"', "content-length": String(obj.size), "cache-control": "no-store" } });
+    }
+    if (path === "/api/app-version") {
+      const obj = await env.AUDIO.get("app/version.json");
+      return new Response(obj ? obj.body : '{"version_code":0}', { headers: { ...JSON_HEADERS, ...CORS, "cache-control": "no-store" } });
+    }
     if (path.startsWith("/api/") || path.startsWith("/audio/")) {
       return env.STORE.get(env.STORE.idFromName("main")).fetch(request);
     }
