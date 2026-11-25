@@ -41,7 +41,11 @@ data class LessonItem(
     val open: Boolean get() = state == "open"
 }
 
-data class Book(val id: Int, val title: String, val lessons: List<LessonItem>)
+data class PdfBook(val id: Int, val title: String, val book: String, val size: Long, val url: String) {
+    val fileName: String get() = url.substringAfterLast('/')
+}
+
+data class Book(val id: Int, val title: String, val lessons: List<LessonItem>, val pdf: PdfBook? = null)
 data class Books(val appTitle: String, val books: List<Book>) {
     val all: List<LessonItem> get() = books.flatMap { it.lessons }
 }
@@ -81,7 +85,9 @@ private fun parseUser(o: JSONObject) = User(o.getInt("id"), o.getString("usernam
 private fun parseBooks(o: JSONObject) = Books(
     o.optString("app_title", "Забони Арабӣ"),
     o.list("books").map { b ->
-        Book(b.getInt("id"), b.getString("title"), b.list("lessons").map { l ->
+        Book(b.getInt("id"), b.getString("title"), pdf = b.optJSONObject("pdf")?.let { p ->
+            PdfBook(p.getInt("id"), p.optString("title"), b.getString("title"), p.optLong("size"), p.getString("url"))
+        }, lessons = b.list("lessons").map { l ->
             LessonItem(
                 id = l.getInt("id"), title = l.getString("title"), description = l.optString("description"),
                 duration = l.optInt("duration"), audio = if (l.isNull("audio")) null else l.optString("audio"),
@@ -281,6 +287,58 @@ object Repo {
             val rest = JSONArray()
             for (i in sent until q.length()) rest.put(q.get(i))
             prefs.edit().putString("queue", rest.toString()).apply()
+        }
+    }
+
+    // ---------- PDF books ----------
+    val pdfs = MutableStateFlow<List<PdfBook>?>(null)
+    val pdfDownloads = MutableStateFlow<Map<Int, Float>>(emptyMap())
+    private fun pdfDir() = File(app.filesDir, "pdf").apply { mkdirs() }
+    fun pdfFile(p: PdfBook) = File(pdfDir(), p.fileName)
+    fun isPdfDownloaded(p: PdfBook) = pdfFile(p).let { it.exists() && it.length() > 0 }
+    suspend fun loadPdfs(): List<PdfBook> {
+        val o = call("GET", "/api/pdfs")
+        val list = o.list("pdfs").map { PdfBook(it.getInt("id"), it.optString("title"), it.optString("book"), it.optLong("size"), it.getString("url")) }
+        withContext(Dispatchers.IO) {
+            val keep = list.map { it.fileName }.toSet()
+            pdfDir().listFiles()?.forEach { f -> if (!f.name.endsWith(".part") && f.name !in keep) f.delete() }
+        }
+        pdfs.value = list
+        return list
+    }
+    fun downloadPdf(p: PdfBook, then: (() -> Unit)? = null) {
+        if (isPdfDownloaded(p)) { then?.invoke(); return }
+        if (pdfDownloads.value.containsKey(p.id)) return
+        pdfDownloads.update { it + (p.id to 0f) }
+        scope.launch {
+            val dest = pdfFile(p)
+            val part = File(dest.path + ".part")
+            try {
+                val conn = (URL(BuildConfig.SERVER_URL + p.url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15000; readTimeout = 30000
+                    token.value?.let { setRequestProperty("authorization", "Bearer $it") }
+                }
+                if (conn.responseCode != 200) throw IllegalStateException("HTTP ${conn.responseCode}")
+                val total = conn.contentLengthLong.takeIf { it > 0 } ?: p.size
+                conn.inputStream.use { input ->
+                    part.outputStream().use { out ->
+                        val buf = ByteArray(64 * 1024); var done = 0L; var last = 0L
+                        while (true) {
+                            val n = input.read(buf); if (n < 0) break
+                            out.write(buf, 0, n); done += n
+                            if (total > 0 && done - last > 200_000) { last = done; pdfDownloads.update { it + (p.id to (done.toFloat() / total).coerceIn(0f, 1f)) } }
+                        }
+                    }
+                }
+                if (!part.renameTo(dest)) throw IllegalStateException("rename")
+                filesVersion.update { it + 1 }
+                if (then != null) withContext(Dispatchers.Main) { then() }
+            } catch (e: Exception) {
+                part.delete()
+                messages.tryEmit("«${p.title}» зеркашӣ нашуд. Интернетро санҷед.")
+            } finally {
+                pdfDownloads.update { it - p.id }
+            }
         }
     }
 

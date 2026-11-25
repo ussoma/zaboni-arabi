@@ -106,6 +106,7 @@ export class Store extends DurableObject {
     if (!db && this.env.DATA) db = await this.env.DATA.get(KEY, "json"); // very old KV storage
     db = db || { app_title: APP_TITLE, version: 1, next_id: 1, chapters: [] };
     if ((db.schema || 1) < 2) { this.migrate(db); await this.ctx.storage.put(KEY, db); }
+    if (!db.pdfs) db.pdfs = [];
     return db;
   }
   async writeDb(db) {
@@ -139,6 +140,7 @@ export class Store extends DurableObject {
   adminShape(db) {
     return {
       app_title: db.app_title, version: db.version, registration_open: db.registration_open !== false,
+      pdfs: (db.pdfs || []).map((x) => ({ ...x, url: x.key ? `/pdf/${x.key}` : null })),
       chapters: db.chapters.map((c) => ({
         id: c.id, title: c.title,
         lessons: c.lessons.map((l) => ({
@@ -272,6 +274,7 @@ export class Store extends DurableObject {
     headers.set("etag", obj.httpEtag);
     headers.set("accept-ranges", "bytes");
     headers.set("cache-control", "private, max-age=86400");
+    if (key.endsWith(".pdf")) headers.set("content-type", "application/pdf");
     if (range && obj.range) {
       const offset = obj.range.offset ?? 0;
       const length = obj.range.length ?? obj.size - offset;
@@ -303,6 +306,14 @@ export class Store extends DurableObject {
           if (!lesson) return err("Ёфт нашуд", 404);
           if (this.lessonStates(db, u.id).get(lesson.id)?.state !== "open") return err("Ин дарс ҳанӯз қулф аст", 403);
         }
+        return await this.serveAudio(request, key);
+      }
+      if (path.startsWith("/pdf/")) {
+        const key = decodeURIComponent(path.slice(5));
+        if (!/^[\w.-]+$/.test(key)) return err("Нодуруст");
+        if (!(await this.isAdmin(request, false)) && !(await this.auth(request))) return err("Аввал ворид шавед", 401);
+        const db = await this.readDb();
+        if (!(db.pdfs || []).some((x) => x.key === key)) return err("Ёфт нашуд", 404);
         return await this.serveAudio(request, key);
       }
       if (path === "/api/content") return err("Барномаро нав кунед", 410);
@@ -438,10 +449,17 @@ export class Store extends DurableObject {
       const rows = board.map((r, i) => ({ rank: i + 1, id: r.id, name: r.name, avatar: r.avatar, points: r.points, completed: r.completed, active_days: r.active_days, me: r.id === u.id }));
       return json({ top: rows.slice(0, 100), me: rows.find((r) => r.me) || null, users: rows.length });
     }
+    if (path === "/api/pdfs" && method === "GET") {
+      const titles = new Map(db.chapters.map((c) => [c.id, c.title]));
+      return json({ pdfs: (db.pdfs || []).filter((x) => x.key).map((x) => ({
+        id: x.id, title: x.title, chapter_id: x.chapter_id || null, book: titles.get(x.chapter_id) || "", size: x.size || 0,
+        url: `/pdf/${x.key}`, updated_at: x.updated_at || 0 })) });
+    }
     if (path === "/api/books" && method === "GET") {
       const states = this.lessonStates(db, u.id);
       const books = db.chapters.map((c) => ({
         id: c.id, title: c.title,
+        pdf: (() => { const x = (db.pdfs || []).find((p) => p.chapter_id === c.id && p.key); return x ? { id: x.id, title: x.title, url: `/pdf/${x.key}`, size: x.size || 0 } : null; })(),
         lessons: c.lessons.filter((l) => states.has(l.id)).map((l) => {
           const s = states.get(l.id);
           const p = s.p;
@@ -721,6 +739,43 @@ export class Store extends DurableObject {
       return err("Формати нодуруст");
     }
 
+    // PDF books
+    if (path === "/api/admin/pdfs" && method === "POST") {
+      const b = await body();
+      const title = String(b.title || "").trim();
+      if (!title) return err("Номи китоб холӣ аст");
+      const id = db.next_id++;
+      db.pdfs.push({ id, title, chapter_id: Number(b.chapter_id) || null, key: null, size: 0, updated_at: now });
+      return done({ id });
+    }
+    if ((m = path.match(/^\/api\/admin\/pdfs\/(\d+)(\/file)?$/))) {
+      const x = db.pdfs.find((p) => p.id === Number(m[1]));
+      if (!x) return err("Китоб ёфт нашуд", 404);
+      if (m[2] && method === "PUT") {
+        const size = Number(request.headers.get("content-length") || 0);
+        if (!size) return err("Файл холӣ аст");
+        const key = `pdf-${x.id}-${Date.now().toString(36)}.pdf`;
+        await this.env.AUDIO.put(key, request.body, { httpMetadata: { contentType: "application/pdf" } });
+        const old = x.key;
+        Object.assign(x, { key, size, updated_at: now });
+        const res = await done();
+        if (old) await this.env.AUDIO.delete(old);
+        return res;
+      }
+      if (!m[2] && method === "PUT") {
+        const b = await body();
+        if (b.title !== undefined && String(b.title).trim()) x.title = String(b.title).trim();
+        if (b.chapter_id !== undefined) x.chapter_id = Number(b.chapter_id) || null;
+        x.updated_at = now;
+        return done();
+      }
+      if (!m[2] && method === "DELETE") {
+        if (x.key) await this.env.AUDIO.delete(x.key);
+        db.pdfs = db.pdfs.filter((p) => p !== x);
+        return done();
+      }
+    }
+
     // users, progress, rating
     if ((path === "/api/admin/users" || path === "/api/admin/leaderboard") && method === "GET") {
       const total = [...this.lessonStates(db, null).values()].filter((s) => s.state !== "closed").length;
@@ -779,7 +834,7 @@ export default {
       const obj = await env.AUDIO.get("app/version.json");
       return new Response(obj ? obj.body : '{"version_code":0}', { headers: { ...JSON_HEADERS, ...CORS, "cache-control": "no-store" } });
     }
-    if (path.startsWith("/api/") || path.startsWith("/audio/")) {
+    if (path.startsWith("/api/") || path.startsWith("/audio/") || path.startsWith("/pdf/")) {
       return env.STORE.get(env.STORE.idFromName("main")).fetch(request);
     }
     return env.ASSETS.fetch(request);

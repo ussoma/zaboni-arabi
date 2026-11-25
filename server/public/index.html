@@ -116,6 +116,7 @@
   </div>
   <nav class="tabs" id="tabs">
     <button class="tab on" data-tab="vList">📚 Китобҳо</button>
+    <button class="tab" data-tab="vPdfs">📄 Китобҳои PDF</button>
     <button class="tab" data-tab="vUsers">👥 Корбарон</button>
     <button class="tab" data-tab="vRating">🏆 Рейтинг</button>
     <button class="tab" data-tab="vSettings">⚙️ Танзимот</button>
@@ -189,6 +190,20 @@
         <button class="btn danger" id="btnDelLesson" style="flex:0 0 auto">Нест кардан</button>
         <button class="btn" id="btnSave">Нигоҳ доштан</button>
       </div>
+    </section>
+
+    <!-- pdf books -->
+    <section id="vPdfs" class="hide">
+      <div class="card">
+        <h3 style="margin:0 0 4px">Китоби PDF-и нав</h3>
+        <div class="hint">Корбарон онро дар бахши «Китобҳо» ва дар саҳифаи дарсҳои ҳамон китоб мекушоянд.</div>
+        <label class="f" for="pTitle">Номи китоб</label><input type="text" id="pTitle" placeholder="Масалан: Амсила (матни китоб)">
+        <label class="f" for="pBook">Ба кадом китоби дарсӣ тааллуқ дорад</label><select id="pBook"></select>
+        <input type="file" id="pFile" accept="application/pdf,.pdf" hidden>
+        <div class="prog hide" id="pProg"><i></i></div>
+        <button class="btn" id="btnAddPdf" style="margin-top:14px;width:100%">Интихоби PDF ва бор кардан</button>
+      </div>
+      <div id="pList"></div>
     </section>
 
     <!-- users -->
@@ -271,7 +286,7 @@ function ask({ title, text = "", input = null, ok = "Хуб", danger = false }) 
 
 /* auth */
 function show(v) { ["vLogin", "vApp"].forEach((x) => $(x).classList.toggle("hide", x !== v)); }
-const VIEWS = ["vList", "vEdit", "vUsers", "vUser", "vRating", "vSettings"];
+const VIEWS = ["vList", "vEdit", "vPdfs", "vUsers", "vUser", "vRating", "vSettings"];
 function view(v) {
   VIEWS.forEach((x) => $(x).classList.toggle("hide", x !== v));
   const tab = v === "vEdit" ? "vList" : v === "vUser" ? "vUsers" : v;
@@ -282,6 +297,7 @@ $("tabs").onclick = async (e) => {
   const b = e.target.closest(".tab"); if (!b) return;
   try {
     if (b.dataset.tab === "vList") { await load(); renderList(); }
+    if (b.dataset.tab === "vPdfs") { await load(); renderPdfs(); view("vPdfs"); }
     if (b.dataset.tab === "vUsers") { await loadUsers(); renderUsers(); view("vUsers"); }
     if (b.dataset.tab === "vRating") { await loadUsers(); renderRating(); view("vRating"); }
     if (b.dataset.tab === "vSettings") { await load(); $("sTitle").value = DATA.app_title || ""; $("sReg").checked = DATA.registration_open !== false; view("vSettings"); }
@@ -379,6 +395,56 @@ $("chapters").onclick = async (e) => {
 /* settings */
 $("btnSaveSettings").onclick = async () => {
   try { await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ app_title: $("sTitle").value, registration_open: $("sReg").checked }) }); await load(); toast("Нигоҳ дошта шуд ✓"); } catch (e) { toast(e.message, true); }
+};
+
+/* pdf books */
+function bookOptions(sel) { return `<option value="">— ҳеҷ —</option>` + DATA.chapters.map((c) => `<option value="${c.id}" ${c.id === sel ? "selected" : ""}>${esc(c.title)}</option>`).join(""); }
+function renderPdfs() {
+  $("pBook").innerHTML = bookOptions(null);
+  const list = DATA.pdfs || [];
+  $("pList").innerHTML = list.length ? list.map((x) => `<div class="card"><div class="row"><div class="lnum">📄</div><div class="grow"><b>${esc(x.title)}</b>
+      <div class="tags"><span class="tag">${esc((DATA.chapters.find((c) => c.id === x.chapter_id) || {}).title || "Бе китоби дарсӣ")}</span>${x.url ? `<span class="tag ok">${fmtMB(x.size)}</span>` : `<span class="tag warn">Файл нест</span>`}</div></div></div>
+      <div class="row" style="margin-top:10px">
+        ${x.url ? `<button class="btn sec" data-popen="${x.id}">Кушодан</button>` : ""}
+        <button class="btn sec" data-pfile="${x.id}">${x.url ? "Иваз кардани файл" : "Бор кардани файл"}</button>
+        <select data-pbook="${x.id}" style="width:auto;flex:1">${bookOptions(x.chapter_id)}</select>
+        <button class="icon" data-pren="${x.id}" title="Иваз кардани ном">✎</button><button class="icon" data-pdel="${x.id}" title="Нест кардан">🗑</button>
+      </div></div>`).join("") : `<div class="card empty">Ҳоло китоби PDF нест</div>`;
+}
+let pdfTarget = null;
+function uploadPdf(id, file) {
+  const bar = $("pProg"); bar.classList.remove("hide"); bar.firstElementChild.style.width = "0"; window.scrollTo(0, 0);
+  return new Promise((res, rej) => {
+    const x = new XMLHttpRequest();
+    x.open("PUT", `/api/admin/pdfs/${id}/file`); x.setRequestHeader("content-type", "application/pdf"); x.setRequestHeader("x-admin-key", KEY);
+    x.upload.onprogress = (ev) => ev.lengthComputable && (bar.firstElementChild.style.width = (ev.loaded / ev.total * 100) + "%");
+    x.onload = () => { bar.classList.add("hide"); let d = {}; try { d = JSON.parse(x.responseText); } catch {} if (x.status < 300) { DATA = d.content; res(); } else rej(new Error(d.error || "Хато " + x.status)); };
+    x.onerror = () => { bar.classList.add("hide"); rej(new Error("Пайвастшавӣ қатъ шуд")); };
+    x.send(file);
+  });
+}
+$("btnAddPdf").onclick = () => { if (!$("pTitle").value.trim()) return toast("Номи китобро нависед", true); pdfTarget = "new"; $("pFile").click(); };
+$("pFile").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  if (f.size > 95 * 1048576) return toast("Файл аз 95 МБ калон аст. Онро фишурда кунед.", true);
+  try {
+    let id = pdfTarget;
+    if (id === "new") { const r = await api("/api/admin/pdfs", { method: "POST", body: JSON.stringify({ title: $("pTitle").value.trim(), chapter_id: +$("pBook").value || null }) }); id = r.id; $("pTitle").value = ""; }
+    toast("Бор шуда истодааст…"); await uploadPdf(id, f); renderPdfs(); toast("PDF бор шуд ✓");
+  } catch (er) { toast(er.message, true); renderPdfs(); }
+};
+$("pList").onclick = async (e) => {
+  const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+  try {
+    if (d.pfile) { pdfTarget = +d.pfile; $("pFile").click(); }
+    if (d.popen) { const x = DATA.pdfs.find((p) => p.id == d.popen); const r = await fetch(x.url, { headers: { "x-admin-key": KEY } }); window.open(URL.createObjectURL(await r.blob()), "_blank"); }
+    if (d.pren) { const x = DATA.pdfs.find((p) => p.id == d.pren); const t = await ask({ title: "Номи китоб", input: x.title, ok: "Нигоҳ доштан" }); if (!t) return; await api(`/api/admin/pdfs/${x.id}`, { method: "PUT", body: JSON.stringify({ title: t }) }); renderPdfs(); }
+    if (d.pdel) { const x = DATA.pdfs.find((p) => p.id == d.pdel); if (!(await ask({ title: `«${x.title}» нест карда шавад?`, ok: "Нест кардан", danger: true }))) return; await api(`/api/admin/pdfs/${x.id}`, { method: "DELETE" }); renderPdfs(); toast("Нест шуд"); }
+  } catch (er) { toast(er.message, true); }
+};
+$("pList").onchange = async (e) => {
+  const s = e.target.closest("[data-pbook]"); if (!s) return;
+  try { await api(`/api/admin/pdfs/${s.dataset.pbook}`, { method: "PUT", body: JSON.stringify({ chapter_id: +s.value || null }) }); renderPdfs(); toast("Нигоҳ дошта шуд ✓"); } catch (er) { toast(er.message, true); }
 };
 
 /* users & rating */

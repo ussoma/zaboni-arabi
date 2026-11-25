@@ -173,6 +173,7 @@ sealed interface Screen {
     data class Book(val id: Int) : Screen
     data class Lesson(val id: Int) : Screen
     data object Tests : Screen
+    data class Pdf(val id: Int) : Screen
     data object Rating : Screen
     data object Profile : Screen
 }
@@ -326,9 +327,14 @@ fun MainScreens(ui: PlayerUi) {
         Box(Modifier.weight(1f)) {
             when (val s = screen) {
                 Screen.Home -> HomeScreen(ui, onBook = { push(Screen.Book(it)) }, onOpen = ::openLesson, onTests = { go(Screen.Tests) }, onRating = { go(Screen.Rating) })
-                Screen.Books -> BooksScreen { push(Screen.Book(it)) }
-                is Screen.Book -> BookScreen(s.id, ui, onBack = ::back, onOpen = ::openLesson)
-                is Screen.Lesson -> LessonScreen(s.id, ui, onBack = { back(); refresh() }, onOpen = { id -> stack[stack.lastIndex] = Screen.Lesson(id) })
+                Screen.Books -> PdfListScreen { p -> openPdf(p) { push(Screen.Pdf(it.id)) } }
+                is Screen.Pdf -> {
+                    val p = Repo.pdfs.value?.firstOrNull { it.id == s.id } ?: Repo.books.value?.books?.mapNotNull { it.pdf }?.firstOrNull { it.id == s.id }
+                    if (p != null) PdfViewerScreen(p, onBack = ::back) else LaunchedEffect(Unit) { back() }
+                }
+                is Screen.Book -> BookScreen(s.id, ui, onBack = ::back, onOpen = ::openLesson, onPdf = { p -> openPdf(p) { push(Screen.Pdf(it.id)) } })
+                is Screen.Lesson -> LessonScreen(s.id, ui, onBack = { back(); refresh() }, onOpen = { id -> stack[stack.lastIndex] = Screen.Lesson(id) },
+                    onPdf = { p -> openPdf(p) { push(Screen.Pdf(it.id)) } })
                 Screen.Tests -> TestsScreen(::openLesson)
                 Screen.Rating -> RatingScreen()
                 Screen.Profile -> ProfileScreen()
@@ -342,7 +348,7 @@ fun MainScreens(ui: PlayerUi) {
 @Composable
 fun BottomNav(root: Screen, screen: Screen, go: (Screen) -> Unit) {
     val tab = when {
-        screen is Screen.Book || screen is Screen.Lesson -> if (root == Screen.Tests) Screen.Tests else if (root == Screen.Home) Screen.Home else Screen.Books
+        screen is Screen.Book || screen is Screen.Lesson || screen is Screen.Pdf -> root
         else -> screen
     }
     Column(Modifier.fillMaxWidth().background(Bg).navigationBarsPadding()) {
@@ -482,7 +488,7 @@ fun BooksScreen(onBook: (Int) -> Unit) {
 }
 
 @Composable
-fun BookScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (LessonItem) -> Unit) {
+fun BookScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (LessonItem) -> Unit, onPdf: (PdfBook) -> Unit) {
     val b = NeedBooks() ?: return
     val downloads by Repo.downloads.collectAsStateWithLifecycle()
     val filesVersion by Repo.filesVersion.collectAsStateWithLifecycle()
@@ -495,6 +501,7 @@ fun BookScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (LessonItem) -
                     Spacer(Modifier.height(14.dp))
                     BannerTitle(book.title, "${book.lessons.count { it.passed }} аз ${book.lessons.size} дарс тамом шуд")
                 }
+                book.pdf?.let { PdfButton(it, onPdf) }
                 Spacer(Modifier.height(6.dp))
             }
             if (book.lessons.isEmpty()) item { Card { Text("Дар ин китоб дарсҳо ба зудӣ илова мешаванд.", color = Muted) } }
@@ -595,7 +602,7 @@ fun LessonRow(l: LessonItem, number: Int, downloaded: Boolean, progress: Float?,
 
 // ---------- lesson: listen → material → test ----------
 @Composable
-fun LessonScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (Int) -> Unit) {
+fun LessonScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (Int) -> Unit, onPdf: (PdfBook) -> Unit) {
     BackHandler(onBack = onBack)
     val scope = rememberCoroutineScope()
     var detail by remember(id) { mutableStateOf<LessonDetail?>(null) }
@@ -637,6 +644,7 @@ fun LessonScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (Int) -> Uni
             return@Column
         }
         val listenedPct = maxOf(d.listened, liveListened ?: 0)
+        books?.books?.firstOrNull { bk -> bk.lessons.any { it.id == id } }?.pdf?.let { PdfButton(it, onPdf) }
 
         // 1. listen
         key(filesVersion) {
