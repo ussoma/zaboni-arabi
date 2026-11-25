@@ -132,6 +132,11 @@
   .fa{color:#B8860B;font-weight:700}
   .pron{margin-top:4px;font-size:13px;color:var(--ink);line-height:1.5}
   .pron .arx{font-size:16px;color:#B8860B}
+  .sgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 16px}
+  .sbtn{border:2px solid var(--green);background:#fff;color:var(--green);border-radius:14px;padding:8px 4px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+  .sbtn b{font-size:13px}
+  .sbtn .arx{font-size:15px}
+  .sbtn.on{background:var(--green);color:#fff}
   .vtab{flex:1;border:2px solid var(--green);background:#fff;color:var(--green);font:inherit;font-weight:700;border-radius:14px;padding:12px;cursor:pointer}
   .vtab.on{background:var(--green);color:#fff}
   .vtab:disabled{opacity:.4}
@@ -644,25 +649,37 @@ let VBACK = null, VDATA = null, VOICE = "m";
 async function showVerb(id) {
   try {
     if (!$("vVerb").classList.contains("hide")) VBACK = { title: $("vTitle").textContent, sub: $("vSub").textContent, body: $("vBody").innerHTML };
-    VDATA = await api("/api/verbs/" + id); VOICE = "m"; renderVerb(); view("vVerb"); scrollTo(0, 0);
+    VDATA = await api("/api/verbs/" + id); VOICE = "m"; VSEC = "madi"; renderVerb(); view("vVerb"); scrollTo(0, 0);
   } catch (er) { toast(er.message); }
 }
+let VSEC = "madi";
 function renderVerb() {
   const d = VDATA, v = d.verb;
-  $("vTitle").textContent = v.madi + " " + v.mudari; $("vSub").textContent = `${v.masdar_tj} · ${v.bab_name} (${d.pattern}) · ${v.group}${v.lazim ? " · лозим" : " · мутаъаддӣ"}`;
+  $("vTitle").textContent = v.madi + " " + v.mudari;
+  $("vSub").textContent = `${d.masdar ? d.masdar + " — " : ""}${v.masdar_tj} · ${v.bab_name} (${d.pattern}) · ${v.group}${d.kind ? " · " + d.kind : ""}${v.lazim ? " · лозим" : " · мутаъаддӣ"}`;
   const arCell = (r) => r.stem !== undefined ? `${esc(r.stem)}<span class="fa">${esc(r.end)}</span>` : esc(r.ar);
   const pron = (r) => r.pron ? `<div class="pron"><span class="arx">${esc(r.pron.ar)}</span> · ${esc(r.pron.tj)}<br><span class="arx">${esc(r.pron.gram)}</span></div>` : "";
   const tr = (r) => `<tr><td style="color:var(--muted);font-size:13px;padding:8px 10px">${esc(r.label)}${pron(r)}</td><td class="arx" dir="rtl" style="font-size:22px;padding:8px 10px;color:var(--ink);white-space:nowrap">${arCell(r)}</td><td style="font-size:14px;padding:8px 10px">${esc(r.tj)}</td></tr>`;
   const table = (t, rows) => `<div class="section">${esc(t)}</div><div style="margin:0 16px;background:var(--card);border-radius:16px;overflow-x:auto"><table style="border-collapse:collapse;width:100%">${rows.map(tr).join("")}</table></div>`;
   let h = table("Сарфи сағир (12 сийға)", d.saghir);
-  const hasJ = d.tables.some((t) => t.voice === "j");
-  if (d.tables.length) h += `<div style="display:flex;gap:8px;margin:18px 16px 0"><button class="vtab ${VOICE === "m" ? "on" : ""}" data-voice="m">Маълум</button>
-    <button class="vtab ${VOICE === "j" ? "on" : ""}" data-voice="j" ${hasJ ? "" : "disabled"}>Маҷҳул</button></div>`;
-  d.tables.filter((t) => t.voice === VOICE).forEach((t) => (h += table(t.title, t.rows)));
-  if (d.note) h += `<div class="note">${esc(d.note)}</div>`;
+  const secs = d.sections || [];
+  if (secs.length) {
+    if (!secs.some((x) => x.key === VSEC)) VSEC = secs[0].key;
+    h += `<div class="section">12 сийға: якеро интихоб кунед</div><div class="sgrid">` + secs.map((x) => `<button class="sbtn ${x.key === VSEC ? "on" : ""}" data-sec="${x.key}"><b>${x.n}. ${esc(x.name)}</b><span class="arx">${esc(x.ar)}</span></button>`).join("") + `</div>`;
+    const x = secs.find((y) => y.key === VSEC);
+    h += `<div class="note"><b>${x.n}. ${esc(x.name)}</b> (<span class="arx">${esc(x.ar)}</span>) — ${esc(x.desc)}</div>`;
+    if (x.j) h += `<div style="display:flex;gap:8px;margin:14px 16px 0"><button class="vtab ${VOICE === "m" ? "on" : ""}" data-voice="m">Маълум · <span class="arx">مَعْلُوم</span></button>
+      <button class="vtab ${VOICE === "j" ? "on" : ""}" data-voice="j">Маҷҳул · <span class="arx">مَجْهُول</span></button></div>`;
+    const t = VOICE === "j" && x.j ? x.j : x.m;
+    if (t) h += table(t.title, t.rows);
+    if (x.note) h += `<div class="note">${esc(x.note)}</div>`;
+  } else {
+    d.tables.filter((t) => t.voice === VOICE).forEach((t) => (h += table(t.title, t.rows)));
+    if (d.note) h += `<div class="note">${esc(d.note)}</div>`;
+  }
   $("vBody").innerHTML = h + `<div style="height:20px"></div>`;
 }
-$("vBody").onclick = (e) => { const b = e.target.closest("[data-voice]"); if (b && !b.disabled) { VOICE = b.dataset.voice; renderVerb(); return; } const v = e.target.closest("[data-verb]"); if (v) showVerb(+v.dataset.verb); };
+$("vBody").onclick = (e) => { const sb = e.target.closest("[data-sec]"); if (sb) { VSEC = sb.dataset.sec; VOICE = "m"; renderVerb(); sb.scrollIntoView && document.querySelector(".sgrid").scrollIntoView({ block: "start" }); return; } const b = e.target.closest("[data-voice]"); if (b && !b.disabled) { VOICE = b.dataset.voice; renderVerb(); return; } const v = e.target.closest("[data-verb]"); if (v) showVerb(+v.dataset.verb); };
 $("vRes").onclick = (e) => { const v = e.target.closest("[data-verb]"); if (v) { VBACK = null; showVerb(+v.dataset.verb); } };
 $("vBack").onclick = () => { if (VBACK && VDATA) { $("vTitle").textContent = VBACK.title; $("vSub").textContent = VBACK.sub; $("vBody").innerHTML = VBACK.body; VBACK = null; VDATA = null; } else { VDATA = null; view("vTests"); } };
 

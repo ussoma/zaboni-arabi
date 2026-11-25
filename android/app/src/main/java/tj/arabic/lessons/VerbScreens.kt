@@ -123,6 +123,7 @@ fun VerbScreen(id: Int, onBack: () -> Unit) {
     var d by remember { mutableStateOf<VerbDetail?>(null) }
     var err by remember { mutableStateOf<String?>(null) }
     var voice by rememberSaveable { mutableStateOf("m") }
+    var sec by rememberSaveable { mutableStateOf("madi") }
     LaunchedEffect(id) { try { d = Repo.verb(id) } catch (e: Exception) { err = e.message } }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
         val v = d
@@ -131,17 +132,49 @@ fun VerbScreen(id: Int, onBack: () -> Unit) {
             err?.let { Card { Text(it, color = Muted) } } ?: Box(Modifier.fillMaxWidth().padding(30.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Green) }
             return@Column
         }
-        Header("${v.verb.madi} ${v.verb.mudari}", "${v.verb.masdarTj} · ${v.verb.babName} (${v.pattern}) · ${v.verb.group} · " + if (v.verb.lazim) "лозим" else "мутаъаддӣ", onBack)
+        Header("${v.verb.madi} ${v.verb.mudari}", (if (v.masdar.isNotEmpty()) v.masdar + " — " else "") + "${v.verb.masdarTj} · ${v.verb.babName} (${v.pattern}) · ${v.verb.group}" +
+            (if (v.kind.isNotEmpty()) " · " + v.kind else "") + " · " + if (v.verb.lazim) "лозим" else "мутаъаддӣ", onBack)
         VerbTableView("Сарфи сағир (12 сийға)", v.saghir)
-        if (v.tables.isNotEmpty()) {
-            val hasJ = v.tables.any { it.voice == "j" }
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                VoiceTab("Маълум", voice == "m", true, Modifier.weight(1f)) { voice = "m" }
-                VoiceTab("Маҷҳул", voice == "j", hasJ, Modifier.weight(1f)) { voice = "j" }
+        if (v.sections.isNotEmpty()) {
+            val cur = v.sections.firstOrNull { it.key == sec } ?: v.sections[0]
+            Text("12 сийға: якеро интихоб кунед", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 6.dp))
+            v.sections.chunked(3).forEach { line ->
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    line.forEach { x -> SectionBtn(x, x.key == cur.key, Modifier.weight(1f)) { sec = x.key; voice = "m" } }
+                    repeat(3 - line.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
-            v.tables.filter { it.voice == voice }.forEach { VerbTableView(it.title, it.rows) }
+            Card { Text("${cur.n}. ${cur.name} (${cur.ar}) — ${cur.desc}", color = Muted) }
+            if (cur.j != null) Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                VoiceTab("Маълум · مَعْلُوم", voice == "m", true, Modifier.weight(1f)) { voice = "m" }
+                VoiceTab("Маҷҳул · مَجْهُول", voice == "j", true, Modifier.weight(1f)) { voice = "j" }
+            }
+            val t = if (voice == "j" && cur.j != null) cur.j else cur.m
+            if (t != null) VerbTableView(t.title, t.rows)
+            if (cur.note.isNotEmpty()) Card { Text(cur.note, color = Muted) }
+        } else {
+            if (v.tables.isNotEmpty()) {
+                val hasJ = v.tables.any { it.voice == "j" }
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    VoiceTab("Маълум", voice == "m", true, Modifier.weight(1f)) { voice = "m" }
+                    VoiceTab("Маҷҳул", voice == "j", hasJ, Modifier.weight(1f)) { voice = "j" }
+                }
+                v.tables.filter { it.voice == voice }.forEach { VerbTableView(it.title, it.rows) }
+            }
+            if (v.note.isNotEmpty()) Card { Text(v.note, color = Muted) }
         }
-        if (v.note.isNotEmpty()) Card { Text(v.note, color = Muted) }
+    }
+}
+
+@Composable
+private fun SectionBtn(x: VerbSection, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(14.dp)).background(if (on) Green else Color.White)
+            .border(2.dp, Green, RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("${x.n}. ${x.name}", color = if (on) Color.White else Green, fontWeight = FontWeight.Bold, fontSize = 12.sp, textAlign = TextAlign.Center)
+        Text(x.ar, color = if (on) Color.White else Green, fontSize = 15.sp, style = ArStyle, textAlign = TextAlign.Center)
     }
 }
 

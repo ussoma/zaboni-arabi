@@ -48,7 +48,9 @@ data class VerbItem(val id: Int, val madi: String, val mudari: String, val masda
 data class VerbRow(val label: String, val ar: String, val tj: String, val stem: String? = null, val end: String? = null,
     val pronAr: String? = null, val pronTj: String? = null, val pronGram: String? = null)
 data class VerbTable(val title: String, val voice: String, val rows: List<VerbRow>)
-data class VerbDetail(val verb: VerbItem, val pattern: String, val saghir: List<VerbRow>, val tables: List<VerbTable>, val note: String)
+data class VerbSection(val key: String, val n: Int, val name: String, val ar: String, val desc: String, val m: VerbTable?, val j: VerbTable?, val note: String)
+data class VerbDetail(val verb: VerbItem, val pattern: String, val saghir: List<VerbRow>, val tables: List<VerbTable>, val note: String,
+    val sections: List<VerbSection> = emptyList(), val kind: String = "", val masdar: String = "")
 
 data class DrillSet(val id: String, val title: String, val book: String, val rule: String, val generated: Boolean, val count: Int = 0)
 data class DrillQ(val text: String, val options: List<String>, val correct: Int, val explanation: String)
@@ -383,7 +385,11 @@ object Repo {
     suspend fun verb(id: Int): VerbDetail {
         val o = call("GET", "/api/verbs/$id")
         return VerbDetail(verbOf(o.getJSONObject("verb")), o.optString("pattern"), rowsOf(o, "saghir"),
-            o.list("tables").map { VerbTable(it.optString("title"), it.optString("voice"), rowsOf(it, "rows")) }, o.optString("note"))
+            o.list("tables").map { VerbTable(it.optString("title"), it.optString("voice"), rowsOf(it, "rows")) }, o.optString("note"),
+            o.list("sections").map { x ->
+                fun tab(k: String, voice: String) = x.optJSONObject(k)?.let { VerbTable(it.optString("title"), voice, rowsOf(it, "rows")) }
+                VerbSection(x.optString("key"), x.optInt("n"), x.optString("name"), x.optString("ar"), x.optString("desc"), tab("m", "m"), tab("j", "j"), x.optString("note"))
+            }, o.optString("kind"), o.optString("masdar"))
     }
 
     // ---------- drills ----------
