@@ -89,7 +89,7 @@ const EXT2 = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov
   "text/plain": "txt", "application/msword": "doc", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx", "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
   "application/zip": "zip", "application/epub+zip": "epub" };
 
-const EXT = { "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/aac": "aac", "audio/ogg": "ogg", "audio/wav": "wav", "audio/x-wav": "wav", "audio/webm": "webm" };
+const EXT = { "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/aac": "aac", "audio/ogg": "ogg", "audio/wav": "wav", "audio/x-wav": "wav", "audio/webm": "webm", "audio/flac": "flac", "audio/x-flac": "flac", "audio/opus": "opus", "audio/amr": "amr", "audio/3gpp": "3gp" };
 
 export class Store extends DurableObject {
   constructor(ctx, env) {
@@ -770,7 +770,9 @@ export class Store extends DurableObject {
       const size = Number(request.headers.get("content-length") || 0);
       if (!size) return err("Файл холӣ аст");
       const audioType = type === "video/mp4" ? "audio/mp4" : type;
-      const key = `lesson-${id}-${Date.now().toString(36)}.${EXT[audioType] || "mp3"}`;
+      // the file is stored byte for byte as uploaded: no conversion, no re-encoding; the extension follows the real type
+      const nameExt = (decodeURIComponent(request.headers.get("x-name") || "").match(/\.([a-z0-9]{2,5})$/i)?.[1] || "").toLowerCase();
+      const key = `lesson-${id}-${Date.now().toString(36)}.${EXT[audioType] || nameExt || "bin"}`;
       await this.env.AUDIO.put(key, request.body, { httpMetadata: { contentType: audioType } });
       const old = f.lesson.audio_key;
       const oldDur = f.lesson.duration;

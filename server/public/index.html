@@ -199,7 +199,7 @@
           <audio id="audioPrev" controls preload="none" class="hide"></audio>
           <button class="btn ghost hide" id="btnListen" style="margin-top:6px">▶ Гӯш кардан</button>
           <div class="prog hide" id="upProg"><i></i></div>
-          <input type="file" id="audioFile" accept="audio/*,.mp3,.m4a,.aac,.ogg,.wav" hidden>
+          <input type="file" id="audioFile" accept="audio/*,.mp3,.m4a,.aac,.ogg,.wav,.flac,.opus" hidden>
           <button class="btn sec" id="btnAudio" style="margin-top:12px">Интихоби файли аудио</button>
           <div class="hint">MP3, M4A, WAV, OGG, AAC. То 95 МБ. Файл фавран ба сервер бор мешавад.</div>
         </div>
@@ -951,7 +951,9 @@ $("btnListen").onclick = async () => {
 $("audioFile").onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   const dur = await probeDuration(f);
-  const type = f.type || (/\.m4a$/i.test(f.name) ? "audio/mp4" : "audio/mpeg");
+  const type = f.type || guessType(f.name);
+  if (!/^audio\/|^video\/mp4$/.test(type)) { toast("Ин файли аудио нест: " + f.name, true); return; }
+  if (f.size > 95 * 1048576) { toast(`Файл аз 95 МБ калон аст (${fmtMB(f.size)})`, true); return; }
   const bar = $("upProg"), btn = $("btnAudio");
   bar.classList.remove("hide"); bar.firstElementChild.style.width = "0"; btn.disabled = true;
   $("audioInfo").textContent = `Бор шуда истодааст: ${f.name} (${fmtMB(f.size)})`;
@@ -959,7 +961,7 @@ $("audioFile").onchange = async (e) => {
     await new Promise((res, rej) => {
       const x = new XMLHttpRequest();
       x.open("PUT", `/api/admin/lessons/${editing.id}/audio`);
-      x.setRequestHeader("content-type", type); x.setRequestHeader("x-admin-key", KEY); x.setRequestHeader("x-duration", String(Math.round(dur)));
+      x.setRequestHeader("content-type", type); x.setRequestHeader("x-admin-key", KEY); x.setRequestHeader("x-duration", String(Math.round(dur))); x.setRequestHeader("x-name", encodeURIComponent(f.name));
       x.upload.onprogress = (ev) => ev.lengthComputable && (bar.firstElementChild.style.width = (ev.loaded / ev.total * 100) + "%");
       x.onload = () => { let d = {}; try { d = JSON.parse(x.responseText); } catch {} if (x.status < 300) { if (d.content) { DATA = d.content; fresh = true; } res(d); } else rej(new Error(d.error || "Хато " + x.status)); };
       x.onerror = () => rej(new Error("Пайвастшавӣ қатъ шуд"));

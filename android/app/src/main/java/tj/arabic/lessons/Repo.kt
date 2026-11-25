@@ -425,6 +425,8 @@ object Repo {
                             }
                         }
                     }
+                    // a cut-off download would play with gaps or end early: keep only complete files
+                    if (total > 0 && part.length() != total) throw IllegalStateException("incomplete ${part.length()}/$total")
                     if (!part.renameTo(dest)) throw IllegalStateException("rename")
                 }
                 filesVersion.update { it + 1 }
