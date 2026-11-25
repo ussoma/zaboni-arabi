@@ -12,9 +12,9 @@ const V = { a, u, i };
 export const ABWAB = [
   { n: 1, name: "Боби نَصَرَ", group: "Сулосии муҷаррад", pattern: "فَعَلَ يَفْعُلُ" },
   { n: 2, name: "Боби ضَرَبَ", group: "Сулосии муҷаррад", pattern: "فَعَلَ يَفْعِلُ" },
-  { n: 3, name: "Боби سَمِعَ", group: "Сулосии муҷаррад", pattern: "فَعِلَ يَفْعَلُ" },
+  { n: 3, name: "Боби عَلِمَ (سَمِعَ)", group: "Сулосии муҷаррад", pattern: "فَعِلَ يَفْعَلُ" },
   { n: 4, name: "Боби فَتَحَ", group: "Сулосии муҷаррад", pattern: "فَعَلَ يَفْعَلُ" },
-  { n: 5, name: "Боби كَرُمَ", group: "Сулосии муҷаррад", pattern: "فَعُلَ يَفْعُلُ" },
+  { n: 5, name: "Боби حَسُنَ (كَرُمَ)", group: "Сулосии муҷаррад", pattern: "فَعُلَ يَفْعُلُ" },
   { n: 6, name: "Боби حَسِبَ", group: "Сулосии муҷаррад", pattern: "فَعِلَ يَفْعِلُ" },
   { n: 7, name: "Боби إِفْعَال", group: "Сулосии мазид", pattern: "أَفْعَلَ يُفْعِلُ إِفْعَالًا" },
   { n: 8, name: "Боби تَفْعِيل", group: "Сулосии мазид", pattern: "فَعَّلَ يُفَعِّلُ تَفْعِيلًا" },
@@ -224,9 +224,12 @@ function verbInfo(v) {
   return { bab, st, madi, mud, masdar };
 }
 
+// Numbering as in the book «Бидон»: 3 = فَتَحَ, 4 = عَلِمَ, 10 = اِنْفِعَال, 11 = اِفْتِعَال (internally 3↔4 and 10↔11 are swapped)
+const SWAP = { 3: 4, 4: 3, 10: 11, 11: 10 };
+const disp = (n) => SWAP[n] || n;
 export function summary(v) {
   const { bab, madi, mud, masdar } = verbInfo(v);
-  return { id: v.id, madi, mudari: mud, masdar, meaning: v.p, masdar_tj: tjMasdar(v.p), bab: bab.n, bab_name: bab.name, group: bab.group, lazim: !!v.lz };
+  return { id: v.id, madi, mudari: mud, masdar, meaning: v.p, masdar_tj: tjMasdar(v.p), bab: disp(bab.n), bab_name: bab.name, group: bab.group, lazim: !!v.lz };
 }
 
 export function detail(id) {
@@ -298,7 +301,10 @@ export function search(q) {
     } else if (x.tj.includes(t)) score = x.tj.startsWith(t) ? 60 : 30;
     if (score) out.push([score, x.v]);
   }
-  return out.sort((p, q2) => q2[0] - p[0] || p[1].b - q2[1].b).slice(0, 40).map(([, v]) => summary(v));
+  return out.sort((p, q2) => q2[0] - p[0] || disp(p[1].b) - disp(q2[1].b)).slice(0, 40).map(([, v]) => summary(v));
 }
-export function byBab(n) { return VERBS.filter((v) => v.b === n).map(summary); }
-export function ababList() { return ABWAB.map((b) => ({ ...b, count: VERBS.filter((v) => v.b === b.n).length })); }
+export function babInfo(n) { const b = ABWAB[disp(n) - 1]; return b ? { ...b, n } : null; }
+export function byBab(n) { return VERBS.filter((v) => v.b === disp(n)).map(summary); }
+export function ababList() {
+  return ABWAB.map((b) => ({ ...b, n: disp(b.n), count: VERBS.filter((v) => v.b === b.n).length })).sort((x, y) => x.n - y.n);
+}

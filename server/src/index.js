@@ -974,7 +974,7 @@ export default {
       const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { ...JSON_HEADERS, ...CORS, "cache-control": "public, max-age=300" } });
       let m;
       if (path === "/api/abwab") return J({ abwab: Verbs.ababList() });
-      if ((m = path.match(/^\/api\/abwab\/(\d+)$/))) return J({ bab: Verbs.ABWAB[+m[1] - 1] || null, verbs: Verbs.byBab(+m[1]) });
+      if ((m = path.match(/^\/api\/abwab\/(\d+)$/))) return J({ bab: Verbs.babInfo(+m[1]), verbs: Verbs.byBab(+m[1]) });
       if (path === "/api/verbs") return J({ verbs: Verbs.search(url.searchParams.get("q") || "") });
       if ((m = path.match(/^\/api\/verbs\/(\d+)$/))) { const d = Verbs.detail(+m[1]); return d ? J(d) : J({ error: "Феъл ёфт нашуд" }, 404); }
     }
