@@ -57,13 +57,14 @@ const NEG = [ // [form, type, meaning]
   ["لَمْ يَضْرِبْ", "Ҷаҳд (инкори мозӣ)", "назадааст вай мард"], ["لَا يَضْرِبُ", "Нафй (инкори оянда)", "намезанад вай мард"],
   ["اِضْرِبْ", "Амр", "бизан, эй мард"], ["لَا تَضْرِبْ", "Наҳй (манъ)", "мазан, эй мард"], ["لِيَضْرِبْ", "Амр (бо лом)", "бояд вай бизанад"],
   ["لَمْ يَكْتُبُوا", "Ҷаҳд (инкори мозӣ)", "нанавиштаанд онҳо"], ["لَا يَكْتُبُونَ", "Нафй (инкори оянда)", "наменависанд онҳо"],
-  ["اُكْتُبُوا", "Амр", "нависед, эй мардон"], ["لَا تَكْتُبُوا", "Наҳй (манъ)", "нанависед, эй мардон"],
+  ["اُكْتُبُوا", "Амр", "бинависед, эй мардон"], ["لَا تَكْتُبُوا", "Наҳй (манъ)", "манависед, эй мардон"],
   ["لَمْ تَذْهَبِي", "Ҷаҳд (инкори мозӣ)", "нарафтаӣ ту зан"], ["لَا تَذْهَبِي", "Наҳй (манъ)", "марав, эй зан"], ["لَا نَذْهَبُ", "Нафй (инкори оянда)", "намеравем мо"],
   ["لَمْ يُضْرَبْ", "Ҷаҳд (инкори мозӣ)", "зада нашудааст"], ["لَا يُضْرَبُ", "Нафй (инкори оянда)", "зада намешавад"],
 ];
 const NEG_TYPES = ["Ҷаҳд (инкори мозӣ)", "Нафй (инкори оянда)", "Амр", "Наҳй (манъ)", "Амр (бо лом)"];
 
 // ---------- sets ----------
+const EXPL_NEG = "Нафй: охири музореъ тағйир намеёбад; наҳй: охир ҷазм мешавад (сукун, ҳазфи ҳарфи иллат ё нун).";
 const SETS = [
   { id: "al", title: "«ال» ва танвин", book: "Амсила",
     rule: "Исме, ки «ال» мегирад, танвин намегирад. كِتَابٌ (китобе) → اَلْكِتَابُ (китоб). Ҳеҷ гоҳ «اَلْكِتَابٌ» гуфта намешавад: «ال» ва танвин дар як калима ҷамъ намешаванд.",
@@ -131,7 +132,7 @@ const SETS = [
       const k = Math.floor(Math.random() * 14); const f = tab.rows[k].ar;
       const others = types.filter((x) => x !== t && d.tables.find((y) => y.title === x)?.rows[k].ar === f);
       if (others.length) return null;
-      return Q(`${f} (${d.verb.masdar_tj}) чист?`, t.replace("Феъли ", ""), types.map((x) => x.replace("Феъли ", "")), `${f} — ${tab.rows[k].tj}.`);
+      return Q(`${f} (аз ${d.verb.madi} ${d.verb.mudari}) чист?`, t.replace("Феъли ", ""), types.map((x) => x.replace("Феъли ", "")), `${f} — ${tab.rows[k].tj}.`);
     } },
   { id: "tarjuma", title: "Тарҷума: сийғаро ёбед", book: "Бидон", gen: true,
     rule: "Аз рӯйи шахс (ғоиб, мухотаб, мутакаллим), шумора (воҳид, тасния, ҷамъ) ва ҷинс (музаккар, муаннас) сийғаи дурустро интихоб кунед.",
@@ -175,7 +176,7 @@ const SETS = [
       const rows = s2.key === "amr" ? s2.m.rows.slice(0, 6) : s2.m.rows;
       const r = pick(rows); if (where.get(r.ar).size !== 1) return null;
       const right = NAME[s2.key];
-      return Q(`«${r.ar}» (${d.verb.masdar_tj}) аз 12 сийғаи сарф кадом аст?`, right, shuffle([...new Set(Object.values(NAME))]), `${r.ar} — ${r.tj}.`);
+      return Q(`«${r.ar}» (аз ${d.verb.madi} ${d.verb.mudari} — ${d.verb.meaning}) аз 12 сийғаи сарф кадом аст?`, right, shuffle([...new Set(Object.values(NAME))]), `${r.ar} — ${r.tj}.`);
     } },
   { id: "naw", title: "Навъи феъл: саҳеҳ, маҳмуз, музоъаф, мисол, аҷваф, ноқис", book: "22 боби сарф", gen: true,
     rule: "Ҳарфи иллат (و، ي) дар ف — мисол, дар ع — аҷваф, дар ل — ноқис; ҳамза — маҳмуз; ع ва ل аз як ҷинс — музоъаф; ҳеҷ кадом — саҳеҳи солим.",
@@ -194,14 +195,14 @@ const SETS = [
       return Q(`Амри ҳозири «${d.verb.madi} ${d.verb.mudari}» (ту, як мард) кадом аст?`, amr, wrong, `${amr} — ${sec("amr").m.rows[0].tj}`);
     } },
   { id: "manfi", title: "Ҷаҳд, нафй ё наҳй: маъноро ёбед", book: "22 боби сарф", gen: true,
-    rule: "لَمْ يَفْعَلْ — накардааст (ҷаҳд); لَا يَفْعَلُ — намекунад (нафй); لَا تَفْعَلْ — макун (наҳй).",
+    rule: "لَمْ يَفْعَلْ — накардааст (ҷаҳд); لَا يَفْعَلُ — намекунад (нафй, охир тағйир намеёбад); لَا تَفْعَلْ — макун, لَا يَفْعَلْ — набояд кунад (наҳй, охир ҷазм мешавад). Дар ноқис: لَا أَهْدِي — ҳидоят намекунам (нафй), لَا أَهْدِ — набояд ҳидоят кунам (наҳй).",
     make() {
       const d = detail(pick(drillVerbIds(false, true)));
       const k = pick([0, 2, 3, 6, 8, 9, 12, 13]);
       const opts = ["jahd", "nafy", "nahy", "madi"].map((key) => d.sections.find((x) => x.key === key).m.rows[k]);
       if (new Set(opts.map((r) => r.ar)).size < 4 || new Set(opts.map((r) => r.tj)).size < 4) return null;
       const r = pick(opts.slice(0, 3));
-      return Q(`«${r.ar}» чӣ маъно дорад?`, r.tj, opts.map((x) => x.tj), `${r.ar} — ${r.tj}.`);
+      return Q(`«${r.ar}» (аз ${d.verb.madi} ${d.verb.mudari} — ${d.verb.meaning}) чӣ маъно дорад?`, r.tj, opts.map((x) => x.tj), `${r.ar} — ${r.tj}. ` + EXPL_NEG);
     } },
   { id: "masdar", title: "Масдари феълро ёбед", book: "22 боби сарф", gen: true,
     rule: "Масдар асли 12 чиз аст; тарҷумааш бо «-тан/-дан» тамом мешавад. Масдари сулосии муҷаррад самоӣ аст (аз луғат), масдари мазид қиёсӣ: أَفْعَلَ ← إِفْعَالٌ، فَعَّلَ ← تَفْعِيلٌ، اِسْتَفْعَلَ ← اِسْتِفْعَالٌ…",
@@ -219,7 +220,7 @@ const SETS = [
       const k = Math.floor(Math.random() * 14); const m = s2.m.rows[k], j = s2.j.rows[k];
       const wrong = shuffle(s2.j.rows.filter((r) => r.ar !== j.ar).map((r) => r.ar)).slice(0, 2);
       if (m.ar === j.ar) return null;
-      return Q(`Маҷҳули «${m.ar}» кадом аст?`, j.ar, [m.ar, ...wrong], `${j.ar} — ${j.tj}.`);
+      return Q(`Маҷҳули «${m.ar}» (аз ${d.verb.madi} ${d.verb.mudari}) кадом аст?`, j.ar, [m.ar, ...wrong], `${j.ar} — ${j.tj}.`);
     } },
 ];
 
@@ -230,7 +231,7 @@ function siygha(title) {
   const lab = (i) => PERSONS[i][0];
   const right = lab(k);
   const wrong = shuffle(PERSONS.map((_, i) => i).filter((i) => tab.rows[i].ar !== f)).map(lab);
-  return Q(`${f} (${d.verb.masdar_tj}) кадом сийға аст?`, right, wrong, `${f} — ${tab.rows[k].tj}.`);
+  return Q(`${f} (аз ${d.verb.madi} ${d.verb.mudari} — ${d.verb.meaning}) кадом сийға аст?`, right, wrong, `${f} — ${tab.rows[k].tj}.`);
 }
 
 export function drillList() { return SETS.map(({ id, title, book, rule, gen }) => ({ id, title, book, rule, generated: !!gen })); }
