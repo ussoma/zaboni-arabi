@@ -561,11 +561,11 @@ async function loadAbwab() {
 }
 async function loadDrills() {
   try {
-    if (!DRILLS) DRILLS = (await api("/api/drills")).drills;
+    DRILLS = (await api("/api/drills")).drills;
     const groups = {};
     DRILLS.forEach((d) => (groups[d.book] = groups[d.book] || []).push(d));
-    $("tList").innerHTML = Object.entries(groups).map(([b, list]) => `<div class="section">${esc(b)}</div><div class="list">` + list.map((d) => `<div class="lesson" data-drill="${d.id}"><div class="num">✍️</div>
-      <div class="meta"><div class="title">${esc(d.title)}</div><div class="info">${d.generated ? "Ҳар бор саволҳои нав" : "10 савол"}</div></div></div>`).join("") + `</div>`).join("");
+    $("tList").innerHTML = Object.entries(groups).map(([b, list]) => `<div class="section">${esc(b)}</div><div class="list">` + list.map((d) => `<div class="lesson" data-drill="${d.id}"><div class="num">${d.count ? "📝" : "✍️"}</div>
+      <div class="meta"><div class="title">${esc(d.title)}</div><div class="info">${d.count ? `${d.count} савол · ҳар бор 10-тои нав` : d.generated ? "Ҳар бор саволҳои нав" : "10 савол"}</div></div></div>`).join("") + `</div>`).join("");
     tShow("drills", "Машқҳо", "Ҷавоб фавран санҷида мешавад. Ба пешрафт ва рейтинг таъсир намерасонад.");
   } catch (er) { toast(er.message); }
 }

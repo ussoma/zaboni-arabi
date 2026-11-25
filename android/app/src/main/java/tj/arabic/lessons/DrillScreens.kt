@@ -95,11 +95,11 @@ fun DrillsScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
                         .clickable { onOpen(d.id) }.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("✍️", fontSize = 22.sp)
+                    Text(if (d.count > 0) "📝" else "✍️", fontSize = 22.sp)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(d.title, color = Ink, fontWeight = FontWeight.SemiBold)
-                        Text(if (d.generated) "Ҳар бор саволҳои нав" else "10 савол", color = Muted, fontSize = 13.sp)
+                        Text(if (d.count > 0) "${d.count} савол · ҳар бор 10-тои нав" else if (d.generated) "Ҳар бор саволҳои нав" else "10 савол", color = Muted, fontSize = 13.sp)
                     }
                 }
             }

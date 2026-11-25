@@ -17,6 +17,7 @@
 import { DurableObject } from "cloudflare:workers";
 import * as Verbs from "./verbs.js";
 import * as Drills from "./drills.js";
+import { REVIEW } from "./review.js";
 
 const KEY = "content";
 const BUCKET = 10;          // seconds of audio per listening bucket
@@ -371,10 +372,48 @@ export class Store extends DurableObject {
     }
   }
 
+  /** «Саволу ҷавоб»: practice sets per book = extra review questions + the tests of lessons this learner has already passed. */
+  async drills(request, path) {
+    const db = await this.readDb();
+    const u = await this.auth(request);
+    const states = this.lessonStates(db, u ? u.id : null);
+    const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const pool = (c) => {
+      const out = [];
+      const visible = c.lessons.filter((l) => states.has(l.id));
+      visible.forEach((l, i) => {
+        const extra = (REVIEW[c.title] || {})[i + 1] || [];
+        for (const [text, opts, exp] of extra) out.push({ text, options: opts, correct: 0, explanation: exp || "", lesson: l.title });
+        if (states.get(l.id)?.passed) for (const q of qsOf(l)) out.push({ text: q.text, options: q.options, correct: q.correct, explanation: q.explanation || "", lesson: l.title });
+      });
+      return out;
+    };
+    const sets = db.chapters.map((c) => ({ c, n: pool(c).length })).filter((x) => x.n > 0);
+    const NOTE = "Саволҳо аз дарсҳои ҳамин китоб. Тестҳои дарсҳое, ки супоридаед, низ дар ин ҷо меоянд.";
+    if (path === "/api/drills") {
+      const review = sets.map(({ c, n }) => ({ id: `review-${c.id}`, title: `Саволу ҷавоб: ${c.title}`, book: "Саволу ҷавоб аз китобҳо", rule: NOTE, generated: true, count: n }));
+      return json({ drills: [...review, ...Drills.drillList()] });
+    }
+    const id = decodeURIComponent(path.slice(12));
+    const rm = id.match(/^review-(\d+)$/);
+    if (rm) {
+      const c = db.chapters.find((x) => x.id === Number(rm[1]));
+      if (!c) return err("Китоб ёфт нашуд", 404);
+      const qs = shuffle(pool(c)).slice(0, 10).map((q) => {
+        const order = shuffle(q.options.map((_, k) => k));
+        return { text: q.text, options: order.map((k) => q.options[k]), correct: order.indexOf(q.correct), explanation: (q.explanation ? q.explanation + " " : "") + `(${q.lesson})` };
+      });
+      return json({ id, title: `Саволу ҷавоб: ${c.title}`, book: "Саволу ҷавоб аз китобҳо", rule: NOTE, questions: qs });
+    }
+    const d = Drills.drill(id, 10);
+    return d ? json(d) : err("Машқ ёфт нашуд", 404);
+  }
+
   async learner(request, path, method) {
     const body = async () => { try { return await request.json(); } catch { return {}; } };
     const t = nowS();
     let m;
+    if (path === "/api/drills" || path.startsWith("/api/drills/")) return this.drills(request, path);
 
     if (path === "/api/auth/register" && method === "POST") {
       const db = await this.readDb();
@@ -968,13 +1007,6 @@ export default {
     if (path === "/api/app-version") {
       const obj = await env.AUDIO.get("app/version.json");
       return new Response(obj ? obj.body : '{"version_code":0}', { headers: { ...JSON_HEADERS, ...CORS, "cache-control": "no-store" } });
-    }
-    // practice drills (public; generated fresh on every request)
-    if (path === "/api/drills" || path.startsWith("/api/drills/")) {
-      const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { ...JSON_HEADERS, ...CORS, "cache-control": "no-store" } });
-      if (path === "/api/drills") return J({ drills: Drills.drillList() });
-      const d = Drills.drill(decodeURIComponent(path.slice(12)), 10);
-      return d ? J(d) : J({ error: "Машқ ёфт нашуд" }, 404);
     }
     // verb dictionary (public, computed in the worker)
     if (path.startsWith("/api/verbs") || path.startsWith("/api/abwab")) {
