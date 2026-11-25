@@ -528,19 +528,18 @@ fun TestsScreen(onOpen: (LessonItem) -> Unit, onVerb: (Int) -> Unit, onBab: (Int
     val me by Repo.me.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
         GreenHeader {
-            BannerTitle("Тестҳо", "Тести ҳар дарс баъди гӯш кардан ва хондани мавод кушода мешавад")
+            BannerTitle("Тестҳо", "Тестро супоред — дарси навбатӣ кушода мешавад. Гӯш кардан ихтиёрӣ аст.")
             me?.stats?.let { Text("Миёнаи натиҷа: ${it.avgScore}% · супорида: ${it.completed}", color = BannerText, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp)) }
         }
         VerbSearch(onVerb)
         b.books.filter { bk -> bk.lessons.any { it.questions > 0 } }.forEach { bk ->
             Text(bk.title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
             bk.lessons.filter { it.questions > 0 }.forEach { l ->
-                val ready = l.open && l.listened >= 90 && (!l.hasMaterial || l.materialRead)
+                val ready = l.open // listening is optional: the test is always available
                 val status = when {
                     l.passed -> "✓ ${l.best}%"
                     !l.open -> "🔒"
-                    ready -> if (l.attempts > 0) "${l.best}%" else "Омода"
-                    else -> "Аввал дарс"
+                    else -> if (l.attempts > 0) "${l.best}%" else "Омода"
                 }
                 Row(
                     Modifier.padding(horizontal = 16.dp, vertical = 5.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardC)
@@ -659,8 +658,10 @@ fun LessonScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (Int) -> Uni
         if (d.kind != "audio") LessonMediaStep(d, onPdf)
         else key(filesVersion) {
             Card {
-                StepHead(1, "Гӯш кардани дарс", d.stepListened)
-                Text(if (d.stepListened) "Аудио гӯш карда шуд ✓" else "Гӯш карда шуд: $listenedPct%. Барои гузаштан бояд камаш ${d.listenNeeded}%-и аудиоро воқеан гӯш кунед.",
+                val heard = listenedPct >= d.listenNeeded
+                StepHead(1, "Гӯш кардани дарс (ихтиёрӣ)", heard)
+                Text((if (heard) "Аудио гӯш карда шуд ✓" else if (listenedPct > 0) "Гӯш карда шуд: $listenedPct%" else "Метавонед гӯш кунед ё рост ба тест гузаред.") +
+                    " Дарси навбатӣ танҳо баъди супоридани тест кушода мешавад.",
                     color = Muted, fontSize = 13.sp)
                 Spacer(Modifier.height(8.dp))
                 LinearProgressIndicator(progress = { (listenedPct / 100f).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(4.dp).clip(CircleShape), color = Gold, trackColor = Line)
@@ -681,7 +682,7 @@ fun LessonScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (Int) -> Uni
                         BigButton(when {
                             mine && ui.playing -> "⏸ Таваққуф"
                             d.pos > 5 && d.pos < d.duration - 10 -> "▶ Давом додан аз ${fmt((d.pos * 1000).toLong())}"
-                            d.stepListened -> "▶ Аз нав гӯш кардан"
+                            listenedPct >= d.listenNeeded -> "▶ Аз нав гӯш кардан"
                             else -> "▶ Гӯш кардан"
                         }) { if (mine) ui.toggle() else ui.play(item, d.pos) }
                         Text("Нест кардани файл аз телефон", color = Muted, fontSize = 13.sp,
@@ -692,11 +693,10 @@ fun LessonScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (Int) -> Uni
         }
 
         // 2. material
-        Card(alpha = if (d.stepListened) 1f else .5f) {
-            StepHead(2, "Маводи таълимӣ", d.stepListened && d.stepMaterial)
+        Card {
+            StepHead(2, "Маводи таълимӣ", d.materialRead)
             when {
                 !d.hasMaterial -> Text("Ин дарс маводи иловагӣ надорад", color = Muted, fontSize = 13.sp)
-                !d.stepListened -> Text("Баъди гӯш кардани аудио кушода мешавад 🔒", color = Muted, fontSize = 13.sp)
                 else -> {
                     Text(if (d.materialRead) "Хонда шуд ✓" else "Маводро бодиққат хонед", color = Muted, fontSize = 13.sp)
                     SelectionContainer {
@@ -724,7 +724,7 @@ fun LessonScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (Int) -> Uni
         if (d.files.isNotEmpty()) LessonFilesCard(d.id, d.files, onPdf)
 
         // 3. test
-        val testReady = d.stepListened && d.stepMaterial
+        val testReady = true // listening and reading are optional
         Card(alpha = if (testReady) 1f else .5f) {
             StepHead(3, "Тест", d.passed)
             when {

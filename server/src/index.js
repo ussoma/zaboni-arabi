@@ -236,21 +236,23 @@ export class Store extends DurableObject {
         if (l.status === "locked") state = "closed";
         else state = prevDone ? "open" : "locked";
         states.set(l.id, { state, passed, p });
-        prevDone = state === "open" && passed;
+        // the next lesson opens only when this lesson's test is passed; a lesson without a test never blocks
+        prevDone = state === "open" && (passed || !qsOf(l).length);
       }
     }
     return states;
   }
+  /** Listening and reading are optional: nothing blocks the test. Only the test decides whether the lesson is passed.
+   *  listened/material stay true so that older app versions show the test straight away; the real numbers are in `heard`/`read`. */
   stepsDone(l, p) {
-    const listened = kindOf(l) !== "audio" || !l.duration || (!!p && p.listened_pct >= LISTEN_NEEDED);
-    const material = !(l.material || "").trim() || !!p?.material_read;
-    return { listened, material, quiz: !qsOf(l).length || !!p?.passed };
+    const heard = kindOf(l) !== "audio" || !l.duration || (!!p && p.listened_pct >= LISTEN_NEEDED);
+    const read = !(l.material || "").trim() || !!p?.material_read;
+    return { listened: true, material: true, quiz: !qsOf(l).length || !!p?.passed, heard, read };
   }
   maybeComplete(l, userId) {
     const p = this.getProgress(userId, l.id);
     if (!p || p.passed) return;
-    const s = this.stepsDone(l, p);
-    if (s.listened && s.material && !qsOf(l).length) {
+    if (!qsOf(l).length) {
       this.sql.exec("UPDATE progress SET passed = 1, best_score = 100, completed_at = ? WHERE user_id = ? AND lesson_id = ?", nowS(), userId, l.id);
     }
   }
@@ -531,17 +533,18 @@ export class Store extends DurableObject {
       const action = m[2];
 
       if (!action && method === "GET") {
+        if (!qsOf(l).length) { this.ensureProgress(u.id, id); this.maybeComplete(l, u.id); } // no test: opening the lesson completes it
         const p = this.getProgress(u.id, id);
         const steps = this.stepsDone(l, p);
         return json({
           id: l.id, title: l.title, book: f.chapter.title, description: l.description || "", duration: l.duration || 0,
-          material: steps.listened ? (l.material || "") : "", has_material: !!(l.material || "").trim(),
-          questions: steps.listened && steps.material ? qsOf(l).map((q) => ({ text: q.text, options: q.options })) : [],
+          material: l.material || "", has_material: !!(l.material || "").trim(),
+          questions: qsOf(l).map((q) => ({ text: q.text, options: q.options })),
           question_count: qsOf(l).length, pass_percent: l.pass_percent ?? 70,
           kind: kindOf(l), kind_name: KIND_NAMES[kindOf(l)], cover: fileUrl(l.cover_key),
           media: fileUrl(l.media_key), media_type: l.media_type || "", media_size: l.media_size || 0,
           files: (l.files || []).map((x) => ({ id: x.id, kind: x.kind, title: x.title, type: x.type, size: x.size, url: fileUrl(x.key) })),
-          task: steps.listened ? (l.task || "") : "", has_task: !!(l.task || "").trim(),
+          task: l.task || "", has_task: !!(l.task || "").trim(),
           max_attempts: l.max_attempts || 0,
           attempts_left: l.max_attempts ? Math.max(0, l.max_attempts - (p?.attempts || 0)) : null,
           progress: { listened: kindOf(l) !== "audio" ? 100 : Math.round((p?.listened_pct || 0) * 100), pos: p?.pos || 0, material_read: !!p?.material_read,
@@ -581,7 +584,6 @@ export class Store extends DurableObject {
 
       if (action === "material" && method === "POST") {
         const p = this.ensureProgress(u.id, id);
-        if (!this.stepsDone(l, p).listened) return err("Аввал аудиоро то охир гӯш кунед");
         this.sql.exec("UPDATE progress SET material_read = 1 WHERE user_id = ? AND lesson_id = ?", u.id, id);
         this.markActive(u.id);
         this.maybeComplete(l, u.id);
@@ -592,9 +594,6 @@ export class Store extends DurableObject {
 
       if (action === "quiz" && method === "POST") {
         const p = this.ensureProgress(u.id, id);
-        const steps = this.stepsDone(l, p);
-        if (!steps.listened) return err("Аввал аудиоро то охир гӯш кунед");
-        if (!steps.material) return err("Аввал маводи дарсро хонед");
         const qs = qsOf(l);
         if (!qs.length) return err("Ин дарс тест надорад");
         if (l.max_attempts && !p.passed && (p.attempts || 0) >= l.max_attempts)

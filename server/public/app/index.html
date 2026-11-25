@@ -262,7 +262,7 @@
 
 <!-- ===== TESTS ===== -->
 <div id="vTests" class="wrap hide">
-  <header><h1>Тестҳо</h1><div class="sub">Тести ҳар дарс баъди гӯш кардан ва хондани мавод кушода мешавад</div></header>
+  <header><h1>Тестҳо</h1><div class="sub">Тестро супоред — дарси навбатӣ кушода мешавад. Гӯш кардани аудио ихтиёрӣ аст.</div></header>
   <label class="search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#668071" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="vq" type="search" dir="auto" placeholder="Ҷустуҷӯи феъл: ضَرَبَ, يَكْتُبُ, зад…" autocomplete="off"></label>
   <div id="vRes"></div>
@@ -522,8 +522,8 @@ async function loadTests() {
     let html = `<div class="note">Миёнаи натиҷа: <b>${st.avg_score}%</b> · дарсҳои тамомшуда: <b>${st.completed}</b></div>`;
     BOOKS.books.filter((b) => b.lessons.some((l) => l.questions)).forEach((b) => {
       html += `<div class="section">${esc(b.title)}</div><div class="list">` + b.lessons.filter((l) => l.questions).map((l) => {
-        const ready = l.state === "open" && l.listened >= BOOKS.listen_needed && (!l.has_material || l.material_read);
-        const status = l.passed ? `✓ ${l.best}%` : l.state !== "open" ? "🔒" : ready ? (l.attempts ? `${l.best}%` : "Омода") : "Аввал дарс";
+        const ready = l.state === "open";
+        const status = l.passed ? `✓ ${l.best}%` : l.state !== "open" ? "🔒" : l.attempts ? `${l.best}%` : "Омода";
         return `<div class="lesson" data-id="${l.id}" data-state="${l.state}"><div class="num"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg></div>
           <div class="meta"><div class="title">${esc(l.title)}</div><div class="info">${l.questions} савол · барои гузаштан ${l.pass_percent}%${l.attempts ? ` · кӯшишҳо: ${l.attempts}` : ""}</div></div>
           <span class="tstat ${l.passed || ready ? "y" : ""}">${status}</span></div>`;
@@ -617,21 +617,22 @@ function renderLesson() {
     $("st1go").classList.remove("hide"); $("st1bar").parentElement.classList.remove("hide");
   }
   if (k !== "audio") { renderSteps23(L, p, s); return; }
-  $("st1").classList.toggle("ok", s.listened);
-  $("st1info").textContent = s.listened ? "Аудио гӯш карда шуд ✓" : `Гӯш карда шуд: ${p.listened}%. Барои гузаштан бояд камаш ${L.listen_needed}%-и аудиоро воқеан гӯш кунед.`;
+  const heard = s.heard ?? s.listened;
+  $("st1h").textContent = "Гӯш кардани дарс (ихтиёрӣ)";
+  $("st1").classList.toggle("ok", heard);
+  $("st1info").textContent = (heard ? "Аудио гӯш карда шуд ✓" : p.listened ? `Гӯш карда шуд: ${p.listened}%` : "Метавонед гӯш кунед ё рост ба тест гузаред.") + " Дарси навбатӣ танҳо баъди супоридани тест кушода мешавад.";
   $("st1bar").style.width = Math.min(100, p.listened) + "%";
   $("st1go").textContent = cur && cur.id === L.id && !audio.paused ? "⏸ Таваққуф" : p.pos > 5 && p.pos < L.duration - 10 ? `▶ Давом додан аз ${fmt(p.pos)}` : s.listened ? "▶ Аз нав гӯш кардан" : "▶ Гӯш кардан";
   renderSteps23(L, p, s);
 }
 function renderSteps23(L, p, s) {
   // material
-  $("st2").classList.toggle("ok", s.material && s.listened);
-  $("st2").classList.toggle("off", !s.listened);
+  $("st2").classList.toggle("ok", !!p.material_read);
+  $("st2").classList.remove("off");
   if (!L.has_material) { $("st2info").textContent = "Ин дарс маводи иловагӣ надорад"; $("st2mat").classList.add("hide"); $("st2go").classList.add("hide"); }
-  else if (!s.listened) { $("st2info").textContent = "Баъди гӯш кардани аудио кушода мешавад 🔒"; $("st2mat").classList.add("hide"); $("st2go").classList.add("hide"); }
   else { $("st2info").textContent = p.material_read ? "Хонда шуд ✓" : "Маводро бодиққат хонед"; $("st2mat").textContent = L.material; $("st2mat").classList.remove("hide"); $("st2go").classList.toggle("hide", p.material_read); }
   // test
-  const testReady = s.listened && s.material;
+  const testReady = true; // listening and reading are optional
   $("st3").classList.toggle("ok", p.passed);
   $("st3").classList.toggle("off", !testReady);
   if (!L.question_count) { $("st3info").textContent = "Ин дарс тест надорад"; $("st3go").classList.add("hide"); }
