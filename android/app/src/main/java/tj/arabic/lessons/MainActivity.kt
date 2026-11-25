@@ -184,8 +184,11 @@ fun Root(ui: PlayerUi) {
     LaunchedEffect(Unit) { Repo.messages.collect { snack.showSnackbar(it) } }
     Box(Modifier.fillMaxSize().background(Bg)) {
         if (token == null) {
-            LaunchedEffect(Unit) { ui.stop() }
-            AuthScreen()
+            // same phone → same account: try to sign back in automatically before asking for a name
+            var checking by remember { mutableStateOf(true) }
+            LaunchedEffect(Unit) { ui.stop(); Repo.deviceLogin(); checking = false }
+            if (checking) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Green) }
+            else AuthScreen()
         } else MainScreens(ui)
         SnackbarHost(snack, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp))
     }

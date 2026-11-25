@@ -96,6 +96,8 @@ export class Store extends DurableObject {
     for (const col of ["first_hb INTEGER NOT NULL DEFAULT 0", "credited REAL NOT NULL DEFAULT 0"]) {
       try { this.sql.exec(`ALTER TABLE progress ADD COLUMN ${col}`); } catch { /* already there */ }
     }
+    try { this.sql.exec("ALTER TABLE users ADD COLUMN device_hash TEXT"); } catch { /* already there */ }
+    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_users_device ON users(device_hash)");
   }
 
   // ---------- content ----------
@@ -335,11 +337,27 @@ export class Store extends DurableObject {
       const token = await this.newSession(id);
       return json({ token, user: this.publicUser(this.sql.exec("SELECT * FROM users WHERE id = ?", id).one()) });
     }
+    // One phone = one account: the app sends its device id; the same phone always gets the same account back,
+    // even after the app is deleted and installed again.
+    if (path === "/api/auth/device" && method === "POST") {
+      const dev = String((await body()).device_id || "").trim();
+      if (dev.length < 8 || dev.length > 100) return err("Нодуруст");
+      const u = this.sql.exec("SELECT * FROM users WHERE device_hash = ? ORDER BY last_active DESC LIMIT 1", await sha256("dev:" + dev)).toArray()[0];
+      if (!u) return err("Ҳисоб нест", 404);
+      this.sql.exec("UPDATE users SET last_active = ? WHERE id = ?", t, u.id);
+      return json({ token: await this.newSession(u.id), user: this.publicUser(u) });
+    }
     // Name-only start: no login or password. A short recovery code (shown once, kept on the phone) restores the account.
     if (path === "/api/auth/start" && method === "POST") {
       const db = await this.readDb();
       if (db.registration_open === false) return err("Сабти ном ҳозир баста аст");
       const b = await body();
+      const dev = String(b.device_id || "").trim();
+      const devHash = dev.length >= 8 && dev.length <= 100 ? await sha256("dev:" + dev) : null;
+      if (devHash) {
+        const mine = this.sql.exec("SELECT * FROM users WHERE device_hash = ? ORDER BY last_active DESC LIMIT 1", devHash).toArray()[0];
+        if (mine) return json({ token: await this.newSession(mine.id), user: this.publicUser(mine), existing: true });
+      }
       const name = String(b.name || "").trim().replace(/\s+/g, " ").slice(0, 30);
       const avatar = AVATARS.includes(b.avatar) ? b.avatar : "a1";
       if (name.length < 2) return err("Номи худро нависед (камаш 2 ҳарф)");
@@ -348,12 +366,13 @@ export class Store extends DurableObject {
       const salt = randHex(16);
       const id = this.sql.exec("INSERT INTO users (username, name, avatar, pass_hash, pass_salt, created_at, last_active) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
         "u" + randHex(6), name, avatar, await hashPassword(secret, salt), salt, t, t).one().id;
-      this.sql.exec("UPDATE users SET username = ? WHERE id = ?", "u" + id, id);
+      this.sql.exec("UPDATE users SET username = ?, device_hash = ? WHERE id = ?", "u" + id, devHash, id);
       const token = await this.newSession(id);
       return json({ token, recovery: `${id}-${secret}`, user: this.publicUser(this.sql.exec("SELECT * FROM users WHERE id = ?", id).one()) });
     }
     if (path === "/api/auth/restore" && method === "POST") {
-      const code = String((await body()).code || "").trim().toUpperCase().replace(/\s+/g, "");
+      const lastBody = await body();
+      const code = String(lastBody.code || "").trim().toUpperCase().replace(/\s+/g, "");
       const mm = code.match(/^(\d+)-([A-Z0-9]{6})$/);
       if (!mm) return err("Рамз нодуруст аст. Масалан: 12-K7P9QX");
       const u = this.sql.exec("SELECT * FROM users WHERE id = ?", Number(mm[1])).toArray()[0];
@@ -364,7 +383,9 @@ export class Store extends DurableObject {
         this.sql.exec("UPDATE users SET failed = ?, locked_until = ? WHERE id = ?", failed >= 5 ? 0 : failed, failed >= 5 ? t + 900 : 0, u.id);
         return err("Рамз нодуруст аст", 401);
       }
+      const rdev = String((await Promise.resolve(lastBody)).device_id || "").trim();
       this.sql.exec("UPDATE users SET failed = 0, locked_until = 0, last_active = ? WHERE id = ?", t, u.id);
+      if (rdev.length >= 8 && rdev.length <= 100) this.sql.exec("UPDATE users SET device_hash = ? WHERE id = ?", await sha256("dev:" + rdev), u.id);
       return json({ token: await this.newSession(u.id), recovery: code, user: this.publicUser(u) });
     }
     if (path === "/api/auth/login" && method === "POST") {

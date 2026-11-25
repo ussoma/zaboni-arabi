@@ -186,10 +186,19 @@ object Repo {
         token.value = null; me.value = null; books.value = null
         cacheFile().delete()
     }
+    /** Stable id of this phone for this app (survives reinstall, because the app is always signed with the same key). */
+    @android.annotation.SuppressLint("HardwareIds")
+    private fun deviceId(): String =
+        android.provider.Settings.Secure.getString(app.contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: ""
+
+    /** If this phone already has an account, sign in to it automatically. Returns true on success. */
+    suspend fun deviceLogin(): Boolean = try {
+        saveLogin(call("POST", "/api/auth/device", JSONObject().put("device_id", deviceId()))); true
+    } catch (e: Exception) { false }
     suspend fun start(name: String, avatar: String) =
-        saveLogin(call("POST", "/api/auth/start", JSONObject().put("name", name).put("avatar", avatar)))
+        saveLogin(call("POST", "/api/auth/start", JSONObject().put("name", name).put("avatar", avatar).put("device_id", deviceId())))
     suspend fun restore(code: String) =
-        saveLogin(call("POST", "/api/auth/restore", JSONObject().put("code", code)))
+        saveLogin(call("POST", "/api/auth/restore", JSONObject().put("code", code).put("device_id", deviceId())))
     suspend fun register(name: String, username: String, password: String, avatar: String) =
         saveLogin(call("POST", "/api/auth/register", JSONObject().put("name", name).put("username", username).put("password", password).put("avatar", avatar)))
     suspend fun login(username: String, password: String) =
