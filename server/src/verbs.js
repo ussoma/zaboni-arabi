@@ -658,4 +658,15 @@ export function ababList() {
   return ABWAB.map((b) => ({ ...b, n: disp(b.n), count: VERBS.filter((v) => v.b === b.n).length })).sort((x, y) => x.n - y.n);
 }
 /** ids of regular (fully conjugated) verbs, for generated drills */
-export function drillVerbIds(transitiveOnly = false) { return VERBS.filter((v) => !transitiveOnly || !v.lz).map((v) => v.id); }
+export function drillVerbIds(transitiveOnly = false, mujarradOnly = false) { return VERBS.filter((v) => (!transitiveOnly || !v.lz) && (!mujarradOnly || v.b <= 6)).map((v) => v.id); }
+/** kind of a mujarrad triliteral verb for drills; null when it would be ambiguous (e.g. hamzated and weak) */
+export function verbKind(id) {
+  const v = VERBS.find((x) => x.id === id); if (!v || v.b > 6) return null;
+  const cls = classOf(v), R = [...v.r], hamza = R.includes("ء");
+  const where = (c) => ["ف", "ع", "ل"][R.indexOf(c)];
+  if (hamza && cls !== "sound") return null;
+  if (hamza) return { name: "Маҳмуз", why: `Ҳамза дар ҷойи ${where("ء")} аст.` };
+  return { sound: { name: "Саҳеҳи солим", why: "Ҳарфи иллат, ҳамза ва ду ҳарфи якҷинс надорад." }, mithal: { name: "Мисол", why: "Ҳарфи иллат дар ҷойи ف аст." },
+    ajwaf: { name: "Аҷваф", why: "Ҳарфи иллат дар ҷойи ع аст." }, naqis: { name: "Ноқис", why: "Ҳарфи иллат дар ҷойи ل аст." },
+    mudaaf: { name: "Музоъаф", why: "ع ва ل аз як ҷинсанд." } }[cls] || null;
+}

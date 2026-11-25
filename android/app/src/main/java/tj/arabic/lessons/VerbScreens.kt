@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-private val ArStyle = androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Rtl)
+private val ArStyle = ArRtl
 /** gold for the fāʿil endings, dark enough to read on the light green cards */
 private val Gold2 = Color(0xFFB8860B)
 
@@ -42,10 +42,10 @@ fun VerbSearch(onVerb: (Int) -> Unit) {
         delay(300)
         try { res = Repo.searchVerbs(q.trim()); err = null } catch (e: Exception) { err = e.message }
     }
-    SearchField(q, "Феъл: ضَرَبَ, يَكْتُبُ, зад…") { q = it }
+    SearchField(q, isoArabic("Феъл: ضَرَبَ, يَكْتُبُ, зад…")) { q = it }
     err?.let { Card { Text(it, color = Muted) } }
     res?.let { r ->
-        if (r.isEmpty()) Card { Text("Феъл ёфт нашуд. Шакли дигарашро нависед (масалан, мозӣ: كَتَبَ).", color = Muted) }
+        if (r.isEmpty()) Card { Text(isoArabic("Феъл ёфт нашуд. Шакли дигарашро нависед (масалан, мозӣ: كَتَبَ)."), color = Muted) }
         r.forEach { VerbRowView(it) { onVerb(it.id) } }
     }
 }
@@ -132,8 +132,8 @@ fun VerbScreen(id: Int, onBack: () -> Unit) {
             err?.let { Card { Text(it, color = Muted) } } ?: Box(Modifier.fillMaxWidth().padding(30.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Green) }
             return@Column
         }
-        Header("${v.verb.madi} ${v.verb.mudari}", (if (v.masdar.isNotEmpty()) v.masdar + " — " else "") + "${v.verb.masdarTj} · ${v.verb.babName} (${v.pattern}) · ${v.verb.group}" +
-            (if (v.kind.isNotEmpty()) " · " + v.kind else "") + " · " + if (v.verb.lazim) "лозим" else "мутаъаддӣ", onBack)
+        Header("${v.verb.madi} ${v.verb.mudari}", isoArabic((if (v.masdar.isNotEmpty()) v.masdar + " — " else "") + "${v.verb.masdarTj} · ${v.verb.babName} (${v.pattern}) · ${v.verb.group}" +
+            (if (v.kind.isNotEmpty()) " · " + v.kind else "") + " · " + if (v.verb.lazim) "лозим" else "мутаъаддӣ"), onBack)
         VerbTableView("Сарфи сағир (12 сийға)", v.saghir)
         if (v.sections.isNotEmpty()) {
             val cur = v.sections.firstOrNull { it.key == sec } ?: v.sections[0]
@@ -144,10 +144,10 @@ fun VerbScreen(id: Int, onBack: () -> Unit) {
                     repeat(3 - line.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            Card { Text("${cur.n}. ${cur.name} (${cur.ar}) — ${cur.desc}", color = Muted) }
+            Card { Text(isoArabic("${cur.n}. ${cur.name} (${cur.ar}) — ${cur.desc}"), color = Muted) }
             if (cur.j != null) Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                VoiceTab("Маълум · مَعْلُوم", voice == "m", true, Modifier.weight(1f)) { voice = "m" }
-                VoiceTab("Маҷҳул · مَجْهُول", voice == "j", true, Modifier.weight(1f)) { voice = "j" }
+                VoiceTab(isoArabic("Маълум · مَعْلُوم"), voice == "m", true, Modifier.weight(1f)) { voice = "m" }
+                VoiceTab(isoArabic("Маҷҳул · مَجْهُول"), voice == "j", true, Modifier.weight(1f)) { voice = "j" }
             }
             val t = if (voice == "j" && cur.j != null) cur.j else cur.m
             if (t != null) VerbTableView(t.title, t.rows)
@@ -209,7 +209,7 @@ fun VerbTableView(title: String, rows: List<VerbRow>) {
                 // the ending that marks the fāʿil is shown in gold
                 Text(if (r.stem != null && r.end != null) buildAnnotatedString {
                     append(r.stem)
-                    withStyle(SpanStyle(color = Gold2, fontWeight = FontWeight.Bold)) { append(r.end) }
+                    withStyle(SpanStyle(color = Gold2)) { append(r.end) } // colour only: a weight change would break the joining of letters
                 } else AnnotatedString(r.ar), color = Ink, fontSize = 23.sp, textAlign = TextAlign.End, style = ArStyle)
             }
         }

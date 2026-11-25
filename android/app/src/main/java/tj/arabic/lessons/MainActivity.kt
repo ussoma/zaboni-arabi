@@ -81,6 +81,8 @@ fun fmt(ms: Long): String {
 }
 fun mb(b: Long) = "%.1f МБ".format(b / 1048576.0)
 fun isArabic(s: String) = s.any { it in '؀'..'ۿ' }
+/** Arabic text without Cyrillic/Latin letters */
+fun isPureArabic(s: String) = isArabic(s) && s.none { it in 'A'..'z' || it in 'Ѐ'..'ӿ' }
 fun ago(t: Long): String {
     if (t <= 0) return "—"
     val d = System.currentTimeMillis() / 1000 - t
@@ -320,6 +322,7 @@ fun MainScreens(ui: PlayerUi) {
         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { Repo.checkUpdate(); runCatching { Repo.loadBooks() } }
     }
     LaunchedEffect(ui.playing) { while (ui.playing) { ui.controller?.let { ui.position = it.currentPosition }; delay(500) } }
+    UpdateDialog()
 
     fun go(s: Screen) { stack.clear(); stack.add(s) }
     fun push(s: Screen) { stack.add(s) }
@@ -471,6 +474,39 @@ fun HomeScreen(ui: PlayerUi, onBook: (Int) -> Unit, onOpen: (LessonItem) -> Unit
             }
         }
     }
+}
+
+/** Asks once per app start (on any screen) to install a newer version found on the server. */
+@Composable
+fun UpdateDialog() {
+    val update by Repo.update.collectAsStateWithLifecycle()
+    val asked by Repo.updateAsked.collectAsStateWithLifecycle()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val u = update ?: return
+    if (asked) return
+    AlertDialog(
+        onDismissRequest = { Repo.updateAsked.value = true },
+        title = { Text("Версияи нав: $u", fontWeight = FontWeight.Bold) },
+        text = { Text("Шумо версияи ${BuildConfig.VERSION_NAME}-ро истифода мебаред. Барнома худаш версияи навро зеркашӣ ва насб мекунад; ҳисоб ва дарсҳои зеркашидаатон нигоҳ дошта мешаванд.") },
+        confirmButton = { TextButton(onClick = { Repo.updateAsked.value = true; Repo.installUpdate(ctx) }) { Text("Навсозӣ", color = Green, fontWeight = FontWeight.Bold) } },
+        dismissButton = { TextButton(onClick = { Repo.updateAsked.value = true }) { Text("Баъдтар", color = Muted) } },
+        containerColor = Color.White,
+    )
+}
+
+/** Version of the installed app and of the newest one on the server. */
+@Composable
+fun VersionCard() {
+    val latest by Repo.latestVersion.collectAsStateWithLifecycle()
+    val update by Repo.update.collectAsStateWithLifecycle()
+    Card {
+        Text("ℹ️ Версияи барнома", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        Text("Дар ин телефон: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = Ink, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+        Text("Охирин дар сервер: " + (latest ?: "…"), color = Ink, fontSize = 15.sp)
+        Text(if (update != null) "Версияи нав ҳаст — тугмаи «Навсозӣ»-ро дар саҳифаи асосӣ ё дар поён пахш кунед." else if (latest != null) "Шумо версияи охиринро доред ✓" else "",
+            color = if (update != null) Gold else Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+    }
+    UpdateCard()
 }
 
 /** Shows when a newer app version is on the server; the new APK installs over this one. */
@@ -845,7 +881,8 @@ fun QuizScreen(lesson: LessonDetail, onClose: () -> Unit, onNext: (Int) -> Unit)
             val q = qs[index]
             LinearProgressIndicator(progress = { index.toFloat() / n }, Modifier.fillMaxWidth().padding(vertical = 10.dp).height(5.dp).clip(CircleShape), color = Green, trackColor = Line)
             Spacer(Modifier.height(10.dp))
-            Text(q.text, fontSize = if (isArabic(q.text) && q.text.length < 12) 34.sp else 20.sp, fontWeight = FontWeight.Bold, lineHeight = 30.sp)
+            Text(q.text, fontSize = if (isPureArabic(q.text) && q.text.length < 12) 34.sp else 20.sp, fontWeight = FontWeight.Bold, lineHeight = if (isPureArabic(q.text)) 44.sp else 30.sp,
+                style = if (isPureArabic(q.text)) ArRtl else androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
             Spacer(Modifier.height(18.dp))
             q.options.forEachIndexed { k, opt ->
                 val sel = picked == k
@@ -854,7 +891,7 @@ fun QuizScreen(lesson: LessonDetail, onClose: () -> Unit, onNext: (Int) -> Unit)
                         .border(1.5.dp, if (sel) Green else Line, RoundedCornerShape(14.dp)).clickable { picked = k }
                         .padding(horizontal = 16.dp, vertical = if (isArabic(opt)) 8.dp else 15.dp),
                     contentAlignment = if (isArabic(opt)) Alignment.Center else Alignment.CenterStart,
-                ) { Text(opt, fontSize = if (isArabic(opt)) 28.sp else 16.sp, color = Ink) }
+                ) { Text(opt, fontSize = if (isPureArabic(opt)) 28.sp else 16.sp, color = Ink, style = if (isPureArabic(opt)) ArRtl else androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content)) }
             }
             Spacer(Modifier.height(16.dp))
             BigButton(if (sending) "Санҷида истодааст…" else if (index + 1 < n) "Саволи навбатӣ" else "Супоридан", enabled = picked != null && !sending) {
@@ -1044,6 +1081,7 @@ fun ProfileScreen() {
                 code?.let { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)); Repo.messages.tryEmit("Нусха бардошта шуд ✓") }
             }
         }
+        VersionCard()
         Spacer(Modifier.height(16.dp))
     }
 }

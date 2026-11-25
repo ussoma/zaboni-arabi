@@ -6,9 +6,13 @@
 <title>Панели админ · Забони Арабӣ</title>
 <meta name="robots" content="noindex">
 <style>
+  @font-face{font-family:"NaskhAr";font-weight:400;font-display:swap;src:url(/app/fonts/noto-naskh-arabic-arabic-400-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200D,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+  @font-face{font-family:"NaskhAr";font-weight:700;font-display:swap;src:url(/app/fonts/noto-naskh-arabic-arabic-700-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200D,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+  input,textarea{unicode-bidi:plaintext}
+
   :root{--bg:#FFFFFF;--card:#E5EFE8;--ink:#17452F;--muted:#668071;--green:#246344;--green2:#246344;--gold:#246344;--line:#DDE8DF;--red:#b4483a;--banner:#123D2B;--search:#F0F5F1}
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 NaskhAr,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
   button,input,textarea,select{font:inherit;color:inherit}
   .hide{display:none!important}
   .top{background:var(--banner);color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}

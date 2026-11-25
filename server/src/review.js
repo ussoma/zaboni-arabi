@@ -235,3 +235,10 @@ export const REVIEW = {
     ],
   },
 };
+
+// questions added later live in review2.js and are merged here
+import { MORE } from "./review2.js";
+for (const [book, lessons] of Object.entries(MORE)) {
+  REVIEW[book] = REVIEW[book] || {};
+  for (const [k, qs] of Object.entries(lessons)) REVIEW[book][k] = [...(REVIEW[book][k] || []), ...qs];
+}

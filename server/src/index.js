@@ -1004,6 +1004,7 @@ export default {
       return new Response(obj.body, { headers: { "content-type": "application/vnd.android.package-archive",
         "content-disposition": 'attachment; filename="zaboni-arabi.apk"', "content-length": String(obj.size), "cache-control": "no-store" } });
     }
+    if (path === "/api/version") return new Response(JSON.stringify({ build: env.BUILD || "dev" }), { headers: { ...JSON_HEADERS, ...CORS, "cache-control": "no-store" } });
     if (path === "/api/app-version") {
       const obj = await env.AUDIO.get("app/version.json");
       return new Response(obj ? obj.body : '{"version_code":0}', { headers: { ...JSON_HEADERS, ...CORS, "cache-control": "no-store" } });

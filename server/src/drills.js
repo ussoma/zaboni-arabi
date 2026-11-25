@@ -1,5 +1,5 @@
 // Машқҳо: practice drills (not tied to unlocking). Hand-written sets + sets generated from the verb tables.
-import { detail, drillVerbIds, PERSONS, ABWAB } from "./verbs.js";
+import { detail, drillVerbIds, PERSONS, ABWAB, verbKind } from "./verbs.js";
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -162,6 +162,64 @@ const SETS = [
       const right = name(v.bab);
       const pool = v.bab <= 6 ? [1, 2, 3, 4, 5, 6] : Array.from({ length: 22 }, (_, i) => i + 1);
       return Q(`${v.madi} ${v.mudari} (${v.meaning}) аз кадом боб аст?`, right, shuffle(pool.filter((n) => n !== v.bab)).map(name), `${v.madi} — ${v.bab_name} (${v.group}).`);
+    } },
+  // ---- more sets generated from the 12-form paradigms (all verb types) ----
+  { id: "sigha12", title: "12 сийға: ин шакл кадом аст?", book: "22 боби сарф", gen: true,
+    rule: "لَمْ + музореъ — ҷаҳд; لَا + музореъ (охир тағйир намеёбад) — нафй; لَا + музореъ (ҷазм) — наҳй; فَاعِلٌ — исми фоил; مَفْعُولٌ — исми мафъул; مَفْعَلٌ/مَفْعِلٌ — исми замон ва макон; مِفْعَلٌ، مِفْعَلَةٌ، مِفْعَالٌ — исми олат; أَفْعَلُ — исми тафзил.",
+    make() {
+      const d = detail(pick(drillVerbIds(false, true)));
+      const NAME = { madi: "Мозӣ", mudari: "Музореъ", fail: "Исми фоил", maful: "Исми мафъул", jahd: "Ҷаҳд", nafy: "Нафй", amr: "Амр", nahy: "Наҳй", zaman: "Исми замон ва макон", makan: "Исми замон ва макон", alat: "Исми олат", tafdil: "Исми тафзил" };
+      const where = new Map(); // form → set of section names
+      for (const s2 of d.sections) for (const t of [s2.m, s2.j]) if (t) for (const r of t.rows) { if (!where.has(r.ar)) where.set(r.ar, new Set()); where.get(r.ar).add(NAME[s2.key]); }
+      const s2 = pick(d.sections.filter((x) => x.m && x.key !== "makan" && x.m.rows[0].ar.split(" ").length <= 2));
+      const rows = s2.key === "amr" ? s2.m.rows.slice(0, 6) : s2.m.rows;
+      const r = pick(rows); if (where.get(r.ar).size !== 1) return null;
+      const right = NAME[s2.key];
+      return Q(`«${r.ar}» (${d.verb.masdar_tj}) аз 12 сийғаи сарф кадом аст?`, right, shuffle([...new Set(Object.values(NAME))]), `${r.ar} — ${r.tj}.`);
+    } },
+  { id: "naw", title: "Навъи феъл: саҳеҳ, маҳмуз, музоъаф, мисол, аҷваф, ноқис", book: "22 боби сарф", gen: true,
+    rule: "Ҳарфи иллат (و، ي) дар ف — мисол, дар ع — аҷваф, дар ل — ноқис; ҳамза — маҳмуз; ع ва ل аз як ҷинс — музоъаф; ҳеҷ кадом — саҳеҳи солим.",
+    make() {
+      const id = pick(drillVerbIds(false, true)); const k = verbKind(id); if (!k) return null;
+      const d = detail(id);
+      return Q(`«${d.verb.madi} ${d.verb.mudari}» (${d.verb.meaning}) кадом навъ аст?`, k.name, shuffle(["Саҳеҳи солим", "Маҳмуз", "Музоъаф", "Мисол", "Аҷваф", "Ноқис"]), k.why);
+    } },
+  { id: "amr2", title: "Амри ҳозирро ёбед", book: "22 боби сарф", gen: true,
+    rule: "Амри ҳозир аз музореъи мухотаб: ҳарфи музореъ меафтад, охир ҷазм мешавад; агар баъд аз он ҳарфи сокин монад, ҳамзаи васл меояд: تَضْرِبُ ← اِضْرِبْ، تَقُولُ ← قُلْ، تَدْعُو ← اُدْعُ، تَعِدُ ← عِدْ.",
+    make() {
+      const d = detail(pick(drillVerbIds()));
+      const sec = (k) => d.sections.find((x) => x.key === k);
+      const amr = sec("amr").m.rows[0].ar, nahy = sec("nahy").m.rows[6].ar, jahd = sec("jahd").m.rows[6].ar;
+      const wrong = [nahy, jahd, d.verb.madi, sec("mudari").m.rows[6].ar].filter((x) => x !== amr);
+      return Q(`Амри ҳозири «${d.verb.madi} ${d.verb.mudari}» (ту, як мард) кадом аст?`, amr, wrong, `${amr} — ${sec("amr").m.rows[0].tj}`);
+    } },
+  { id: "manfi", title: "Ҷаҳд, нафй ё наҳй: маъноро ёбед", book: "22 боби сарф", gen: true,
+    rule: "لَمْ يَفْعَلْ — накардааст (ҷаҳд); لَا يَفْعَلُ — намекунад (нафй); لَا تَفْعَلْ — макун (наҳй).",
+    make() {
+      const d = detail(pick(drillVerbIds(false, true)));
+      const k = pick([0, 2, 3, 6, 8, 9, 12, 13]);
+      const opts = ["jahd", "nafy", "nahy", "madi"].map((key) => d.sections.find((x) => x.key === key).m.rows[k]);
+      if (new Set(opts.map((r) => r.ar)).size < 4 || new Set(opts.map((r) => r.tj)).size < 4) return null;
+      const r = pick(opts.slice(0, 3));
+      return Q(`«${r.ar}» чӣ маъно дорад?`, r.tj, opts.map((x) => x.tj), `${r.ar} — ${r.tj}.`);
+    } },
+  { id: "masdar", title: "Масдари феълро ёбед", book: "22 боби сарф", gen: true,
+    rule: "Масдар асли 12 чиз аст; тарҷумааш бо «-тан/-дан» тамом мешавад. Масдари сулосии муҷаррад самоӣ аст (аз луғат), масдари мазид қиёсӣ: أَفْعَلَ ← إِفْعَالٌ، فَعَّلَ ← تَفْعِيلٌ، اِسْتَفْعَلَ ← اِسْتِفْعَالٌ…",
+    make() {
+      const ids = drillVerbIds(false, true); const d = detail(pick(ids));
+      const others = shuffle(ids).slice(0, 8).map((i) => detail(i).masdar).filter((m) => m && m !== d.masdar);
+      const fa = d.sections.find((x) => x.key === "fail").m.rows[0].ar;
+      return Q(`Масдари «${d.verb.madi} ${d.verb.mudari}» (${d.verb.meaning}) кадом аст?`, d.masdar, [fa, ...others], `${d.masdar} — ${d.verb.masdar_tj}.`);
+    } },
+  { id: "majhul2", title: "Маҷҳули сийғаро ёбед", book: "22 боби сарф", gen: true,
+    rule: "Маҷҳули мозӣ: ҳарфи аввал замма, моқабли охир касра (ضُرِبَ، قِيلَ، دُعِيَ). Маҷҳули музореъ: ҳарфи музореъ замма, моқабли охир фатҳа (يُضْرَبُ، يُقَالُ، يُدْعَى).",
+    make() {
+      const d = detail(pick(drillVerbIds(true, true)));
+      const key = pick(["madi", "mudari", "jahd"]); const s2 = d.sections.find((x) => x.key === key);
+      const k = Math.floor(Math.random() * 14); const m = s2.m.rows[k], j = s2.j.rows[k];
+      const wrong = shuffle(s2.j.rows.filter((r) => r.ar !== j.ar).map((r) => r.ar)).slice(0, 2);
+      if (m.ar === j.ar) return null;
+      return Q(`Маҷҳули «${m.ar}» кадом аст?`, j.ar, [m.ar, ...wrong], `${j.ar} — ${j.tj}.`);
     } },
 ];
 

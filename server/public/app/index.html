@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="tg">
 <head>
+<meta http-equiv="Cache-Control" content="no-cache">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f5c4a">
@@ -15,8 +16,10 @@
     --green:#246344; --green-2:#246344; --gold:#246344; --line:#DDE8DF;
     --banner:#123D2B; --search:#F0F5F1; --btext:#D6EBDD;
   }
+  @font-face{font-family:"NaskhAr";font-style:normal;font-weight:400;font-display:swap;src:url(/app/fonts/noto-naskh-arabic-arabic-400-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200D,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+  @font-face{font-family:"NaskhAr";font-style:normal;font-weight:700;font-display:swap;src:url(/app/fonts/noto-naskh-arabic-arabic-700-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200D,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:NaskhAr,Inter,system-ui,sans-serif}
   body{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
   body.playing{padding-bottom:calc(270px + env(safe-area-inset-bottom))}
   .wrap{max-width:560px;margin:0 auto}
@@ -25,7 +28,7 @@
     background:var(--banner);color:#fff;margin:calc(12px + env(safe-area-inset-top)) 16px 6px;padding:24px 22px;
     border-radius:24px;position:relative;overflow:hidden
   }
-  .ar{font-family:Amiri,serif;font-size:40px;line-height:1.1;color:#f3d79c;direction:rtl}
+  .ar{font-family:NaskhAr,Amiri,serif;unicode-bidi:isolate;font-size:40px;line-height:1.1;color:#f3d79c;direction:rtl}
   h1{margin:0 0 4px;font-size:30px;font-weight:700;line-height:1.15}
   .sub{color:var(--btext);font-size:18px;font-weight:500;line-height:1.35;margin-top:8px}
   .extra{color:var(--btext);opacity:.85;font-size:15px;line-height:1.45;margin-top:8px}
@@ -97,7 +100,7 @@
   .qq{font-size:19px;margin:0 0 16px;line-height:1.35}
   .opts{display:flex;flex-direction:column;gap:10px}
   .opt{text-align:left;font:inherit;font-size:16px;padding:14px 16px;border-radius:14px;border:1.5px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
-  .opt.arx{font-family:Amiri,serif;font-size:28px;text-align:center;padding:6px}
+  .opt.arx{font-family:NaskhAr,Amiri,serif;font-size:28px;text-align:center;padding:6px}
   .opt.sel{border-color:var(--green);background:var(--card)}
   .opt.right{border-color:#1f8a5b;background:#e3f4ea}
   .opt.wrong{border-color:#c2452d;background:#fbe9e5}
@@ -128,8 +131,8 @@
   .pdfrow .num{font-size:22px}
   .pdfbtn{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 16px 0;background:var(--card);color:var(--green);border-radius:16px;padding:14px;font-weight:700;text-decoration:none}
   .tstat{font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;background:#fff;color:var(--green);flex:none}
-  .arx{font-family:Amiri,"Noto Naskh Arabic",serif;direction:rtl}
-  .fa{color:#B8860B;font-weight:700}
+  .arx{font-family:NaskhAr,Amiri,"Noto Naskh Arabic",serif;direction:rtl;unicode-bidi:isolate}
+  .fa{color:#B8860B}
   .pron{margin-top:4px;font-size:13px;color:var(--ink);line-height:1.5}
   .pron .arx{font-size:16px;color:#B8860B}
   .sgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 16px}
@@ -137,6 +140,7 @@
   .sbtn b{font-size:13px}
   .sbtn .arx{font-size:15px}
   .sbtn.on{background:var(--green);color:#fff}
+  .note,.mat,.dq,.dexp,.info,.muted{unicode-bidi:plaintext}
   .vtab{flex:1;border:2px solid var(--green);background:#fff;color:var(--green);font:inherit;font-weight:700;border-radius:14px;padding:12px;cursor:pointer}
   .vtab.on{background:var(--green);color:#fff}
   .vtab:disabled{opacity:.4}
@@ -317,10 +321,10 @@
   <div class="card step" id="st2"><div class="snum">2</div><div class="meta">
     <h3>Маводи таълимӣ</h3>
     <div class="info" id="st2info"></div>
-    <div class="mat hide" id="st2mat" dir="auto"></div>
+    <div class="mat hide" id="st2mat"></div>
     <button class="big hide" id="st2go">Хондам ✓</button>
   </div></div>
-  <div class="card hide" id="lTask"><h3 style="margin:0 0 6px">✍️ Супориши амалӣ</h3><div class="mat" id="lTaskText" dir="auto"></div></div>
+  <div class="card hide" id="lTask"><h3 style="margin:0 0 6px">✍️ Супориши амалӣ</h3><div class="mat" id="lTaskText"></div></div>
   <div class="card hide" id="lFiles"><h3 style="margin:0 0 6px">📎 Маводи иловагӣ</h3><div id="lFilesList"></div></div>
   <div class="card step" id="st3"><div class="snum">3</div><div class="meta">
     <h3>Тест</h3>
@@ -371,6 +375,7 @@
     <div id="pCode" style="font-size:26px;font-weight:700;letter-spacing:2px;text-align:center;margin:14px 0 4px;color:var(--green)">—</div>
     <button class="big sec" id="pCopy">Нусха бардоштан</button>
   </div>
+  <div class="card"><h3>ℹ️ Версия</h3><div class="muted" id="pVer">—</div></div>
   <div style="height:16px"></div>
 </div>
 
@@ -422,12 +427,41 @@ const audio = $("audio");
 
 function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 2600); }
 
+/* Arabic phrases inside Tajik/Russian text are wrapped in Unicode isolates (FSI … PDI), so they keep their own
+   right-to-left order and never mix with the surrounding words, numbers or brackets. Letters are never reordered by code. */
+const AR_RUN = /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿](?:[^\n\rA-Za-zЀ-ӿ0-9⁨⁩()\[\]·—–|;:/+]*[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿])?/g; // an Arabic phrase: Arabic letters with the spaces, signs and arrows between them
+const LTR_CH = /[A-Za-z\u0400-\u04FF0-9]/;
+const isoAr = (t) => { if (typeof t !== "string") return t; t = t.replace(/[\u2068\u2069]/g, ""); return LTR_CH.test(t) ? t.replace(AR_RUN, (m) => "\u2068" + m + "\u2069") : t; };
+/* safety net: any text that appears on the page (also hard-coded labels) gets the same isolation */
+function isoNode(root) {
+  if (root.nodeType === 3) { const v = isoAr(root.data); if (v !== root.data) root.data = v; return; }
+  if (root.nodeType !== 1 || root.tagName === "SCRIPT" || root.tagName === "STYLE") return;
+  if (root.placeholder) { const v = isoAr(root.placeholder); if (v !== root.placeholder) root.placeholder = v; }
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); const list = []; while (w.nextNode()) list.push(w.currentNode);
+  list.forEach((n) => { const v = isoAr(n.data); if (v !== n.data) n.data = v; });
+  root.querySelectorAll && root.querySelectorAll("[placeholder]").forEach((e) => { const v = isoAr(e.placeholder); if (v !== e.placeholder) e.placeholder = v; });
+}
+document.addEventListener("DOMContentLoaded", () => { isoNode(document.body); new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach(isoNode))).observe(document.body, { childList: true, subtree: true }); });
+/* version control: the page knows its build; when the server has a newer build the page reloads itself once */
+const BUILD = "__BUILD__";
+async function checkBuild() {
+  try {
+    const v = await (await fetch("/api/version", { cache: "no-store" })).json();
+    const el = document.getElementById("pVer"); if (el) el.textContent = `Версияи саҳифа: ${BUILD} · дар сервер: ${v.build}` + (v.build === BUILD ? " ✓" : "");
+    if (v.build && v.build !== "dev" && BUILD !== "__" + "BUILD__" && v.build !== BUILD && sessionStorage.getItem("za_reloaded") !== v.build) {
+      sessionStorage.setItem("za_reloaded", v.build); location.reload();
+    }
+  } catch {}
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkBuild(); });
+window.addEventListener("load", checkBuild);
+const isoJson = (o) => typeof o === "string" ? isoAr(o) : Array.isArray(o) ? o.map(isoJson) : o && typeof o === "object" ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, isoJson(v)])) : o;
 async function api(path, opts = {}) {
   const r = await fetch(path, { ...opts, headers: { "content-type": "application/json", ...(TOKEN ? { authorization: "Bearer " + TOKEN } : {}), ...(opts.headers || {}) } });
   const d = await r.json().catch(() => ({}));
   if (r.status === 401 && TOKEN) { logout(); throw new Error("Аз нав ворид шавед"); }
   if (!r.ok) throw new Error(d.error || "Хато " + r.status);
-  return d;
+  return isoJson(d);
 }
 
 /* ---------- views ---------- */
@@ -589,9 +623,9 @@ function drawDrill() {
     $("dAgain").onclick = () => startDrill(d.id); $("dList").onclick = loadDrills; return;
   }
   const q = d.questions[d.i];
-  $("tDrill").innerHTML = `<div class="note" dir="auto">📌 ${esc(d.rule)}</div><div class="dprog"><i style="width:${d.i / n * 100}%"></i></div>
-    <div class="dq"><div class="info" style="color:var(--muted);font-size:13px">Саволи ${d.i + 1} аз ${n}</div><h3 dir="auto">${esc(q.text)}</h3>
-    ${q.options.map((o, k) => `<button class="dopt ${isAr(o) ? "arx" : ""}" data-k="${k}" dir="auto">${esc(o)}</button>`).join("")}
+  $("tDrill").innerHTML = `<div class="note">📌 ${esc(d.rule)}</div><div class="dprog"><i style="width:${d.i / n * 100}%"></i></div>
+    <div class="dq"><div class="info" style="color:var(--muted);font-size:13px">Саволи ${d.i + 1} аз ${n}</div><h3>${esc(q.text)}</h3>
+    ${q.options.map((o, k) => `<button class="dopt ${isAr(o) ? "arx" : ""}" data-k="${k}">${esc(o)}</button>`).join("")}
     <div id="dExp"></div></div>`;
   d.answered = false;
 }
@@ -603,7 +637,7 @@ $("tDrill").onclick = (e) => {
   const q = d.questions[d.i], k = +b.dataset.k, ok = k === q.correct;
   if (ok) d.right++;
   document.querySelectorAll(".dopt").forEach((x) => { if (+x.dataset.k === q.correct) x.classList.add("ok"); else if (x === b) x.classList.add("bad"); });
-  $("dExp").innerHTML = `<div class="dexp" dir="auto"><b>${ok ? "✓ Дуруст!" : "✗ Нодуруст."}</b> ${esc(q.explanation || "")}</div><button class="big" id="dNext">${d.i + 1 < d.questions.length ? "Саволи навбатӣ" : "Натиҷа"}</button>`;
+  $("dExp").innerHTML = `<div class="dexp"><b>${ok ? "✓ Дуруст!" : "✗ Нодуруст."}</b> ${esc(q.explanation || "")}</div><button class="big" id="dNext">${d.i + 1 < d.questions.length ? "Саволи навбатӣ" : "Натиҷа"}</button>`;
 };
 async function loadTestBooks() {
   try {
@@ -641,7 +675,7 @@ $("vq").oninput = () => { clearTimeout(VTIMER); VTIMER = setTimeout(async () => 
   } catch (er) { toast(er.message); } }, 250); };
 async function showBab(n) {
   try { const r = await api("/api/abwab/" + n);
-    $("vTitle").textContent = r.bab.pattern; $("vSub").textContent = r.bab.name + " · " + r.bab.group;
+    $("vTitle").textContent = r.bab.pattern; $("vSub").textContent = isoAr(r.bab.name + " · " + r.bab.group);
     $("vBody").innerHTML = `<div class="list" style="margin-top:12px">${r.verbs.map(verbRow).join("")}</div>`; VBACK = null; view("vVerb"); scrollTo(0, 0);
   } catch (er) { toast(er.message); }
 }
@@ -656,7 +690,7 @@ let VSEC = "madi";
 function renderVerb() {
   const d = VDATA, v = d.verb;
   $("vTitle").textContent = v.madi + " " + v.mudari;
-  $("vSub").textContent = `${d.masdar ? d.masdar + " — " : ""}${v.masdar_tj} · ${v.bab_name} (${d.pattern}) · ${v.group}${d.kind ? " · " + d.kind : ""}${v.lazim ? " · лозим" : " · мутаъаддӣ"}`;
+  $("vSub").textContent = isoAr(`${d.masdar ? d.masdar + " — " : ""}${v.masdar_tj} · ${v.bab_name} (${d.pattern}) · ${v.group}${d.kind ? " · " + d.kind : ""}${v.lazim ? " · лозим" : " · мутаъаддӣ"}`);
   const arCell = (r) => r.stem !== undefined ? `${esc(r.stem)}<span class="fa">${esc(r.end)}</span>` : esc(r.ar);
   const pron = (r) => r.pron ? `<div class="pron"><span class="arx">${esc(r.pron.ar)}</span> · ${esc(r.pron.tj)}<br><span class="arx">${esc(r.pron.gram)}</span></div>` : "";
   const tr = (r) => `<tr><td style="color:var(--muted);font-size:13px;padding:8px 10px">${esc(r.label)}${pron(r)}</td><td class="arx" dir="rtl" style="font-size:22px;padding:8px 10px;color:var(--ink);white-space:nowrap">${arCell(r)}</td><td style="font-size:14px;padding:8px 10px">${esc(r.tj)}</td></tr>`;
@@ -829,7 +863,7 @@ function drawQ() {
     box.innerHTML = `<div class="qres"><div class="big">${r.passed ? "🎉" : "📖"}</div><h3>${r.passed ? "Офарин! Тест супорида шуд" : "Боз як бор кӯшиш кунед"}</h3>
       <p>Ҷавобҳои дуруст: <b>${r.correct} аз ${r.total}</b> (${r.percent}%)<br>${r.passed ? (r.next ? `«${esc(r.next.title)}» кушода шуд.` : "Ин дарс тамом шуд!") : `Барои гузаштан ${r.pass_percent}% лозим аст. Дарс ва маводро такрор кунед.`}</p>
       <div class="res">${r.results.map((ok, i) => `<span class="${ok ? "y" : "n"}">${i + 1}: ${ok ? "✓" : "✗"}</span>`).join("")}</div>
-      ${(r.explanations || []).map((e, i) => e ? `<div class="expl" dir="auto"><b>${i + 1}.</b> ${esc(e)}</div>` : "").join("")}
+      ${(r.explanations || []).map((e, i) => e ? `<div class="expl"><b>${i + 1}.</b> ${esc(e)}</div>` : "").join("")}
       ${r.attempts_left !== null && r.attempts_left !== undefined && !r.passed ? `<p style="margin-top:8px">Кӯшишҳои боқимонда: <b>${r.attempts_left}</b></p>` : ""}
       ${r.passed && r.next ? '<button class="qbtn" id="qNext">Ба дарси навбатӣ</button>' : r.passed || r.attempts_left === 0 ? "" : '<button class="qbtn" id="qRetry">Аз нав супоридан</button>'}
       <button class="qlink" id="qClose">Пӯшидан</button></div>`;
@@ -840,7 +874,7 @@ function drawQ() {
   }
   const i = qz.i, q = qs[i];
   box.innerHTML = `<div class="qhead"><span>${esc(L.title)} · Тест</span><span>${i + 1} / ${n}</span></div><div class="qprog"><i style="width:${i / n * 100}%"></i></div>
-    <h3 class="qq" dir="auto">${esc(q.text)}</h3><div class="opts">${q.options.map((a, k) => `<button class="opt ${isAr(a) ? "arx" : ""}" data-k="${k}" dir="auto">${esc(a)}</button>`).join("")}</div>
+    <h3 class="qq">${esc(q.text)}</h3><div class="opts">${q.options.map((a, k) => `<button class="opt ${isAr(a) ? "arx" : ""}" data-k="${k}">${esc(a)}</button>`).join("")}</div>
     <button class="qbtn" id="qGo" disabled>${i + 1 < n ? "Саволи навбатӣ" : "Супоридан"}</button>`;
   box.querySelectorAll(".opt").forEach((o) => (o.onclick = () => { box.querySelectorAll(".opt").forEach((x) => x.classList.remove("sel")); o.classList.add("sel"); qz.picked = +o.dataset.k; $("qGo").disabled = false; }));
   $("qGo").onclick = async () => {

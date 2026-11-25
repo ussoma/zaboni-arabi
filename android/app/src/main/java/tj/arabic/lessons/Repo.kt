@@ -162,6 +162,8 @@ object Repo {
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     /** name of a newer app version on the server, if there is one */
     val update = MutableStateFlow<String?>(null)
+    val updateAsked = MutableStateFlow(false)
+    val latestVersion = MutableStateFlow<String?>(null)
 
     /** null = idle, 0..1 = downloading, 2 = ready to install */
     val updateProgress = MutableStateFlow<Float?>(null)
@@ -191,6 +193,7 @@ object Repo {
                 } }
                 if (total > 0 && part.length() != total) throw IllegalStateException("incomplete")
                 f.delete(); if (!part.renameTo(f)) throw IllegalStateException("rename")
+                checkApk(ctx, f)?.let { problem -> f.delete(); updateProgress.value = null; messages.tryEmit(problem); return@launch }
                 updateProgress.value = 2f
                 withContext(Dispatchers.Main) { openInstaller(ctx, f) }
             } catch (e: Exception) {
@@ -199,6 +202,20 @@ object Repo {
             }
         }
     }
+    /** null when the downloaded APK can be installed over this app; otherwise a message for the user */
+    private fun checkApk(ctx: Context, f: File): String? = runCatching {
+        if (android.os.Build.VERSION.SDK_INT < 28) return@runCatching null
+        val pm = ctx.packageManager
+        val flag = android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+        val arch = pm.getPackageArchiveInfo(f.path, flag) ?: return@runCatching "Файли зеркашидашуда вайрон аст. Боз кӯшиш кунед."
+        if (arch.packageName != ctx.packageName) return@runCatching "Файли нодуруст зеркашӣ шуд."
+        val mine = pm.getPackageInfo(ctx.packageName, flag)
+        fun certs(i: android.content.pm.PackageInfo) = i.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet() ?: emptySet()
+        if (certs(arch).isNotEmpty() && certs(mine).isNotEmpty() && certs(arch) != certs(mine))
+            "Ин барнома бо версияи кӯҳнаи имзо насб шудааст ва навсозӣ болои он ғайриимкон аст. Як бор: рамзи барқарорсозиро аз «Профил» нависед, барномаро нест кунед ва аз ${BuildConfig.SERVER_URL}/download аз нав насб кунед."
+        else null
+    }.getOrNull()
+
     fun openInstaller(ctx: Context, f: File = updateFile()) {
         val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
         runCatching {
@@ -210,6 +227,7 @@ object Repo {
     suspend fun checkUpdate() {
         runCatching {
             val o = withContext(Dispatchers.IO) { request("GET", "/api/app-version") }
+            latestVersion.value = "${o.optString("version_name")} (${o.optInt("version_code")})"
             if (o.optInt("version_code") > BuildConfig.VERSION_CODE) update.value = o.optString("version_name")
         }
     }
@@ -238,7 +256,7 @@ object Repo {
         }
         val code = conn.responseCode
         val text = (if (code < 400) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: "{}"
-        val json = runCatching { JSONObject(text) }.getOrElse { JSONObject() }
+        val json = runCatching { isoJson(JSONObject(text)) as JSONObject }.getOrElse { JSONObject() }
         if (code == 401 && token.value != null && !path.startsWith("/api/auth/")) { clearLogin(); throw ApiException("Аз нав ворид шавед", 401) }
         if (code >= 400) throw ApiException(json.optString("error", "Хато $code"), code)
         return json

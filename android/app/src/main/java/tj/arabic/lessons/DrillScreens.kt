@@ -51,7 +51,7 @@ fun TestsHome(onDrills: () -> Unit, onBooks: () -> Unit, onAbwab: () -> Unit) {
             me?.stats?.let { Text("Миёнаи натиҷа: ${it.avgScore}% · супорида: ${it.completed}", color = BannerText, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp)) }
         }
         Spacer(Modifier.height(6.dp))
-        BigCard("✍️", "Машқҳо", "Машқҳои кӯтоҳ: «ال» ва танвин, исм ва феъл, сийғаҳо, маълум ва маҷҳул, бобҳо…", onDrills)
+        BigCard("✍️", "Машқҳо", isoArabic("Машқҳои кӯтоҳ: «ال» ва танвин, исм ва феъл, сийғаҳо, маълум ва маҷҳул, бобҳо…"), onDrills)
         BigCard("📝", "Саволу ҷавоб аз 4 китоб", "Тестҳои ҳамаи дарсҳо: Амсила, Бидон, Муқаддимотӣ, Мутавассита", onBooks)
         BigCard("📚", "22 боби сарф", "Ҷустуҷӯи феъл: боб, сарфи сағир, 14 сийға, маълум ва маҷҳул", onAbwab)
     }
@@ -151,9 +151,9 @@ fun DrillScreen(id: String, onBack: () -> Unit) {
                 val p = picked
                 val bg = when { p == null -> Color.White; k == q.correct -> Color(0xFFE3F4EA); k == p -> Color(0xFFFBE9E5); else -> Color.White }
                 val bd = when { p == null -> Color.Transparent; k == q.correct -> Color(0xFF1F8A5B); k == p -> Color(0xFFB4483A); else -> Color.Transparent }
-                val ar = isAr.containsMatchIn(o)
-                Text(o, color = Ink, fontSize = if (ar) 25.sp else 17.sp, lineHeight = if (ar) 38.sp else 24.sp,
-                    style = androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Content),
+                val ar = isPureArabic(o)
+                Text(o, color = Ink, fontSize = if (ar) 25.sp else 17.sp, lineHeight = if (ar) 40.sp else 24.sp,
+                    style = if (ar) ArAuto else androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Content),
                     modifier = Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(bg).border(2.dp, bd, RoundedCornerShape(14.dp))
                         .clickable(enabled = p == null) { picked = k; if (k == q.correct) right++ }.padding(horizontal = 14.dp, vertical = if (ar) 6.dp else 13.dp))
             }

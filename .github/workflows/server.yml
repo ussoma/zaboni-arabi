@@ -70,7 +70,10 @@ jobs:
           fi
 
       - name: Насб
-        run: npx wrangler deploy 2>&1 | tee deploy.log
+        run: |
+          B="${{ github.run_number }}-${GITHUB_SHA::7}"
+          sed -i "s/__BUILD__/$B/g" public/app/index.html
+          npx wrangler deploy --var "BUILD:$B" 2>&1 | tee deploy.log
 
       - name: Пароли админ
         env:
