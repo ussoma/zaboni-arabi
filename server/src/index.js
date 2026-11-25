@@ -16,6 +16,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 import * as Verbs from "./verbs.js";
+import * as Drills from "./drills.js";
 
 const KEY = "content";
 const BUCKET = 10;          // seconds of audio per listening bucket
@@ -967,6 +968,13 @@ export default {
     if (path === "/api/app-version") {
       const obj = await env.AUDIO.get("app/version.json");
       return new Response(obj ? obj.body : '{"version_code":0}', { headers: { ...JSON_HEADERS, ...CORS, "cache-control": "no-store" } });
+    }
+    // practice drills (public; generated fresh on every request)
+    if (path === "/api/drills" || path.startsWith("/api/drills/")) {
+      const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { ...JSON_HEADERS, ...CORS, "cache-control": "no-store" } });
+      if (path === "/api/drills") return J({ drills: Drills.drillList() });
+      const d = Drills.drill(decodeURIComponent(path.slice(12)), 10);
+      return d ? J(d) : J({ error: "Машқ ёфт нашуд" }, 404);
     }
     // verb dictionary (public, computed in the worker)
     if (path.startsWith("/api/verbs") || path.startsWith("/api/abwab")) {

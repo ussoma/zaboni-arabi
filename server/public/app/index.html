@@ -132,6 +132,19 @@
   .vtab{flex:1;border:2px solid var(--green);background:#fff;color:var(--green);font:inherit;font-weight:700;border-radius:14px;padding:12px;cursor:pointer}
   .vtab.on{background:var(--green);color:#fff}
   .vtab:disabled{opacity:.4}
+  .tcard{display:flex;align-items:center;gap:14px;margin:12px 16px 0;padding:18px;border-radius:20px;background:var(--card);cursor:pointer}
+  .tcard .ic{width:54px;height:54px;border-radius:16px;background:var(--green);color:#fff;display:grid;place-items:center;font-size:26px;flex:none}
+  .tcard b{display:block;font-size:17px;color:var(--ink)}
+  .tcard small{display:block;color:var(--muted);font-size:13px;margin-top:3px;line-height:1.35}
+  .dq{margin:14px 16px 0;padding:16px;border-radius:18px;background:var(--card)}
+  .dq h3{margin:0 0 12px;font-size:19px;line-height:1.5;unicode-bidi:plaintext}
+  .dopt{display:block;width:100%;text-align:start;margin-top:8px;padding:13px 14px;border-radius:14px;border:2px solid transparent;background:#fff;font:inherit;font-size:17px;color:var(--ink);cursor:pointer;unicode-bidi:plaintext}
+  .dopt.arx{font-size:26px;line-height:1.6;padding:8px 14px}
+  .dopt.ok{border-color:#1f8a5b;background:#e3f4ea}
+  .dopt.bad{border-color:#b4483a;background:#fbe9e5}
+  .dexp{margin-top:12px;font-size:15px;line-height:1.5;color:var(--ink);unicode-bidi:plaintext}
+  .dprog{height:6px;border-radius:6px;background:var(--line);margin:12px 16px 0;overflow:hidden}
+  .dprog i{display:block;height:100%;background:var(--green)}
   .tstat.y{background:var(--green);color:#fff}
   @media (min-width:900px){ .wrap{max-width:720px} }
 
@@ -262,11 +275,13 @@
 
 <!-- ===== TESTS ===== -->
 <div id="vTests" class="wrap hide">
-  <header><h1>Тестҳо</h1><div class="sub">Тестро супоред — дарси навбатӣ кушода мешавад. Гӯш кардани аудио ихтиёрӣ аст.</div></header>
-  <label class="search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#668071" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+  <header><button class="back hide" id="tBack">‹ Бозгашт</button><h1 id="tH">Тестҳо</h1><div class="sub" id="tSub"></div></header>
+  <div id="tRoot"></div>
+  <div id="tAbwab" class="hide"><label class="search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#668071" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="vq" type="search" dir="auto" placeholder="Ҷустуҷӯи феъл: ضَرَبَ, يَكْتُبُ, зад…" autocomplete="off"></label>
-  <div id="vRes"></div>
+  <div id="vRes"></div></div>
   <div id="tList"></div>
+  <div id="tDrill" class="hide"></div>
 </div>
 
 <!-- ===== VERB ===== -->
@@ -421,7 +436,7 @@ $("nav").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.v === "vHome") loadHome();
   if (b.dataset.v === "vBooks") loadBooksView();
-  if (b.dataset.v === "vTests") loadTests();
+  if (b.dataset.v === "vTests") tRoot();
   if (b.dataset.v === "vRating") loadRating();
   if (b.dataset.v === "vProfile") loadProfile();
 };
@@ -504,7 +519,7 @@ function openBook(id) {
   view("vBook");
 }
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (b) openBook(+b.dataset.b); });
-$("goTests").onclick = () => loadTests();
+$("goTests").onclick = () => tRoot();
 $("goRating").onclick = () => loadRating();
 $("bBack").onclick = () => loadHome();
 function onLessonClick(e) {
@@ -515,7 +530,74 @@ function onLessonClick(e) {
 }
 $("list").onclick = onLessonClick;
 $("results").onclick = onLessonClick;
+let TMODE = "root", DRILLS = null, DR = null;
+function tShow(mode, title, sub) {
+  TMODE = mode;
+  $("tH").textContent = title; $("tSub").textContent = sub || "";
+  $("tBack").classList.toggle("hide", mode === "root");
+  $("tRoot").classList.toggle("hide", mode !== "root");
+  $("tAbwab").classList.toggle("hide", mode !== "abwab");
+  $("tList").classList.toggle("hide", mode !== "books" && mode !== "abwab" && mode !== "drills");
+  $("tDrill").classList.toggle("hide", mode !== "drill");
+  view("vTests");
+}
+function tRoot() {
+  $("tRoot").innerHTML = `
+    <div class="tcard" data-t="drills"><div class="ic">✍️</div><div><b>Машқҳо</b><small>Машқҳои кӯтоҳ: «ال» ва танвин, исм ва феъл, сийғаҳо, маълум ва маҷҳул, бобҳо…</small></div></div>
+    <div class="tcard" data-t="books"><div class="ic">📝</div><div><b>Саволу ҷавоб аз 4 китоб</b><small>Тестҳои ҳамаи дарсҳо: Амсила, Бидон, Муқаддимотӣ, Мутавассита</small></div></div>
+    <div class="tcard" data-t="abwab"><div class="ic">📚</div><div><b>22 боби сарф</b><small>Ҷустуҷӯи феъл: боб, сарфи сағир, 14 сийға, маълум ва маҷҳул</small></div></div>`;
+  tShow("root", "Тестҳо", "Бахшро интихоб кунед");
+}
+$("tRoot").onclick = (e) => { const c = e.target.closest("[data-t]"); if (!c) return; ({ drills: loadDrills, books: loadTestBooks, abwab: loadAbwab })[c.dataset.t](); };
+$("tBack").onclick = () => { if (TMODE === "drill") return loadDrills(); tRoot(); };
 async function loadTests() {
+  if (TMODE === "books") return loadTestBooks();
+  if (TMODE === "abwab") return loadAbwab();
+  if (TMODE === "drills" || TMODE === "drill") return loadDrills();
+  tRoot();
+}
+async function loadAbwab() {
+  try { $("tList").innerHTML = await abwabHtml(); tShow("abwab", "22 боби сарф", "Феълро нависед ё бобро интихоб кунед"); } catch (er) { toast(er.message); }
+}
+async function loadDrills() {
+  try {
+    if (!DRILLS) DRILLS = (await api("/api/drills")).drills;
+    const groups = {};
+    DRILLS.forEach((d) => (groups[d.book] = groups[d.book] || []).push(d));
+    $("tList").innerHTML = Object.entries(groups).map(([b, list]) => `<div class="section">${esc(b)}</div><div class="list">` + list.map((d) => `<div class="lesson" data-drill="${d.id}"><div class="num">✍️</div>
+      <div class="meta"><div class="title">${esc(d.title)}</div><div class="info">${d.generated ? "Ҳар бор саволҳои нав" : "10 савол"}</div></div></div>`).join("") + `</div>`).join("");
+    tShow("drills", "Машқҳо", "Ҷавоб фавран санҷида мешавад. Ба пешрафт ва рейтинг таъсир намерасонад.");
+  } catch (er) { toast(er.message); }
+}
+async function startDrill(id) {
+  try { DR = { ...(await api("/api/drills/" + encodeURIComponent(id))), i: 0, right: 0, answered: false }; drawDrill(); tShow("drill", DR.title, DR.book); }
+  catch (er) { toast(er.message); }
+}
+function drawDrill() {
+  const d = DR, n = d.questions.length;
+  if (d.i >= n) {
+    $("tDrill").innerHTML = `<div class="dq" style="text-align:center"><div style="font-size:54px">${d.right >= n * 0.8 ? "🎉" : "📖"}</div>
+      <h3>Натиҷа: ${d.right} аз ${n}</h3><button class="big" id="dAgain">Боз 10 савол</button><button class="big" id="dList" style="background:#fff;color:var(--green)">Ба рӯйхати машқҳо</button></div>`;
+    $("dAgain").onclick = () => startDrill(d.id); $("dList").onclick = loadDrills; return;
+  }
+  const q = d.questions[d.i];
+  $("tDrill").innerHTML = `<div class="note" dir="auto">📌 ${esc(d.rule)}</div><div class="dprog"><i style="width:${d.i / n * 100}%"></i></div>
+    <div class="dq"><div class="info" style="color:var(--muted);font-size:13px">Саволи ${d.i + 1} аз ${n}</div><h3 dir="auto">${esc(q.text)}</h3>
+    ${q.options.map((o, k) => `<button class="dopt ${isAr(o) ? "arx" : ""}" data-k="${k}" dir="auto">${esc(o)}</button>`).join("")}
+    <div id="dExp"></div></div>`;
+  d.answered = false;
+}
+$("tDrill").onclick = (e) => {
+  const b = e.target.closest(".dopt"); const d = DR;
+  if (e.target.id === "dNext") { d.i++; drawDrill(); scrollTo(0, 0); return; }
+  if (!b || d.answered) return;
+  d.answered = true;
+  const q = d.questions[d.i], k = +b.dataset.k, ok = k === q.correct;
+  if (ok) d.right++;
+  document.querySelectorAll(".dopt").forEach((x) => { if (+x.dataset.k === q.correct) x.classList.add("ok"); else if (x === b) x.classList.add("bad"); });
+  $("dExp").innerHTML = `<div class="dexp" dir="auto"><b>${ok ? "✓ Дуруст!" : "✗ Нодуруст."}</b> ${esc(q.explanation || "")}</div><button class="big" id="dNext">${d.i + 1 < d.questions.length ? "Саволи навбатӣ" : "Натиҷа"}</button>`;
+};
+async function loadTestBooks() {
   try {
     await fetchAll();
     const st = ME.stats;
@@ -530,11 +612,10 @@ async function loadTests() {
       }).join("") + `</div>`;
     });
     if (!BOOKS.books.some((b) => b.lessons.some((l) => l.questions))) html += `<div class="note">Ҳоло тест нест</div>`;
-    html += await abwabHtml().catch(() => "");
-    $("tList").innerHTML = html; view("vTests");
+    $("tList").innerHTML = html; tShow("books", "Саволу ҷавоб аз 4 китоб", "Тестро супоред — дарси навбатӣ кушода мешавад. Гӯш кардани аудио ихтиёрӣ аст.");
   } catch (er) { toast(er.message); }
 }
-$("tList").onclick = (e) => { const b = e.target.closest("[data-bab]"); if (b) return showBab(+b.dataset.bab); onLessonClick(e); };
+$("tList").onclick = (e) => { const b = e.target.closest("[data-bab]"); if (b) return showBab(+b.dataset.bab); const dr = e.target.closest("[data-drill]"); if (dr) return startDrill(dr.dataset.drill); onLessonClick(e); };
 // ---------- verbs ----------
 let ABWAB = null, VTIMER = null;
 const verbRow = (v) => `<div class="lesson" data-verb="${v.id}"><div class="num arx" style="font-size:15px">${v.bab}</div>

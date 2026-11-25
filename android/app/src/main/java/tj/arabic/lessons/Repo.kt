@@ -49,6 +49,10 @@ data class VerbRow(val label: String, val ar: String, val tj: String)
 data class VerbTable(val title: String, val voice: String, val rows: List<VerbRow>)
 data class VerbDetail(val verb: VerbItem, val pattern: String, val saghir: List<VerbRow>, val tables: List<VerbTable>, val note: String)
 
+data class DrillSet(val id: String, val title: String, val book: String, val rule: String, val generated: Boolean)
+data class DrillQ(val text: String, val options: List<String>, val correct: Int, val explanation: String)
+data class DrillData(val id: String, val title: String, val book: String, val rule: String, val questions: List<DrillQ>)
+
 data class PdfBook(val id: Int, val title: String, val book: String, val size: Long, val url: String) {
     val fileName: String get() = url.substringAfterLast('/')
 }
@@ -374,6 +378,18 @@ object Repo {
         val o = call("GET", "/api/verbs/$id")
         return VerbDetail(verbOf(o.getJSONObject("verb")), o.optString("pattern"), rowsOf(o, "saghir"),
             o.list("tables").map { VerbTable(it.optString("title"), it.optString("voice"), rowsOf(it, "rows")) }, o.optString("note"))
+    }
+
+    // ---------- drills ----------
+    var drillsCache: List<DrillSet>? = null
+    suspend fun drills(): List<DrillSet> = drillsCache ?: call("GET", "/api/drills").list("drills").map {
+        DrillSet(it.optString("id"), it.optString("title"), it.optString("book"), it.optString("rule"), it.optBoolean("generated"))
+    }.also { drillsCache = it }
+    suspend fun drill(id: String): DrillData {
+        val o = call("GET", "/api/drills/" + java.net.URLEncoder.encode(id, "UTF-8"))
+        return DrillData(o.optString("id"), o.optString("title"), o.optString("book"), o.optString("rule"), o.list("questions").map { q ->
+            val op = q.getJSONArray("options"); DrillQ(q.optString("text"), (0 until op.length()).map { op.getString(it) }, q.optInt("correct"), q.optString("explanation"))
+        })
     }
 
     // ---------- PDF books ----------

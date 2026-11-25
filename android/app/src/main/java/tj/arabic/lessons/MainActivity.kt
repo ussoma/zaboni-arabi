@@ -177,6 +177,10 @@ sealed interface Screen {
     data class Pdf(val id: Int) : Screen
     data class Verb(val id: Int) : Screen
     data class BabS(val n: Int) : Screen
+    data object TestBooks : Screen
+    data object AbwabS : Screen
+    data object Drills : Screen
+    data class Drill(val id: String) : Screen
     data object Rating : Screen
     data object Profile : Screen
 }
@@ -342,7 +346,11 @@ fun MainScreens(ui: PlayerUi) {
                 is Screen.Book -> BookScreen(s.id, ui, onBack = ::back, onOpen = ::openLesson, onPdf = { p -> openPdf(p) { push(Screen.Pdf(it.id)) } })
                 is Screen.Lesson -> LessonScreen(s.id, ui, onBack = { back(); refresh() }, onOpen = { id -> stack[stack.lastIndex] = Screen.Lesson(id) },
                     onPdf = { p -> openPdf(p) { push(Screen.Pdf(it.id)) } })
-                Screen.Tests -> TestsScreen(::openLesson, onVerb = { push(Screen.Verb(it)) }, onBab = { push(Screen.BabS(it)) })
+                Screen.Tests -> TestsHome(onDrills = { push(Screen.Drills) }, onBooks = { push(Screen.TestBooks) }, onAbwab = { push(Screen.AbwabS) })
+                Screen.TestBooks -> TestsScreen(::openLesson, onBack = ::back)
+                Screen.AbwabS -> AbwabScreen(onBack = ::back, onVerb = { push(Screen.Verb(it)) }, onBab = { push(Screen.BabS(it)) })
+                Screen.Drills -> DrillsScreen(onBack = ::back, onOpen = { push(Screen.Drill(it)) })
+                is Screen.Drill -> DrillScreen(s.id, onBack = ::back)
                 is Screen.Verb -> VerbScreen(s.id, onBack = ::back)
                 is Screen.BabS -> BabScreen(s.n, onBack = ::back, onVerb = { push(Screen.Verb(it)) })
                 Screen.Rating -> RatingScreen()
@@ -357,7 +365,8 @@ fun MainScreens(ui: PlayerUi) {
 @Composable
 fun BottomNav(root: Screen, screen: Screen, go: (Screen) -> Unit) {
     val tab = when {
-        screen is Screen.Book || screen is Screen.Lesson || screen is Screen.Pdf || screen is Screen.Verb || screen is Screen.BabS -> root
+        screen is Screen.Book || screen is Screen.Lesson || screen is Screen.Pdf || screen is Screen.Verb || screen is Screen.BabS ||
+            screen is Screen.TestBooks || screen is Screen.AbwabS || screen is Screen.Drills || screen is Screen.Drill -> root
         else -> screen
     }
     Column(Modifier.fillMaxWidth().background(Bg).navigationBarsPadding()) {
@@ -536,15 +545,17 @@ fun BackChip(onBack: () -> Unit) {
 }
 
 @Composable
-fun TestsScreen(onOpen: (LessonItem) -> Unit, onVerb: (Int) -> Unit, onBab: (Int) -> Unit) {
+fun TestsScreen(onOpen: (LessonItem) -> Unit, onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
     val b = NeedBooks() ?: return
     val me by Repo.me.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
         GreenHeader {
-            BannerTitle("Тестҳо", "Тестро супоред — дарси навбатӣ кушода мешавад. Гӯш кардан ихтиёрӣ аст.")
+            BackChip(onBack)
+            Spacer(Modifier.height(10.dp))
+            BannerTitle("Саволу ҷавоб аз 4 китоб", "Тестро супоред — дарси навбатӣ кушода мешавад. Гӯш кардан ихтиёрӣ аст.")
             me?.stats?.let { Text("Миёнаи натиҷа: ${it.avgScore}% · супорида: ${it.completed}", color = BannerText, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp)) }
         }
-        VerbSearch(onVerb)
         b.books.filter { bk -> bk.lessons.any { it.questions > 0 } }.forEach { bk ->
             Text(bk.title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
             bk.lessons.filter { it.questions > 0 }.forEach { l ->
@@ -571,7 +582,6 @@ fun TestsScreen(onOpen: (LessonItem) -> Unit, onVerb: (Int) -> Unit, onBab: (Int
             }
         }
         if (b.books.none { bk -> bk.lessons.any { it.questions > 0 } }) Card { Text("Ҳоло тест нест", color = Muted) }
-        AbwabList(onBab)
     }
 }
 
