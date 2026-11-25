@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -310,6 +311,10 @@ fun MainScreens(ui: PlayerUi) {
     val screen = stack.last()
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { runCatching { Repo.loadBooks() }; runCatching { Repo.loadMe() }; Repo.checkUpdate() }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { Repo.checkUpdate(); runCatching { Repo.loadBooks() } }
+    }
     LaunchedEffect(ui.playing) { while (ui.playing) { ui.controller?.let { ui.position = it.currentPosition }; delay(500) } }
 
     fun go(s: Screen) { stack.clear(); stack.add(s) }
@@ -463,7 +468,8 @@ fun HomeScreen(ui: PlayerUi, onBook: (Int) -> Unit, onOpen: (LessonItem) -> Unit
 @Composable
 fun UpdateCard() {
     val update by Repo.update.collectAsStateWithLifecycle()
-    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val prog by Repo.updateProgress.collectAsStateWithLifecycle()
     if (update == null) return
     Row(
         Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardC).padding(16.dp),
@@ -473,11 +479,18 @@ fun UpdateCard() {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text("Версияи нав ҳаст", color = Ink, fontWeight = FontWeight.Bold)
-            Text("Зеркашӣ ва насб кунед. Пешрафти шумо нигоҳ дошта мешавад.", color = Muted, fontSize = 13.sp)
+            val p = prog
+            Text(when {
+                p == null -> "Як тугма: барнома худаш нав мешавад. Ҳисоб, пешрафт ва дарсҳои зеркашидаатон нигоҳ дошта мешаванд."
+                p < 2f -> "Зеркашӣ… ${(p * 100).toInt()}%"
+                else -> "Тайёр. «Насб»-ро пахш кунед."
+            }, color = Muted, fontSize = 13.sp)
+            if (p != null && p < 2f) LinearProgressIndicator(progress = { p }, Modifier.padding(top = 6.dp).fillMaxWidth().height(4.dp).clip(CircleShape), color = Green, trackColor = Line)
         }
         Spacer(Modifier.width(8.dp))
-        Button(onClick = { runCatching { uri.openUri(BuildConfig.SERVER_URL + "/download") } }, shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Green)) { Text("Навсозӣ", fontWeight = FontWeight.Bold) }
+        Button(onClick = { if (prog == 2f) Repo.openInstaller(ctx) else Repo.installUpdate(ctx) }, enabled = prog == null || prog == 2f,
+            shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Green)) {
+            Text(if (prog == 2f) "Насб" else "Навсозӣ", fontWeight = FontWeight.Bold) }
     }
 }
 

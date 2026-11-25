@@ -156,6 +156,50 @@ object Repo {
     /** name of a newer app version on the server, if there is one */
     val update = MutableStateFlow<String?>(null)
 
+    /** null = idle, 0..1 = downloading, 2 = ready to install */
+    val updateProgress = MutableStateFlow<Float?>(null)
+    private fun updateFile() = File(File(app.cacheDir, "updates").apply { mkdirs() }, "zaboni-arabi.apk")
+    /** Downloads the new version inside the app and opens the system installer (the app is updated in place, nothing is lost). */
+    fun installUpdate(ctx: Context) {
+        if (updateProgress.value != null && updateProgress.value!! < 2f) return
+        if (android.os.Build.VERSION.SDK_INT >= 26 && !ctx.packageManager.canRequestPackageInstalls()) {
+            messages.tryEmit("Барои навсозӣ иҷозати «Насб аз ин манбаъ»-ро як бор фаъол кунед ва ба барнома баргардед")
+            runCatching {
+                ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    android.net.Uri.parse("package:" + ctx.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            return
+        }
+        updateProgress.value = 0f
+        scope.launch {
+            val f = updateFile(); val part = File(f.path + ".part")
+            try {
+                val conn = (URL(BuildConfig.SERVER_URL + "/download").openConnection() as HttpURLConnection).apply { connectTimeout = 15000; readTimeout = 30000 }
+                if (conn.responseCode != 200) throw IllegalStateException("HTTP ${conn.responseCode}")
+                val total = conn.contentLengthLong
+                conn.inputStream.use { input -> part.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024); var done = 0L; var last = 0L
+                    while (true) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n); done += n
+                        if (total > 0 && done - last > 300_000) { last = done; updateProgress.value = (done.toFloat() / total).coerceIn(0f, 0.99f) } }
+                } }
+                if (total > 0 && part.length() != total) throw IllegalStateException("incomplete")
+                f.delete(); if (!part.renameTo(f)) throw IllegalStateException("rename")
+                updateProgress.value = 2f
+                withContext(Dispatchers.Main) { openInstaller(ctx, f) }
+            } catch (e: Exception) {
+                part.delete(); updateProgress.value = null
+                messages.tryEmit("Версияи нав зеркашӣ нашуд. Интернетро санҷед ва боз кӯшиш кунед.")
+            }
+        }
+    }
+    fun openInstaller(ctx: Context, f: File = updateFile()) {
+        val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+        runCatching {
+            ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure { messages.tryEmit("Насбкунанда кушода нашуд") }
+    }
+
     suspend fun checkUpdate() {
         runCatching {
             val o = withContext(Dispatchers.IO) { request("GET", "/api/app-version") }
