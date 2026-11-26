@@ -139,7 +139,10 @@ class PlayerUi : Player.Listener {
     fun seekBy(ms: Long) { val c = controller ?: return; val max = if (c.duration > 0) c.duration else Long.MAX_VALUE; c.seekTo((c.currentPosition + ms).coerceIn(0, max)) }
     fun seekTo(ms: Long) { controller?.seekTo(ms); position = ms }
     fun changeSpeed(s: Float) { speed = s; controller?.setPlaybackSpeed(s) }
-    fun stop() { controller?.run { stop(); clearMediaItems() }; lessonId = null }
+    /** ✕ close: stops playback and removes the lesson from the player (the player bar disappears) */
+    fun stop() { controller?.run { stop(); clearMediaItems() }; lessonId = null; playing = false }
+    /** ⏹ Stop: playback stops and returns to the beginning; the player stays open */
+    fun halt() { val c = controller ?: return; c.pause(); c.seekTo(0); position = 0 }
 }
 
 // ---------- activity ----------
@@ -360,7 +363,7 @@ fun MainScreens(ui: PlayerUi) {
                 Screen.Profile -> ProfileScreen()
             }
         }
-        if (ui.lessonId != null) PlayerBar(ui)
+        if (ui.lessonId != null) PlayerBar(ui, onClose = { ui.stop(); if (screen is Screen.Lesson) { back(); refresh() } })
         BottomNav(stack.first(), screen) { go(it) }
     }
 }
@@ -928,7 +931,7 @@ fun QuizScreen(lesson: LessonDetail, onClose: () -> Unit, onNext: (Int) -> Unit)
 
 // ---------- player bar ----------
 @Composable
-fun PlayerBar(ui: PlayerUi) {
+fun PlayerBar(ui: PlayerUi, onClose: () -> Unit) {
     var dragging by remember { mutableStateOf<Float?>(null) }
     val dur = ui.duration.coerceAtLeast(1L)
     val shown = dragging?.toLong() ?: ui.position
@@ -940,6 +943,11 @@ fun PlayerBar(ui: PlayerUi) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(ui.title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (ui.buffering) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = Green)
+            Spacer(Modifier.width(10.dp))
+            // ✕ — closes the player completely (different from ⏹ Stop below)
+            Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFFF3E7E4)).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Close, "Плеерро пӯшидан", tint = Color(0xFFC2452D), modifier = Modifier.size(20.dp))
+            }
         }
         Slider(
             value = shown.toFloat().coerceIn(0f, dur.toFloat()), onValueChange = { dragging = it },
@@ -952,6 +960,7 @@ fun PlayerBar(ui: PlayerUi) {
             FilledIconButton(onClick = { ui.toggle() }, modifier = Modifier.size(56.dp), colors = IconButtonDefaults.filledIconButtonColors(containerColor = Green)) {
                 Icon(if (ui.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Оғоз/Таваққуф", Modifier.size(32.dp))
             }
+            IconButton(onClick = { ui.halt() }) { Icon(Icons.Rounded.Stop, "Қатъ кардан (аз аввал)", Modifier.size(32.dp)) }
             IconButton(onClick = { ui.seekBy(10_000) }) { Icon(Icons.Rounded.Forward10, "10 сония ба пеш", Modifier.size(30.dp)) }
             Row {
                 listOf(1f, 1.25f, 1.5f, 0.75f).firstOrNull { it == ui.speed }.let { cur ->
