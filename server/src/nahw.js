@@ -234,7 +234,7 @@ const fill = (s, w) => s.replace("…", w);
 const SAME = NAHW.filter(([, r, wr]) => wr.filter((x) => stripV(x) === stripV(r)).length >= 2);
 export function nahwFill() {
   const [s, r, wr, tj, why] = pick(NAHW);
-  return Q(`Ҷумларо пурра кунед:\n${s}`, r, wr, `${fill(s, r)} — ${tj} ${why}`);
+  return Q(s, r, wr, `${fill(s, r)} — ${tj} ${why}`);
 }
 /** Кадом ҷумла бо ҳаракати дуруст навишта шудааст? */
 export function harakatSentence() {
