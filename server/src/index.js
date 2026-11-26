@@ -548,7 +548,7 @@ export class Store extends DurableObject {
     }
     if (path === "/api/leaderboard" && method === "GET") {
       const board = this.board(db);
-      const rows = board.map((r, i) => ({ rank: i + 1, name: r.name, avatar: r.avatar, points: r.points, completed: r.completed, active_days: r.active_days, me: r.id === u.id }));
+      const rows = board.map((r, i) => ({ rank: i + 1, id: r.id, name: r.name, avatar: r.avatar, points: r.points, completed: r.completed, active_days: r.active_days, me: r.id === u.id }));
       // Learners see only the top 15 (and their own place); the full list and the number of users are for the admin only.
       const me = rows.find((r) => r.me) || null;
       return json({ top: rows.slice(0, 15), me });
