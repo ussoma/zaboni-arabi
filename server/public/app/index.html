@@ -1031,7 +1031,7 @@ async function loadProfile() {
     const d = await api("/api/me"); ME = d.user; const s = d.stats;
     $("pAva").textContent = ava(ME.avatar); $("pName").textContent = ME.name; $("pUser").textContent = s.rank ? `${s.rank}-ум дар рейтинг` : "";
     $("pCode").textContent = RECOVERY || "—";
-    $("pPts").textContent = s.points; $("pRank").textContent = s.rank ? `${s.rank} / ${s.users}` : "—";
+    $("pPts").textContent = s.points; $("pRank").textContent = s.rank ? `${s.rank}` : "—";
     $("pDone").textContent = `${s.completed} / ${s.total_lessons}`; $("pPct").textContent = s.percent + "%"; $("pBar").style.width = s.percent + "%";
     $("pDays").textContent = s.active_days; $("pLast").textContent = ago(ME.last_active);
     $("pHist").innerHTML = d.history.length ? d.history.map((h) => `<div class="hist"><div><b>${esc(h.lesson)}</b><div class="muted">${esc(h.book)} · ${dt(h.created_at)}</div></div><div style="text-align:right;white-space:nowrap"><b style="color:${h.passed ? "#1f8a5b" : "#c2452d"}">${h.percent}%</b><div class="muted">${h.correct}/${h.total} ${h.passed ? "✓" : "✗"}</div></div></div>`).join("") : `<div class="muted">Ҳанӯз тест насупоридаед</div>`;

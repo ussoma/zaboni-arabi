@@ -1054,7 +1054,7 @@ fun ProfileScreen() {
         val s = m.stats
         Card {
             listOf(
-                listOf("${s.points}" to "хол", (if (s.rank != null) "${s.rank} / ${s.users}" else "—") to "ҷой дар рейтинг"),
+                listOf("${s.points}" to "хол", (if (s.rank != null) "${s.rank}" else "—") to "ҷой дар рейтинг"),
                 listOf("${s.completed} / ${s.totalLessons}" to "дарси тамомшуда", "${s.percent}%" to "пешрафти умумӣ"),
                 listOf("${s.activeDays}" to "рӯзи фаъол", ago(m.user.lastActive) to "охирин фаъолият"),
             ).forEach { row ->

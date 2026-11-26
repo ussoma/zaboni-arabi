@@ -277,7 +277,7 @@ export class Store extends DurableObject {
     const i = board.findIndex((r) => r.id === userId);
     const me = board[i] || { points: 0, completed: 0, active_days: 0 };
     return {
-      points: me.points, rank: i >= 0 ? i + 1 : null, users: board.length,
+      points: me.points, rank: i >= 0 ? i + 1 : null,
       completed: me.completed, total_lessons: total,
       percent: total ? Math.round((me.completed / total) * 100) : 0,
       active_days: me.active_days, avg_score: me.avg_score || 0,
@@ -548,8 +548,10 @@ export class Store extends DurableObject {
     }
     if (path === "/api/leaderboard" && method === "GET") {
       const board = this.board(db);
-      const rows = board.map((r, i) => ({ rank: i + 1, id: r.id, name: r.name, avatar: r.avatar, points: r.points, completed: r.completed, active_days: r.active_days, me: r.id === u.id }));
-      return json({ top: rows.slice(0, 100), me: rows.find((r) => r.me) || null, users: rows.length });
+      const rows = board.map((r, i) => ({ rank: i + 1, name: r.name, avatar: r.avatar, points: r.points, completed: r.completed, active_days: r.active_days, me: r.id === u.id }));
+      // Learners see only the top 15 (and their own place); the full list and the number of users are for the admin only.
+      const me = rows.find((r) => r.me) || null;
+      return json({ top: rows.slice(0, 15), me });
     }
     if (path === "/api/pdfs" && method === "GET") {
       const titles = new Map(db.chapters.map((c) => [c.id, c.title]));
