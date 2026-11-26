@@ -111,6 +111,7 @@ fun DrillsScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
 fun DrillScreen(id: String, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val scope = rememberCoroutineScope()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     var data by remember(id) { mutableStateOf<DrillData?>(null) }
     var err by remember(id) { mutableStateOf<String?>(null) }
     var index by remember(id) { mutableIntStateOf(0) }
@@ -155,7 +156,7 @@ fun DrillScreen(id: String, onBack: () -> Unit) {
                 Text(o, color = Ink, fontSize = if (ar) 25.sp else 17.sp, lineHeight = if (ar) 40.sp else 24.sp,
                     style = if (ar) ArAuto else androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Content),
                     modifier = Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(bg).border(2.dp, bd, RoundedCornerShape(14.dp))
-                        .clickable(enabled = p == null) { picked = k; if (k == q.correct) right++ }.padding(horizontal = 14.dp, vertical = if (ar) 6.dp else 13.dp))
+                        .clickable(enabled = p == null) { picked = k; if (k == q.correct) { right++; OkSound.play(ctx) } }.padding(horizontal = 14.dp, vertical = if (ar) 6.dp else 13.dp))
             }
             picked?.let { p ->
                 Text((if (p == q.correct) "✓ Дуруст! " else "✗ Нодуруст. ") + q.explanation, color = Ink, fontSize = 15.sp, lineHeight = 22.sp,
@@ -164,5 +165,27 @@ fun DrillScreen(id: String, onBack: () -> Unit) {
                 BigButton(if (index + 1 < n) "Саволи навбатӣ" else "Натиҷа") { index++; picked = null; scope.launch { scroll.animateScrollTo(0) } }
             }
         }
+    }
+}
+
+
+/** Short chime for a correct answer in practice tests. */
+object OkSound {
+    private var pool: android.media.SoundPool? = null
+    private var id = 0
+    private var ready = false
+    fun play(ctx: android.content.Context) {
+        try {
+            val p = pool ?: android.media.SoundPool.Builder().setMaxStreams(2)
+                .setAudioAttributes(android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_GAME)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                .build().also { sp ->
+                    pool = sp
+                    sp.setOnLoadCompleteListener { s, sid, st -> if (st == 0) { ready = true; s.play(sid, 1f, 1f, 1, 0, 1f) } }
+                    id = sp.load(ctx.applicationContext, R.raw.ok, 1)
+                }
+            if (ready) p.play(id, 1f, 1f, 1, 0, 1f)
+        } catch (_: Throwable) {}
     }
 }

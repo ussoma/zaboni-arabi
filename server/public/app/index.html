@@ -647,13 +647,15 @@ function drawDrill() {
     <div id="dExp"></div></div>`;
   d.answered = false;
 }
+const okSound = new Audio("/app/ok.wav"); okSound.preload = "auto";
+function playOk() { try { okSound.currentTime = 0; const r = okSound.play(); if (r && r.catch) r.catch(() => {}); } catch (_) {} }
 $("tDrill").onclick = (e) => {
   const b = e.target.closest(".dopt"); const d = DR;
   if (e.target.id === "dNext") { d.i++; drawDrill(); scrollTo(0, 0); return; }
   if (!b || d.answered) return;
   d.answered = true;
   const q = d.questions[d.i], k = +b.dataset.k, ok = k === q.correct;
-  if (ok) d.right++;
+  if (ok) { d.right++; playOk(); }
   document.querySelectorAll(".dopt").forEach((x) => { if (+x.dataset.k === q.correct) x.classList.add("ok"); else if (x === b) x.classList.add("bad"); });
   $("dExp").innerHTML = `<div class="dexp"><b>${ok ? "✓ Дуруст!" : "✗ Нодуруст."}</b> ${esc(q.explanation || "")}</div><button class="big" id="dNext">${d.i + 1 < d.questions.length ? "Саволи навбатӣ" : "Натиҷа"}</button>`;
 };
