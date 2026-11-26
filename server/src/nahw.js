@@ -314,3 +314,42 @@ export function harakatEnd() {
   const m = lastMark(r); if (!m) return null;
   return Q(`Дар ҷумлаи «${fill(s, stripV(r))}» охири калимаи «${stripV(r)}» чӣ ҳаракат мегирад?`, END[m], Object.values(END), `${fill(s, r)} — ${tj} ${why}`);
 }
+
+// ---------- ҲАРАКАТГУЗОРИИ ДАСТӢ (tashkil) ----------
+// Савол: { kind: "tashkil", text, sep, units: [{ b, a, e }], answer, explanation }
+// b — асоси воҳид (ҳарф ё калима бе ҳаракати охир), a — ҳаракати дуруст (шадда аввал), e — оё хонанда онро мегузорад
+const SH = "ّ";
+const norm = (m) => (m.includes(SH) ? SH : "") + m.replace(SH, "");
+const LONG = "اىوي";
+const TW = LEX.filter(([w]) => stripV(w).length >= 2 && !w.includes("ٰ") && !/^ال/.test(stripV(w)));
+export function tashkilWord() {
+  const [w, m] = pick(TW);
+  const L = letters(w);
+  const units = L.map((x) => {
+    const a = norm(x.m);
+    if (!a) return { b: x.c, a: "", e: false };
+    return { b: x.c, a, e: true };
+  });
+  if (units.filter((u) => u.e).length < 2) return null;
+  return { kind: "tashkil", text: `Ба ҳарфҳо ҳаракат гузоред: ${stripV(w)} (${m})`, sep: "", units, options: [], correct: -1, answer: w,
+    explanation: `Дуруст: ${w} — ${m}.` };
+}
+const TS = NAHW.filter(([s, r]) => !fill(s, r).includes("ٰ") && !/[()]/.test(s));
+export function tashkilSentence() {
+  const [s, r, , tj, why] = pick(TS);
+  const full = fill(s, r);
+  const units = full.split(" ").map((tok) => {
+    const L = letters(tok);
+    // охирин ҳарфи дорои ҳаракат (аломатҳои охир ба монанди «.» ва «؟» ҷудо мемонанд)
+    let k = L.length - 1; let tail = "";
+    while (k >= 0 && !/[ء-ي]/.test(L[k].c)) { tail = L[k].c + L[k].m + tail; k--; }
+    if (k < 0 || !L[k].m || LONG.includes(L[k].c) && !L[k].m) return { b: tok, a: "", e: false };
+    const a = norm(L[k].m.replace("ٰ", ""));
+    if (!a || L[k].m.includes("ٰ")) return { b: tok, a: "", e: false };
+    const base = join(L.slice(0, k)) + L[k].c;
+    return { b: base, a, e: true, t: tail };
+  });
+  if (units.filter((u) => u.e).length < 2) return null;
+  return { kind: "tashkil", text: "Ба охири калимаҳо ҳаракат гузоред (эъроб):", sep: " ", units, options: [], correct: -1, answer: full,
+    explanation: `${full} — ${tj} ${why}` };
+}

@@ -144,6 +144,11 @@ fun DrillScreen(id: String, onBack: () -> Unit) {
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SearchBg).padding(14.dp))
         LinearProgressIndicator(progress = { index.toFloat() / n }, Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(6.dp).clip(CircleShape), color = Green, trackColor = Line)
         val q = d.questions[index]
+        if (q.kind == "tashkil") {
+            TashkilCard(q, index, n, onResult = { ok -> if (ok) { right++; OkSound.play(ctx) } },
+                onNext = { index++; picked = null; scope.launch { scroll.animateScrollTo(0) } })
+            return@Column
+        }
         Card {
             Text("Саволи ${index + 1} аз $n", color = Muted, fontSize = 13.sp)
             Text(q.text, color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
@@ -187,5 +192,79 @@ object OkSound {
                 }
             if (ready) p.play(id, 1f, 1f, 1, 0, 1f)
         } catch (_: Throwable) {}
+    }
+}
+
+
+private val TSK_MARKS = listOf("\u064E" to "фатҳа", "\u064F" to "замма", "\u0650" to "касра", "\u0652" to "сукун",
+    "\u064B" to "танвини насб", "\u064C" to "танвини рафъ", "\u064D" to "танвини ҷарр")
+
+/** Ҳаракатгузории дастӣ: хонанда ба ҳар ҳарф (ё охири ҳар калима) ҳаракат мегузорад. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TashkilCard(q: DrillQ, key: Int, n: Int, onResult: (Boolean) -> Unit, onNext: () -> Unit) {
+    val units = q.units
+    val vow = remember(key) { mutableStateListOf<String>().apply { repeat(units.size) { add("") } } }
+    val sh = remember(key) { mutableStateListOf<Boolean>().apply { repeat(units.size) { add(false) } } }
+    var sel by remember(key) { mutableIntStateOf(units.indexOfFirst { it.e }) }
+    var done by remember(key) { mutableStateOf(false) }
+    var warn by remember(key) { mutableStateOf(false) }
+    fun cur(i: Int): String { val u = units[i]; return if (!u.e) u.b else u.b + (if (sh[i]) "\u0651" else "") + vow[i] + u.t }
+    fun okAt(i: Int) = (if (sh[i]) "\u0651" else "") + vow[i] == units[i].a
+    Card {
+        Text("Саволи ${key + 1} аз $n", color = Muted, fontSize = 13.sp)
+        Text(q.text, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+            style = androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Content))
+        Text(units.indices.joinToString(q.sep) { cur(it) }, style = ArRtl.copy(fontSize = 38.sp, lineHeight = 70.sp, textAlign = TextAlign.Center), color = Ink,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White).padding(horizontal = 10.dp, vertical = 4.dp))
+        CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
+            FlowRow(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                units.forEachIndexed { i, u ->
+                    val bd = when { done && u.e && okAt(i) -> Color(0xFF1F8A5B); done && u.e -> Color(0xFFB4483A); !done && i == sel -> Green; else -> Line }
+                    val bg = when { done && u.e && okAt(i) -> Color(0xFFE3F4EA); done && u.e -> Color(0xFFFBE9E5); else -> Color.White }
+                    Text(if (u.e) cur(i) else u.b.ifBlank { "·" }, style = ArRtl.copy(fontSize = 30.sp, lineHeight = 52.sp, textAlign = TextAlign.Center),
+                        color = if (u.e) Ink else Muted,
+                        modifier = Modifier.widthIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).background(bg).border(2.dp, bd, RoundedCornerShape(12.dp))
+                            .clickable(enabled = !done && u.e) { sel = i }.padding(horizontal = 10.dp))
+                }
+            }
+        }
+        if (!done) {
+            val rows = (TSK_MARKS.map { it.first to it.second } + ("SH" to "шадда")).chunked(4)
+            rows.forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { (m, name) ->
+                        val on = m == "SH" && sel >= 0 && sh[sel]
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) Color(0xFFE3F4EA) else Color.White)
+                            .border(2.dp, if (on) Green else Line, RoundedCornerShape(12.dp))
+                            .clickable {
+                                if (sel < 0) return@clickable
+                                if (m == "SH") sh[sel] = !sh[sel] else {
+                                    vow[sel] = m
+                                    val nx = units.indices.firstOrNull { it > sel && units[it].e && vow[it].isEmpty() }
+                                    if (nx != null) sel = nx
+                                }
+                            }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("ـ" + (if (m == "SH") "\u0651" else m), style = ArRtl.copy(fontSize = 28.sp, lineHeight = 44.sp), color = Ink)
+                            Text(name, color = Muted, fontSize = 11.sp)
+                        }
+                    }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            if (warn) Text("Ба ҳамаи ҳарфҳо ҳаракат гузоред", color = Color(0xFFB4483A), fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+            Spacer(Modifier.height(12.dp))
+            BigButton("Санҷидан") {
+                if (units.indices.any { units[it].e && vow[it].isEmpty() }) { warn = true; return@BigButton }
+                done = true
+                onResult(units.indices.all { !units[it].e || okAt(it) })
+            }
+        } else {
+            val all = units.indices.all { !units[it].e || okAt(it) }
+            Text((if (all) "✓ Дуруст! " else "✗ Нодуруст. ") + q.explanation, color = Ink, fontSize = 15.sp, lineHeight = 22.sp,
+                modifier = Modifier.padding(top = 12.dp), style = androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Content))
+            Spacer(Modifier.height(12.dp))
+            BigButton(if (key + 1 < n) "Саволи навбатӣ" else "Натиҷа") { onNext() }
+        }
     }
 }

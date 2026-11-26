@@ -69,7 +69,13 @@ const EXPL_NEG = "Нафй: охири музореъ тағйир намеёб�
 const SETS = [
   { id: "nw-mix", title: "Омехта: наҳв, луғат ва ҳаракат", book: "Наҳв, луғат ва ҳаракат",
     rule: "Саволҳо аз ҳамаи машқҳои ин бахш омехта меоянд: пурра кардани ҷумла, маънои калима ва ҳаракатгузорӣ.",
-    make() { return pick([NW.nahwFill, NW.nahwFill, NW.lexArTj, NW.lexTjAr, NW.harakatWord, NW.harakatLetter, NW.harakatSentence, NW.harakatEnd])(); } },
+    make() { return pick([NW.nahwFill, NW.nahwFill, NW.tashkilWord, NW.tashkilSentence, NW.lexArTj, NW.lexTjAr, NW.harakatWord, NW.harakatLetter, NW.harakatSentence, NW.harakatEnd])(); } },
+  { id: "nw-tash1", title: "Ҳаракатро худатон гузоред: калима", book: "Наҳв, луғат ва ҳаракат",
+    rule: "Калима бе ҳаракат аст. Ҳарфро интихоб кунед ва аз поён ҳаракати онро гузоред: фатҳа ـَ، замма ـُ، касра ـِ، сукун ـْ، танвин ـً ـٌ ـٍ ва шадда ـّ. Масалан: رجل → رَجُلٌ. Баъд «Санҷидан»-ро пахш кунед.",
+    make() { return NW.tashkilWord(); } },
+  { id: "nw-tash2", title: "Ҳаракатро худатон гузоред: ҷумла (эъроб)", book: "Наҳв, луғат ва ҳаракат",
+    rule: "Ҳаракати охири ҳар калимаро дар ҷумла гузоред. Мисол: اَلْوَلَدُ فِي الْبَيْتِ — мубтадо марфӯъ (ـُ), пас аз ҳарфи ҷарр маҷрур (ـِ). Калимаро интихоб кунед ва аз поён ҳаракатро гузоред.",
+    make() { return NW.tashkilSentence(); } },
   { id: "nw-nahw", title: "Наҳв: ҷумларо пурра кунед", book: "Наҳв, луғат ва ҳаракат",
     rule: "Калимаи мувофиқро гузоред, то ҷумла аз ҷиҳати наҳв дуруст шавад. Мисол: أَيْنَ الْوَلَدُ؟ — اَلْوَلَدُ فِي الْبَيْتِ (Писар куҷост? — Писар дар хона аст). Пас аз ҳарфи ҷарр исм маҷрур, фоил ва хабар марфӯъ, мафъул мансуб мешавад.",
     make() { return NW.nahwFill(); } },
@@ -260,8 +266,9 @@ export function drill(id, n = 10) {
   const out = []; const seen = new Set();
   for (let tries = 0; out.length < n && tries < n * 30; tries++) {
     const q = s.make();
-    if (!q || q.options.length < 2 || seen.has(q.text)) continue;
-    seen.add(q.text); out.push(q);
+    const key = q && (q.answer || q.text);
+    if (!q || (q.kind !== "tashkil" && q.options.length < 2) || seen.has(key)) continue;
+    seen.add(key); out.push(q);
   }
   return { id: s.id, title: s.title, book: s.book, rule: s.rule, questions: out };
 }

@@ -158,6 +158,16 @@
   .dq h3{margin:0 0 12px;font-size:19px;line-height:1.5;unicode-bidi:plaintext}
   .dopt{display:block;width:100%;text-align:start;margin-top:8px;padding:13px 14px;border-radius:14px;border:2px solid transparent;background:#fff;font:inherit;font-size:17px;color:var(--ink);cursor:pointer;unicode-bidi:plaintext}
   .dopt.arx{font-size:26px;line-height:1.6;padding:8px 14px}
+  .tsk-big{font-family:NaskhAr,Amiri,serif;direction:rtl;unicode-bidi:isolate;text-align:center;font-size:40px;line-height:1.9;background:#fff;border-radius:14px;padding:6px 10px;margin-top:8px;word-spacing:6px}
+  .tsk-row{display:flex;flex-wrap:wrap;direction:rtl;gap:8px;justify-content:center;margin-top:12px}
+  .tsk-u{font-family:NaskhAr,Amiri,serif;font-size:32px;line-height:1.7;min-width:52px;padding:2px 10px;border-radius:12px;border:2px solid #d9e6df;background:#fff;color:var(--ink);cursor:pointer;direction:rtl;unicode-bidi:isolate}
+  .tsk-u.fx{opacity:.45;cursor:default;border-style:dashed}
+  .tsk-u.sel{border-color:var(--green);box-shadow:0 0 0 3px #1f8a5b33}
+  .tsk-u.ok{border-color:#1f8a5b;background:#e3f4ea}.tsk-u.bad{border-color:#b4483a;background:#fbe9e5}
+  .tsk-pal{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+  .tsk-pal button{font-family:NaskhAr,Amiri,serif;font-size:30px;line-height:1.5;padding:4px 0;border-radius:12px;border:2px solid #d9e6df;background:#fff;color:var(--ink);cursor:pointer}
+  .tsk-pal button small{display:block;font-family:Inter,system-ui,sans-serif;font-size:11px;color:var(--muted);line-height:1.2}
+  .tsk-pal button.on{border-color:var(--green);background:#e3f4ea}
   .dopt.ok{border-color:#1f8a5b;background:#e3f4ea}
   .dopt.bad{border-color:#b4483a;background:#fbe9e5}
   .dexp{margin-top:12px;font-size:15px;line-height:1.5;color:var(--ink);unicode-bidi:plaintext}
@@ -641,11 +651,48 @@ function drawDrill() {
     $("dAgain").onclick = () => startDrill(d.id); $("dList").onclick = loadDrills; return;
   }
   const q = d.questions[d.i];
+  if (q.kind === "tashkil") return drawTashkil(d, q, n);
   $("tDrill").innerHTML = `<div class="note">📌 ${esc(d.rule)}</div><div class="dprog"><i style="width:${d.i / n * 100}%"></i></div>
     <div class="dq"><div class="info" style="color:var(--muted);font-size:13px">Саволи ${d.i + 1} аз ${n}</div><h3>${esc(q.text)}</h3>
     ${q.options.map((o, k) => `<button class="dopt ${isAr(o) ? "arx" : ""}" data-k="${k}">${esc(o)}</button>`).join("")}
     <div id="dExp"></div></div>`;
   d.answered = false;
+}
+
+// ---- ҳаракатгузории дастӣ ----
+const TSK_MARKS = [["َ", "фатҳа"], ["ُ", "замма"], ["ِ", "касра"], ["ْ", "сукун"], ["ً", "танвини насб"], ["ٌ", "танвини рафъ"], ["ٍ", "танвини ҷарр"]];
+const unIso = (x) => String(x || "").replace(/[⁦-⁩]/g, "");
+function drawTashkil(d, q, n) {
+  if (!q._u) { d.answered = false; q._u = q.units.map((u) => ({ b: unIso(u.b), a: unIso(u.a), t: unIso(u.t), e: !!u.e, v: "", sh: false })); q._sel = q._u.findIndex((u) => u.e); }
+  const U = q._u, sep = q.sep || "";
+  const cur = (u) => u.e ? u.b + (u.sh ? "ّ" : "") + u.v + (u.t || "") : u.b;
+  const done = d.answered;
+  $("tDrill").innerHTML = `<div class="note">📌 ${esc(d.rule)}</div><div class="dprog"><i style="width:${d.i / n * 100}%"></i></div>
+    <div class="dq"><div class="info" style="color:var(--muted);font-size:13px">Саволи ${d.i + 1} аз ${n}</div><h3>${esc(unIso(q.text))}</h3>
+    <div class="tsk-big">${esc(U.map(cur).join(sep))}</div>
+    <div class="tsk-row">${U.map((u, k) => `<button class="tsk-u ${u.e ? "" : "fx"} ${!done && k === q._sel ? "sel" : ""} ${done && u.e ? (u.ok ? "ok" : "bad") : ""}" data-u="${k}">${esc(u.e ? cur(u) : (u.b.trim() || "·"))}</button>`).join("")}</div>
+    ${done ? "" : `<div class="tsk-pal">${TSK_MARKS.map(([m, nm]) => `<button data-m="${m}">ـ${m}<small>${nm}</small></button>`).join("")}<button data-sh="1" class="${U[q._sel] && U[q._sel].sh ? "on" : ""}">ـّ<small>шадда</small></button></div>
+    <button class="big" id="tskCheck" style="margin-top:14px">Санҷидан</button>`}
+    <div id="dExp"></div></div>`;
+  $("tDrill").querySelectorAll("[data-u]").forEach((b) => (b.onclick = () => { const k = +b.dataset.u; if (done || !U[k].e) return; q._sel = k; drawTashkil(d, q, n); }));
+  $("tDrill").querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => {
+    const u = U[q._sel]; if (!u) return; u.v = b.dataset.m;
+    const nx = U.findIndex((x, k) => k > q._sel && x.e && !x.v); if (nx >= 0) q._sel = nx;
+    drawTashkil(d, q, n);
+  }));
+  const shb = $("tDrill").querySelector("[data-sh]"); if (shb) shb.onclick = () => { const u = U[q._sel]; if (u) { u.sh = !u.sh; drawTashkil(d, q, n); } };
+  const ck = $("tskCheck");
+  if (ck) ck.onclick = () => {
+    if (U.some((u) => u.e && !u.v)) { toast("Ба ҳамаи ҳарфҳо ҳаракат гузоред"); return; }
+    let all = true;
+    U.forEach((u) => { if (!u.e) return; u.ok = (u.sh ? "ّ" : "") + u.v === u.a; if (!u.ok) all = false; });
+    d.answered = true; if (all) { d.right++; playOk(); }
+    drawTashkil(d, q, n);
+  };
+  if (done) {
+    const all = U.every((u) => !u.e || u.ok);
+    $("dExp").innerHTML = `<div class="dexp"><b>${all ? "✓ Дуруст!" : "✗ Нодуруст."}</b> ${esc(unIso(q.explanation || ""))}</div><button class="big" id="dNext">${d.i + 1 < n ? "Саволи навбатӣ" : "Натиҷа"}</button>`;
+  }
 }
 const okSound = new Audio("/app/ok.wav"); okSound.preload = "auto";
 function playOk() { try { okSound.currentTime = 0; const r = okSound.play(); if (r && r.catch) r.catch(() => {}); } catch (_) {} }

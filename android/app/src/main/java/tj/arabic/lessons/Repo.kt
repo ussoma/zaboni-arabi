@@ -53,7 +53,9 @@ data class VerbDetail(val verb: VerbItem, val pattern: String, val saghir: List<
     val sections: List<VerbSection> = emptyList(), val kind: String = "", val masdar: String = "")
 
 data class DrillSet(val id: String, val title: String, val book: String, val rule: String, val generated: Boolean, val count: Int = 0)
-data class DrillQ(val text: String, val options: List<String>, val correct: Int, val explanation: String)
+data class TUnit(val b: String, val a: String, val t: String, val e: Boolean)
+data class DrillQ(val text: String, val options: List<String>, val correct: Int, val explanation: String,
+    val kind: String = "", val sep: String = "", val units: List<TUnit> = emptyList())
 data class DrillData(val id: String, val title: String, val book: String, val rule: String, val questions: List<DrillQ>)
 
 data class PdfBook(val id: Int, val title: String, val book: String, val size: Long, val url: String) {
@@ -429,7 +431,13 @@ object Repo {
     suspend fun drill(id: String): DrillData {
         val o = call("GET", "/api/drills/" + java.net.URLEncoder.encode(id, "UTF-8"))
         return DrillData(o.optString("id"), o.optString("title"), o.optString("book"), o.optString("rule"), o.list("questions").map { q ->
-            val op = q.getJSONArray("options"); DrillQ(q.optString("text"), (0 until op.length()).map { op.getString(it) }, q.optInt("correct"), q.optString("explanation"))
+            val op = q.getJSONArray("options")
+            val un = q.optJSONArray("units")
+            val clean = { x: String -> x.replace(Regex("[\u2066-\u2069]"), "") }
+            val units = if (un == null) emptyList() else (0 until un.length()).map { k -> val u = un.getJSONObject(k)
+                TUnit(clean(u.optString("b")), clean(u.optString("a")), clean(u.optString("t")), u.optBoolean("e")) }
+            DrillQ(q.optString("text"), (0 until op.length()).map { op.getString(it) }, q.optInt("correct"), q.optString("explanation"),
+                q.optString("kind"), q.optString("sep"), units)
         })
     }
 
