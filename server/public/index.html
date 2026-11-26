@@ -300,7 +300,8 @@
 
     <!-- users -->
     <section id="vUsers" class="hide">
-      <div class="row" style="margin-bottom:12px"><input type="text" id="uSearch" placeholder="Ҷустуҷӯ: ном ё логин" class="grow"></div>
+      <div class="row" style="margin-bottom:12px"><input type="text" id="uSearch" placeholder="Ҷустуҷӯ: ном ё логин" class="grow"><button class="btn sec" id="uBackup" style="flex:0 0 auto">💾 Нусхаи эҳтиётӣ</button></div>
+      <div id="uBackups" class="small" style="margin-bottom:8px"></div>
       <div id="uSummary" class="small" style="margin-bottom:8px"></div>
       <div id="uList"></div>
     </section>
@@ -568,6 +569,19 @@ function renderRating() {
   $("rList").innerHTML = USERS.users.map((u) => userRow(u, true)).join("") || `<div class="card empty">Ҳоло корбар нест</div>`;
 }
 $("uSearch").oninput = renderUsers;
+$("uBackup").onclick = async () => {
+  try {
+    const r = await api("/api/admin/backups", { method: "POST", body: "{}" });
+    toast(`Нусха гирифта шуд: ${r.users} корбар, ${r.progress} сабти пешрафт, ${r.attempts} тест ✓`);
+    const l = await api("/api/admin/backups");
+    $("uBackups").innerHTML = "Нусхаҳои охирин: " + l.backups.slice(0, 5).map((b) => `<a href="#" data-bk="${esc(b.key)}">${esc(b.key.split("/").pop().slice(0, 19))}</a>`).join(" · ");
+  } catch (e) { toast(e.message, true); }
+};
+$("uBackups").onclick = async (e) => {
+  const a = e.target.closest("[data-bk]"); if (!a) return; e.preventDefault();
+  const r = await fetch("/api/admin/backups/file?key=" + encodeURIComponent(a.dataset.bk), { headers: { "x-admin-key": KEY } });
+  const b = await r.blob(); const link = document.createElement("a"); link.href = URL.createObjectURL(b); link.download = a.dataset.bk.split("/").pop(); link.click();
+};
 async function openUser(id) {
   const d = await api(`/api/admin/users/${id}`);
   const u = d.user, s = d.stats;
@@ -587,11 +601,21 @@ async function openUser(id) {
         <td>${l.passed ? `✓ ${l.best}%` : l.attempts ? `${l.best}% (${l.attempts})` : "—"}</td></tr>`).join("")}</table></div>
     <div class="card"><h3 style="margin:0 0 8px">Таърихи тестҳо</h3>${d.history.length ? `<table class="t"><tr><th>Сана</th><th>Дарс</th><th>Натиҷа</th></tr>
       ${d.history.map((h) => `<tr><td>${dt(h.created_at)}</td><td>${esc(h.lesson)}</td><td>${h.correct}/${h.total} · ${h.percent}% ${h.passed ? "✓" : "✗"}</td></tr>`).join("")}</table>` : `<div class="empty">Ҳанӯз тест насупоридааст</div>`}</div>
+    <div class="card"><h3 style="margin:0 0 6px">🔗 Барқарор кардани пешрафт</h3>
+      <div class="small" style="margin-bottom:8px">Агар ин корбар барномаро аз нав насб карда, ҳисоби нави холӣ сохта бошад, он ҳисоби навро интихоб кунед. Ҳамаи маълумоти он ба ҳамин ҳисоб («${esc(u.name)}») мегузарад, натиҷаи беҳтарини ҳар дарс нигоҳ дошта мешавад ва телефони нав бе сабти ном ба ҳамин ҳисоб медарояд. Пеш аз ин нусхаи эҳтиётӣ гирифта мешавад.</div>
+      <div class="row"><select id="uMergeFrom" class="grow"><option value="">— ҳисоби навро интихоб кунед —</option>${(USERS ? USERS.users : []).filter((x) => x.id !== u.id).sort((a, b) => b.created_at - a.created_at).map((x) => `<option value="${x.id}">#${x.id} · ${esc(x.name)} · ${x.points} хол · ${dt(x.created_at)}</option>`).join("")}</select>
+      <button class="btn" id="uMerge" style="flex:0 0 auto">Якҷоя кардан</button></div></div>
     <div class="row"><button class="btn sec" id="uPw">Рамзи нави барқарорсозӣ</button><button class="btn danger" id="uDel">Нест кардани корбар</button></div>`;
   view("vUser");
   $("uPw").onclick = async () => {
     const ok = await ask({ title: `Рамзи нав барои ${u.name}?`, text: "Агар корбар телефонашро гум кардааст, рамзи нав созед ва ба ӯ диҳед. Рамзи кӯҳна дигар кор намекунад.", ok: "Сохтан" }); if (!ok) return;
     try { const r = await api(`/api/admin/users/${u.id}/password`, { method: "POST", body: "{}" }); await ask({ title: "Рамзи нав: " + r.recovery, text: "Инро ба корбар диҳед. Ӯ дар барнома «Ман аллакай ҳисоб дорам»-ро пахш карда, ин рамзро менависад.", ok: "Хуб" }); } catch (e) { toast(e.message, true); }
+  };
+  $("uMerge").onclick = async () => {
+    const from = +$("uMergeFrom").value; if (!from) return toast("Ҳисоби навро интихоб кунед", true);
+    const x = USERS.users.find((z) => z.id === from);
+    const ok = await ask({ title: `«${x.name}» ба «${u.name}» якҷоя карда шавад?`, text: `Пешрафт, натиҷаҳо ва телефони «${x.name}» ба ҳисоби «${u.name}» мегузаранд ва ҳисоби «${x.name}» дигар алоҳида намемонад. Нусхаи эҳтиётӣ пеш аз ин гирифта мешавад.`, ok: "Якҷоя кардан" }); if (!ok) return;
+    try { await api(`/api/admin/users/${u.id}/merge`, { method: "POST", body: JSON.stringify({ from }) }); await loadUsers(); renderUsers(); toast("Якҷоя шуд ✓"); openUser(u.id); } catch (e) { toast(e.message, true); }
   };
   $("uDel").onclick = async () => {
     const ok = await ask({ title: `«${u.name}» нест карда шавад?`, text: "Ҳисоб, пешрафт ва натиҷаҳои ӯ пурра нест мешаванд.", ok: "Нест кардан", danger: true }); if (!ok) return;

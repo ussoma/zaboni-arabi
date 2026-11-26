@@ -124,6 +124,18 @@ export class Store extends DurableObject {
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_users_device ON users(device_hash)");
   }
 
+  /** A full copy of learners' data (accounts, progress, test results, activity) and of the content, kept in R2 under backups/.
+   *  Made every day and before every risky change (deleting or merging accounts). Nothing is ever restored automatically. */
+  async backup(reason) {
+    const all = (q) => this.sql.exec(q).toArray();
+    const snap = { made_at: nowS(), reason, users: all("SELECT * FROM users"), progress: all("SELECT * FROM progress"),
+      attempts: all("SELECT * FROM attempts"), activity: all("SELECT * FROM activity"), content: await this.readDb() };
+    const day = new Date().toISOString().slice(0, 10);
+    const key = `backups/${day}/${new Date().toISOString().replace(/[:.]/g, "-")}-${String(reason).replace(/[^\w-]/g, "_").slice(0, 40)}.json`;
+    await this.env.AUDIO.put(key, JSON.stringify(snap), { httpMetadata: { contentType: "application/json" } });
+    return { key, users: snap.users.length, progress: snap.progress.length, attempts: snap.attempts.length };
+  }
+
   // ---------- content ----------
   async readDb() {
     let db = await this.ctx.storage.get(KEY);
@@ -320,6 +332,10 @@ export class Store extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
     const path = url.pathname;
+    // daily backup from the cron trigger (this path is not reachable from outside: the worker forwards only /api/, /audio/, /pdf/, /file/)
+    if (path === "/__backup" && request.headers.get("x-internal") === "cron") {
+      try { return json(await this.backup("daily")); } catch (e) { return err("backup failed: " + e.message, 500); }
+    }
     const method = request.method;
     try {
       if (path.startsWith("/api/admin/")) return await this.admin(request, path);
@@ -458,7 +474,7 @@ export class Store extends DurableObject {
       const name = String(b.name || "").trim().replace(/\s+/g, " ").slice(0, 30);
       const avatar = AVATARS.includes(b.avatar) ? b.avatar : "a1";
       if (name.length < 2) return err("Номи худро нависед (камаш 2 ҳарф)");
-      if (this.nameTaken(name)) return err("Ин ном аллакай банд аст. Номи дигар интихоб кунед");
+      if (this.nameTaken(name)) return err("Ин ном аллакай банд аст. Агар ин ҳисоби шумо бошад, ҳисоби нав насозед: «Ман аллакай ҳисоб дорам»-ро пахш карда, рамзи барқарорсозиро ворид кунед ё ба администратор нависед. Вагарна номи дигар интихоб кунед");
       const secret = Array.from(crypto.getRandomValues(new Uint8Array(6)), (x) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x % 32]).join("");
       const salt = randHex(16);
       const id = this.sql.exec("INSERT INTO users (username, name, avatar, pass_hash, pass_salt, created_at, last_active) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
@@ -951,6 +967,18 @@ export class Store extends DurableObject {
     }
 
     // users, progress, rating
+    if (path === "/api/admin/backups" && method === "POST") return json(await this.backup("admin"));
+    if (path === "/api/admin/backups" && method === "GET") {
+      const list = await this.env.AUDIO.list({ prefix: "backups/", limit: 1000 });
+      return json({ backups: list.objects.map((o) => ({ key: o.key, size: o.size, uploaded: o.uploaded })).sort((a, b) => (a.key < b.key ? 1 : -1)).slice(0, 200) });
+    }
+    if (path === "/api/admin/backups/file" && method === "GET") {
+      const key = new URL(request.url).searchParams.get("key") || "";
+      if (!/^backups\/[\w./-]+\.json$/.test(key) || key.includes("..")) return err("Нодуруст");
+      const obj = await this.env.AUDIO.get(key);
+      if (!obj) return err("Ёфт нашуд", 404);
+      return new Response(obj.body, { headers: { "content-type": "application/json", "content-disposition": `attachment; filename="${key.split("/").pop()}"`, "cache-control": "no-store" } });
+    }
     if ((path === "/api/admin/users" || path === "/api/admin/leaderboard") && method === "GET") {
       const total = [...this.lessonStates(db, null).values()].filter((s) => s.state !== "closed").length;
       const rows = this.board(db).map((r, i) => ({
@@ -959,6 +987,33 @@ export class Store extends DurableObject {
         percent: total ? Math.round((r.completed / total) * 100) : 0,
       }));
       return json({ users: rows, total_lessons: total });
+    }
+    // Merge: a learner who reinstalled the app and got a new (empty) account is joined back to the old account.
+    // Everything of the new account moves to the old one (the better result is kept for every lesson); the phone stays signed in.
+    if ((m = path.match(/^\/api\/admin\/users\/(\d+)\/merge$/)) && method === "POST") {
+      const into = Number(m[1]), from = Number((await body()).from);
+      const U = (i) => this.sql.exec("SELECT * FROM users WHERE id = ?", i).toArray()[0];
+      const a = U(into), b = U(from);
+      if (!a || !b || into === from) return err("Ду ҳисоби гуногун интихоб кунед");
+      const bk = await this.backup(`merge-${from}-into-${into}`);
+      for (const p of this.sql.exec("SELECT * FROM progress WHERE user_id = ?", from).toArray()) {
+        const q = this.sql.exec("SELECT * FROM progress WHERE user_id = ? AND lesson_id = ?", into, p.lesson_id).toArray()[0];
+        if (!q) { this.sql.exec("UPDATE progress SET user_id = ? WHERE user_id = ? AND lesson_id = ?", into, from, p.lesson_id); continue; }
+        const done = [q.completed_at, p.completed_at].filter((x) => x > 0);
+        this.sql.exec(`UPDATE progress SET listened_pct = ?, credited = ?, pos = ?, material_read = ?, passed = ?, best_score = ?, attempts = ?, completed_at = ?,
+          first_hb = ?, last_hb = ? WHERE user_id = ? AND lesson_id = ?`,
+          Math.max(q.listened_pct, p.listened_pct), Math.max(q.credited || 0, p.credited || 0), p.last_hb > q.last_hb ? p.pos : q.pos,
+          Math.max(q.material_read, p.material_read), Math.max(q.passed, p.passed), Math.max(q.best_score, p.best_score), q.attempts + p.attempts,
+          done.length ? Math.min(...done) : 0, Math.min(q.first_hb || p.first_hb || 0, p.first_hb || q.first_hb || 0), Math.max(q.last_hb, p.last_hb), into, p.lesson_id);
+        this.sql.exec("DELETE FROM progress WHERE user_id = ? AND lesson_id = ?", from, p.lesson_id);
+      }
+      this.sql.exec("UPDATE attempts SET user_id = ? WHERE user_id = ?", into, from);
+      this.sql.exec("INSERT OR IGNORE INTO activity (user_id, day) SELECT ?, day FROM activity WHERE user_id = ?", into, from);
+      this.sql.exec("DELETE FROM activity WHERE user_id = ?", from);
+      this.sql.exec("UPDATE sessions SET user_id = ? WHERE user_id = ?", into, from);
+      this.sql.exec("UPDATE users SET device_hash = COALESCE(?, device_hash), last_active = ? WHERE id = ?", b.device_hash, Math.max(a.last_active, b.last_active), into);
+      this.sql.exec("DELETE FROM users WHERE id = ?", from);
+      return json({ ok: true, backup: bk.key, user: this.publicUser(U(into)) });
     }
     if ((m = path.match(/^\/api\/admin\/users\/(\d+)(?:\/(password))?$/))) {
       const id = Number(m[1]);
@@ -984,6 +1039,7 @@ export class Store extends DurableObject {
         return json({ ok: true, recovery: `${id}-${secret}` });
       }
       if (!m[2] && method === "DELETE") {
+        await this.backup("delete-user-" + id);
         for (const tbl of ["sessions", "progress", "attempts", "activity"]) this.sql.exec(`DELETE FROM ${tbl} WHERE user_id = ?`, id);
         this.sql.exec("DELETE FROM users WHERE id = ?", id);
         return json({ ok: true });
@@ -994,6 +1050,11 @@ export class Store extends DurableObject {
 }
 
 export default {
+  // a daily copy of learners' data to R2 (see Store.backup)
+  async scheduled(event, env, ctx) {
+    const stub = env.STORE.get(env.STORE.idFromName("main"));
+    ctx.waitUntil(stub.fetch(new Request("https://internal/__backup", { method: "POST", headers: { "x-internal": "cron" } })));
+  },
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
