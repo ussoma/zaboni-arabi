@@ -171,39 +171,14 @@ object Repo {
     /** null = idle, 0..1 = downloading, 2 = ready to install */
     val updateProgress = MutableStateFlow<Float?>(null)
     private fun updateFile() = File(File(app.cacheDir, "updates").apply { mkdirs() }, "zaboni-arabi.apk")
-    /** Downloads the new version inside the app and opens the system installer (the app is updated in place, nothing is lost). */
+    /** Opens the download page of the new version in the browser; the user installs it from there (the app is updated in place, nothing is lost).
+     *  The app itself no longer asks for the "install other apps" permission — Play Protect treats that permission as a warning sign. */
     fun installUpdate(ctx: Context) {
-        if (updateProgress.value != null && updateProgress.value!! < 2f) return
-        if (android.os.Build.VERSION.SDK_INT >= 26 && !ctx.packageManager.canRequestPackageInstalls()) {
-            messages.tryEmit("Барои навсозӣ иҷозати «Насб аз ин манбаъ»-ро як бор фаъол кунед ва ба барнома баргардед")
-            runCatching {
-                ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    android.net.Uri.parse("package:" + ctx.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
-            return
-        }
-        updateProgress.value = 0f
-        scope.launch {
-            val f = updateFile(); val part = File(f.path + ".part")
-            try {
-                val conn = (URL(BuildConfig.SERVER_URL + "/download").openConnection() as HttpURLConnection).apply { connectTimeout = 15000; readTimeout = 30000 }
-                if (conn.responseCode != 200) throw IllegalStateException("HTTP ${conn.responseCode}")
-                val total = conn.contentLengthLong
-                conn.inputStream.use { input -> part.outputStream().use { out ->
-                    val buf = ByteArray(64 * 1024); var done = 0L; var last = 0L
-                    while (true) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n); done += n
-                        if (total > 0 && done - last > 300_000) { last = done; updateProgress.value = (done.toFloat() / total).coerceIn(0f, 0.99f) } }
-                } }
-                if (total > 0 && part.length() != total) throw IllegalStateException("incomplete")
-                f.delete(); if (!part.renameTo(f)) throw IllegalStateException("rename")
-                checkApk(ctx, f)?.let { problem -> f.delete(); updateProgress.value = null; messages.tryEmit(problem); return@launch }
-                updateProgress.value = 2f
-                withContext(Dispatchers.Main) { openInstaller(ctx, f) }
-            } catch (e: Exception) {
-                part.delete(); updateProgress.value = null
-                messages.tryEmit("Версияи нав зеркашӣ нашуд. Интернетро санҷед ва боз кӯшиш кунед.")
-            }
-        }
+        runCatching {
+            ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(BuildConfig.SERVER_URL + "/download"))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            messages.tryEmit("Версияи нав дар браузер зеркашӣ мешавад. Пас аз зеркашӣ файлро кушоед ва «Насб»-ро пахш кунед.")
+        }.onFailure { messages.tryEmit("Браузер кушода нашуд. Суроға: ${BuildConfig.SERVER_URL}/download") }
     }
     /** null when the downloaded APK can be installed over this app; otherwise a message for the user */
     private fun checkApk(ctx: Context, f: File): String? = runCatching {

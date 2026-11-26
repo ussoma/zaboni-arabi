@@ -994,7 +994,7 @@ fun RatingScreen() {
             }
         } else {
             if (b.top.isEmpty()) item { Card { Text("Ҳоло касе нест. Аввалин шавед!", color = Muted) } }
-            items(b.top, key = { it.id }) { LeaderRowView(it) }
+            items(b.top, key = { "r" + it.rank }) { LeaderRowView(it) }
             if (b.me != null && b.top.none { it.me }) {
                 item { Text("…", color = Muted, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
                 item { LeaderRowView(b.me) }
