@@ -407,7 +407,7 @@ export class Store extends DurableObject {
     const sets = db.chapters.map((c) => ({ c, n: pool(c).length })).filter((x) => x.n > 0);
     const NOTE = "Саволҳо аз дарсҳои ҳамин китоб. Тестҳои дарсҳое, ки супоридаед, низ дар ин ҷо меоянд.";
     if (path === "/api/drills") {
-      const review = sets.map(({ c, n }) => ({ id: `review-${c.id}`, title: `Саволу ҷавоб: ${c.title}`, book: "Саволу ҷавоб аз китобҳо", rule: NOTE, generated: true, count: n }));
+      const review = sets.map(({ c, n }) => ({ id: `review-${c.id}`, title: `Саволу ҷавоб: ${c.title}`, book: "Саволу ҷавоб аз китобҳо", rule: NOTE, generated: true, count: n, info: `${n} савол · ҳар бор 30-тои нав` }));
       return json({ drills: [...review, ...Drills.drillList()] });
     }
     const id = decodeURIComponent(path.slice(12));

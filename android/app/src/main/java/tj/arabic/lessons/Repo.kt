@@ -52,7 +52,7 @@ data class VerbSection(val key: String, val n: Int, val name: String, val ar: St
 data class VerbDetail(val verb: VerbItem, val pattern: String, val saghir: List<VerbRow>, val tables: List<VerbTable>, val note: String,
     val sections: List<VerbSection> = emptyList(), val kind: String = "", val masdar: String = "")
 
-data class DrillSet(val id: String, val title: String, val book: String, val rule: String, val generated: Boolean, val count: Int = 0)
+data class DrillSet(val id: String, val title: String, val book: String, val rule: String, val generated: Boolean, val count: Int = 0, val info: String = "")
 data class TUnit(val b: String, val a: String, val t: String, val e: Boolean)
 data class DrillQ(val text: String, val options: List<String>, val correct: Int, val explanation: String,
     val kind: String = "", val sep: String = "", val units: List<TUnit> = emptyList(),
@@ -427,7 +427,7 @@ object Repo {
     // ---------- drills ----------
     var drillsCache: List<DrillSet>? = null
     suspend fun drills(): List<DrillSet> = call("GET", "/api/drills").list("drills").map {
-        DrillSet(it.optString("id"), it.optString("title"), it.optString("book"), it.optString("rule"), it.optBoolean("generated"), it.optInt("count"))
+        DrillSet(it.optString("id"), it.optString("title"), it.optString("book"), it.optString("rule"), it.optBoolean("generated"), it.optInt("count"), it.optString("info"))
     }.also { drillsCache = it }
     suspend fun drill(id: String): DrillData {
         val o = call("GET", "/api/drills/" + java.net.URLEncoder.encode(id, "UTF-8"))

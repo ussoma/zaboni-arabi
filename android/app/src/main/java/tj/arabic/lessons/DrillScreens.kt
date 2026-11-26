@@ -99,7 +99,7 @@ fun DrillsScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(d.title, color = Ink, fontWeight = FontWeight.SemiBold)
-                        Text(if (d.count > 0) "${d.count} савол · ҳар бор 10-тои нав" else if (d.generated) "Ҳар бор саволҳои нав" else "10 савол", color = Muted, fontSize = 13.sp)
+                        Text(d.info.ifBlank { if (d.count > 0) "${d.count} савол · ҳар бор 30-тои нав" else "Ҳар бор 30 саволи нав" }, color = Muted, fontSize = 13.sp)
                     }
                 }
             }
