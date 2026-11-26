@@ -134,7 +134,7 @@ fun DrillScreen(id: String, onBack: () -> Unit) {
                 Text(if (right >= n * 0.8) "🎉" else "📖", fontSize = 56.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                 Text("Натиҷа: $right аз $n", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                 Spacer(Modifier.height(16.dp))
-                BigButton("Боз 10 савол") { load() }
+                BigButton("Боз саволҳои нав") { load() }
                 Spacer(Modifier.height(8.dp))
                 Text("Ба рӯйхати машқҳо", color = Green, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().clickable(onClick = onBack).padding(10.dp), textAlign = TextAlign.Center)
             }

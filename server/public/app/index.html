@@ -637,7 +637,7 @@ function drawDrill() {
   const d = DR, n = d.questions.length;
   if (d.i >= n) {
     $("tDrill").innerHTML = `<div class="dq" style="text-align:center"><div style="font-size:54px">${d.right >= n * 0.8 ? "🎉" : "📖"}</div>
-      <h3>Натиҷа: ${d.right} аз ${n}</h3><button class="big" id="dAgain">Боз 10 савол</button><button class="big" id="dList" style="background:#fff;color:var(--green)">Ба рӯйхати машқҳо</button></div>`;
+      <h3>Натиҷа: ${d.right} аз ${n}</h3><button class="big" id="dAgain">Боз саволҳои нав</button><button class="big" id="dList" style="background:#fff;color:var(--green)">Ба рӯйхати машқҳо</button></div>`;
     $("dAgain").onclick = () => startDrill(d.id); $("dList").onclick = loadDrills; return;
   }
   const q = d.questions[d.i];

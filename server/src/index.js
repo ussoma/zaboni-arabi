@@ -415,13 +415,13 @@ export class Store extends DurableObject {
     if (rm) {
       const c = db.chapters.find((x) => x.id === Number(rm[1]));
       if (!c) return err("Китоб ёфт нашуд", 404);
-      const qs = shuffle(pool(c)).slice(0, 10).map((q) => {
+      const qs = shuffle(pool(c)).slice(0, 30).map((q) => {
         const order = shuffle(q.options.map((_, k) => k));
         return { text: q.text, options: order.map((k) => q.options[k]), correct: order.indexOf(q.correct), explanation: (q.explanation ? q.explanation + " " : "") + `(${q.lesson})` };
       });
       return json({ id, title: `Саволу ҷавоб: ${c.title}`, book: "Саволу ҷавоб аз китобҳо", rule: NOTE, questions: qs });
     }
-    const d = Drills.drill(id, 10);
+    const d = Drills.drill(id, 30);
     return d ? json(d) : err("Машқ ёфт нашуд", 404);
   }
 
