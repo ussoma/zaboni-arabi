@@ -457,8 +457,8 @@ const BW = LEX.filter(([w]) => !w.includes(" ") && !w.includes("ٰ") && stripV(w
 export function buildWord() {
   const [w, m] = pick(BW);
   const ans = [...stripV(w)];
-  const extra = shuffle([...ABC].filter((c) => !ans.includes(c))).slice(0, ans.length <= 4 ? 2 : 3);
-  return { kind: "build", text: `Калимаро созед: «${m}»`, sep: "", tiles: shuffle([...ans, ...extra]), answer: ans, full: w, options: [], correct: -1,
+  let tiles = shuffle(ans); for (let t = 0; t < 6 && tiles.join("") === ans.join(""); t++) tiles = shuffle(ans);
+  return { kind: "build", text: `Калимаро созед: «${m}»`, sep: "", tiles, answer: ans, full: w, options: [], correct: -1,
     explanation: `Маъно: ${m}.` };
 }
 const BS = NAHW.map(([s, r, , tj, why]) => [fill(s, r), tj, why]).filter(([f]) => !/[—()…]/.test(f) && f.split(" ").length >= 2 && f.split(" ").length <= 7);
