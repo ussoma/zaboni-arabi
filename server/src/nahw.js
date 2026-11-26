@@ -449,3 +449,23 @@ export function tashkilSentence() {
   return { kind: "tashkil", text: "Ба охири калимаҳо ҳаракат гузоред (эъроб):", sep: " ", units, options: [], correct: -1, answer: full,
     explanation: `${full} — ${tj} ${why}` };
 }
+
+// ---------- КАЛИМАСОЗӢ ВА ҶУМЛАСОЗӢ (build) ----------
+// Савол: { kind: "build", text, sep, tiles: [...], answer: [...], full, explanation }
+const ABC = "ابتثجحخدذرزسشصضطظعغفقكلمنهوي";
+const BW = LEX.filter(([w]) => !w.includes(" ") && !w.includes("ٰ") && stripV(w).length >= 3 && stripV(w).length <= 7);
+export function buildWord() {
+  const [w, m] = pick(BW);
+  const ans = [...stripV(w)];
+  const extra = shuffle([...ABC].filter((c) => !ans.includes(c))).slice(0, ans.length <= 4 ? 2 : 3);
+  return { kind: "build", text: `Калимаро созед: «${m}»`, sep: "", tiles: shuffle([...ans, ...extra]), answer: ans, full: w, options: [], correct: -1,
+    explanation: `Маъно: ${m}.` };
+}
+const BS = NAHW.map(([s, r, , tj, why]) => [fill(s, r), tj, why]).filter(([f]) => !/[—()…]/.test(f) && f.split(" ").length >= 2 && f.split(" ").length <= 7);
+export function buildSentence() {
+  const [f, tj, why] = pick(BS);
+  const ans = f.split(" ");
+  let tiles = shuffle(ans); for (let t = 0; t < 5 && tiles.join(" ") === f; t++) tiles = shuffle(ans);
+  return { kind: "build", text: `Ҷумларо созед: «${tj}»`, sep: " ", tiles, answer: ans, full: f, options: [], correct: -1,
+    explanation: `${tj} ${why}` };
+}

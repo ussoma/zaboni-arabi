@@ -168,6 +168,13 @@
   .tsk-pal button{font-family:NaskhAr,Amiri,serif;font-size:30px;line-height:1.5;padding:4px 0;border-radius:12px;border:2px solid #d9e6df;background:#fff;color:var(--ink);cursor:pointer}
   .tsk-pal button small{display:block;font-family:Inter,system-ui,sans-serif;font-size:11px;color:var(--muted);line-height:1.2}
   .tsk-pal button.on{border-color:var(--green);background:#e3f4ea}
+  .bld-ans{min-height:64px;display:flex;flex-wrap:wrap;direction:rtl;gap:6px;justify-content:center;align-items:center;background:#fff;border-radius:14px;padding:8px;margin-top:8px;border:2px dashed #cfe0d6}
+  .bld-ans.ok{border:2px solid #1f8a5b;background:#e3f4ea}.bld-ans.bad{border:2px solid #b4483a;background:#fbe9e5}
+  .bld-t{font-family:NaskhAr,Amiri,serif;font-size:28px;line-height:1.6;min-width:46px;padding:2px 10px;border-radius:12px;border:2px solid #d9e6df;background:#fff;color:var(--ink);cursor:pointer;direction:rtl;unicode-bidi:isolate}
+  .bld-t.used{opacity:.25;cursor:default}
+  .bld-ans .bld-t{background:#f2f8f4;border-color:var(--green)}
+  .bld-word{font-family:NaskhAr,Amiri,serif;direction:rtl;text-align:center;font-size:30px;line-height:1.8;margin-top:6px}
+  .sndbtn{float:inline-end;border:0;background:#e3f4ea;border-radius:20px;padding:4px 10px;font-size:18px;cursor:pointer;margin-inline-start:8px}
   .dopt.ok{border-color:#1f8a5b;background:#e3f4ea}
   .dopt.bad{border-color:#b4483a;background:#fbe9e5}
   .dexp{margin-top:12px;font-size:15px;line-height:1.5;color:var(--ink);unicode-bidi:plaintext}
@@ -652,11 +659,37 @@ function drawDrill() {
   }
   const q = d.questions[d.i];
   if (q.kind === "tashkil") return drawTashkil(d, q, n);
+  if (q.kind === "build") return drawBuild(d, q, n);
   $("tDrill").innerHTML = `<div class="note">📌 ${esc(d.rule)}</div><div class="dprog"><i style="width:${d.i / n * 100}%"></i></div>
-    <div class="dq"><div class="info" style="color:var(--muted);font-size:13px">Саволи ${d.i + 1} аз ${n}</div><h3>${esc(q.text)}</h3>
+    <div class="dq"><div class="info" style="color:var(--muted);font-size:13px">${soundBtn()}Саволи ${d.i + 1} аз ${n}</div><h3>${esc(q.text)}</h3>
     ${q.options.map((o, k) => `<button class="dopt ${isAr(o) ? "arx" : ""}" data-k="${k}">${esc(o)}</button>`).join("")}
     <div id="dExp"></div></div>`;
-  d.answered = false;
+  d.answered = false; bindSound();
+}
+
+// ---- калимасозӣ ва ҷумласозӣ ----
+function drawBuild(d, q, n) {
+  if (!q._t) { d.answered = false; q._t = q.tiles.map(unIso); q._a = q.answer.map(unIso); q._pick = []; }
+  const done = d.answered, sep = q.sep || "";
+  const ok = done && q._pick.map((k) => q._t[k]).join("\u0001") === q._a.join("\u0001");
+  $("tDrill").innerHTML = `<div class="note">📌 ${esc(d.rule)}</div><div class="dprog"><i style="width:${d.i / n * 100}%"></i></div>
+    <div class="dq"><div class="info" style="color:var(--muted);font-size:13px">${soundBtn()}Саволи ${d.i + 1} аз ${n}</div><h3>${esc(unIso(q.text))}</h3>
+    <div class="bld-ans ${done ? (ok ? "ok" : "bad") : ""}">${q._pick.map((k, j) => `<button class="bld-t" data-p="${j}">${esc(q._t[k])}</button>`).join("") || `<span style="color:var(--muted);font-size:14px">Ҳарфҳо / калимаҳоро аз поён интихоб кунед</span>`}</div>
+    ${q._pick.length && sep === "" ? `<div class="bld-word">${esc(q._pick.map((k) => q._t[k]).join(""))}</div>` : ""}
+    ${done ? "" : `<div class="tsk-row">${q._t.map((t, k) => `<button class="bld-t ${q._pick.includes(k) ? "used" : ""}" data-k="${k}">${esc(t)}</button>`).join("")}</div>
+    <button class="big" id="bldCheck" style="margin-top:14px">Санҷидан</button>`}
+    <div id="dExp"></div></div>`;
+  bindSound();
+  $("tDrill").querySelectorAll(".tsk-row [data-k]").forEach((b) => (b.onclick = () => { const k = +b.dataset.k; if (done || q._pick.includes(k)) return; q._pick.push(k); drawBuild(d, q, n); }));
+  $("tDrill").querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { if (done) return; q._pick.splice(+b.dataset.p, 1); drawBuild(d, q, n); }));
+  const ck = $("bldCheck");
+  if (ck) ck.onclick = () => {
+    if (!q._pick.length) { toast("Аввал ҳарфҳоро интихоб кунед"); return; }
+    d.answered = true;
+    if (q._pick.map((k) => q._t[k]).join("\u0001") === q._a.join("\u0001")) { d.right++; playOk(); }
+    drawBuild(d, q, n);
+  };
+  if (done) $("dExp").innerHTML = `<div class="dexp"><b>${ok ? "✓ Дуруст!" : "✗ Нодуруст."}</b> Ҷавоби дуруст: <span class="arx" style="font-size:24px">${esc(unIso(q.full))}</span><br>${esc(unIso(q.explanation || ""))}</div><button class="big" id="dNext">${d.i + 1 < n ? "Саволи навбатӣ" : "Натиҷа"}</button>`;
 }
 
 // ---- ҳаракатгузории дастӣ ----
@@ -668,12 +701,13 @@ function drawTashkil(d, q, n) {
   const cur = (u) => u.e ? u.b + (u.sh ? "ّ" : "") + u.v + (u.t || "") : u.b;
   const done = d.answered;
   $("tDrill").innerHTML = `<div class="note">📌 ${esc(d.rule)}</div><div class="dprog"><i style="width:${d.i / n * 100}%"></i></div>
-    <div class="dq"><div class="info" style="color:var(--muted);font-size:13px">Саволи ${d.i + 1} аз ${n}</div><h3>${esc(unIso(q.text))}</h3>
+    <div class="dq"><div class="info" style="color:var(--muted);font-size:13px">${soundBtn()}Саволи ${d.i + 1} аз ${n}</div><h3>${esc(unIso(q.text))}</h3>
     <div class="tsk-big">${esc(U.map(cur).join(sep))}</div>
     <div class="tsk-row">${U.map((u, k) => `<button class="tsk-u ${u.e ? "" : "fx"} ${!done && k === q._sel ? "sel" : ""} ${done && u.e ? (u.ok ? "ok" : "bad") : ""}" data-u="${k}">${esc(u.e ? cur(u) : (u.b.trim() || "·"))}</button>`).join("")}</div>
     ${done ? "" : `<div class="tsk-pal">${TSK_MARKS.map(([m, nm]) => `<button data-m="${m}">ـ${m}<small>${nm}</small></button>`).join("")}<button data-sh="1" class="${U[q._sel] && U[q._sel].sh ? "on" : ""}">ـّ<small>шадда</small></button></div>
     <button class="big" id="tskCheck" style="margin-top:14px">Санҷидан</button>`}
     <div id="dExp"></div></div>`;
+  bindSound();
   $("tDrill").querySelectorAll("[data-u]").forEach((b) => (b.onclick = () => { const k = +b.dataset.u; if (done || !U[k].e) return; q._sel = k; drawTashkil(d, q, n); }));
   $("tDrill").querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => {
     const u = U[q._sel]; if (!u) return; u.v = b.dataset.m;
@@ -694,8 +728,11 @@ function drawTashkil(d, q, n) {
     $("dExp").innerHTML = `<div class="dexp"><b>${all ? "✓ Дуруст!" : "✗ Нодуруст."}</b> ${esc(unIso(q.explanation || ""))}</div><button class="big" id="dNext">${d.i + 1 < n ? "Саволи навбатӣ" : "Натиҷа"}</button>`;
   }
 }
-const okSound = new Audio("/app/ok.wav"); okSound.preload = "auto";
-function playOk() { try { okSound.currentTime = 0; const r = okSound.play(); if (r && r.catch) r.catch(() => {}); } catch (_) {} }
+const okSound = new Audio("/app/ok.wav"); okSound.preload = "auto"; okSound.volume = 0.6;
+let SOUND_ON = true; try { SOUND_ON = localStorage.getItem("sound") !== "off"; } catch (_) {}
+function soundBtn() { return `<button class="sndbtn" id="sndBtn" title="Садо">${SOUND_ON ? "🔊" : "🔇"}</button>`; }
+function bindSound() { const b = $("sndBtn"); if (b) b.onclick = () => { SOUND_ON = !SOUND_ON; try { localStorage.setItem("sound", SOUND_ON ? "on" : "off"); } catch (_) {} b.textContent = SOUND_ON ? "🔊" : "🔇"; }; }
+function playOk() { if (!SOUND_ON) return; try { okSound.currentTime = 0; const r = okSound.play(); if (r && r.catch) r.catch(() => {}); } catch (_) {} }
 $("tDrill").onclick = (e) => {
   const b = e.target.closest(".dopt"); const d = DR;
   if (e.target.id === "dNext") { d.i++; drawDrill(); scrollTo(0, 0); return; }

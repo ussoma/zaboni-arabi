@@ -55,7 +55,8 @@ data class VerbDetail(val verb: VerbItem, val pattern: String, val saghir: List<
 data class DrillSet(val id: String, val title: String, val book: String, val rule: String, val generated: Boolean, val count: Int = 0)
 data class TUnit(val b: String, val a: String, val t: String, val e: Boolean)
 data class DrillQ(val text: String, val options: List<String>, val correct: Int, val explanation: String,
-    val kind: String = "", val sep: String = "", val units: List<TUnit> = emptyList())
+    val kind: String = "", val sep: String = "", val units: List<TUnit> = emptyList(),
+    val tiles: List<String> = emptyList(), val answer: List<String> = emptyList(), val full: String = "")
 data class DrillData(val id: String, val title: String, val book: String, val rule: String, val questions: List<DrillQ>)
 
 data class PdfBook(val id: Int, val title: String, val book: String, val size: Long, val url: String) {
@@ -437,7 +438,10 @@ object Repo {
             val units = if (un == null) emptyList() else (0 until un.length()).map { k -> val u = un.getJSONObject(k)
                 TUnit(clean(u.optString("b")), clean(u.optString("a")), clean(u.optString("t")), u.optBoolean("e")) }
             DrillQ(q.optString("text"), (0 until op.length()).map { op.getString(it) }, q.optInt("correct"), q.optString("explanation"),
-                q.optString("kind"), q.optString("sep"), units)
+                q.optString("kind"), q.optString("sep"), units,
+                q.optJSONArray("tiles")?.let { t -> (0 until t.length()).map { clean(t.getString(it)) } } ?: emptyList(),
+                q.optJSONArray("answer")?.let { t -> (0 until t.length()).map { clean(t.getString(it)) } } ?: emptyList(),
+                clean(q.optString("full")))
         })
     }
 

@@ -144,6 +144,12 @@ fun DrillScreen(id: String, onBack: () -> Unit) {
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SearchBg).padding(14.dp))
         LinearProgressIndicator(progress = { index.toFloat() / n }, Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(6.dp).clip(CircleShape), color = Green, trackColor = Line)
         val q = d.questions[index]
+        SoundToggle()
+        if (q.kind == "build") {
+            BuildCard(q, index, n, onResult = { ok -> if (ok) { right++; OkSound.play(ctx) } },
+                onNext = { index++; picked = null; scope.launch { scroll.animateScrollTo(0) } })
+            return@Column
+        }
         if (q.kind == "tashkil") {
             TashkilCard(q, index, n, onResult = { ok -> if (ok) { right++; OkSound.play(ctx) } },
                 onNext = { index++; picked = null; scope.launch { scroll.animateScrollTo(0) } })
@@ -176,10 +182,15 @@ fun DrillScreen(id: String, onBack: () -> Unit) {
 
 /** Short chime for a correct answer in practice tests. */
 object OkSound {
+    var enabled by mutableStateOf(true)
+    private var loaded = false
+    fun init(ctx: android.content.Context) { if (!loaded) { loaded = true; enabled = ctx.getSharedPreferences("app", 0).getBoolean("sound", true) } }
+    fun toggle(ctx: android.content.Context) { enabled = !enabled; ctx.getSharedPreferences("app", 0).edit().putBoolean("sound", enabled).apply() }
     private var pool: android.media.SoundPool? = null
     private var id = 0
     private var ready = false
     fun play(ctx: android.content.Context) {
+        init(ctx); if (!enabled) return
         try {
             val p = pool ?: android.media.SoundPool.Builder().setMaxStreams(2)
                 .setAudioAttributes(android.media.AudioAttributes.Builder()
@@ -187,10 +198,10 @@ object OkSound {
                     .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                 .build().also { sp ->
                     pool = sp
-                    sp.setOnLoadCompleteListener { s, sid, st -> if (st == 0) { ready = true; s.play(sid, 1f, 1f, 1, 0, 1f) } }
+                    sp.setOnLoadCompleteListener { s, sid, st -> if (st == 0) { ready = true; s.play(sid, 0.6f, 0.6f, 1, 0, 1f) } }
                     id = sp.load(ctx.applicationContext, R.raw.ok, 1)
                 }
-            if (ready) p.play(id, 1f, 1f, 1, 0, 1f)
+            if (ready) p.play(id, 0.6f, 0.6f, 1, 0, 1f)
         } catch (_: Throwable) {}
     }
 }
@@ -263,6 +274,63 @@ fun TashkilCard(q: DrillQ, key: Int, n: Int, onResult: (Boolean) -> Unit, onNext
             val all = units.indices.all { !units[it].e || okAt(it) }
             Text((if (all) "✓ Дуруст! " else "✗ Нодуруст. ") + q.explanation, color = Ink, fontSize = 15.sp, lineHeight = 22.sp,
                 modifier = Modifier.padding(top = 12.dp), style = androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Content))
+            Spacer(Modifier.height(12.dp))
+            BigButton(if (key + 1 < n) "Саволи навбатӣ" else "Натиҷа") { onNext() }
+        }
+    }
+}
+
+
+@Composable
+fun SoundToggle() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { OkSound.init(ctx) }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+        Text((if (OkSound.enabled) "🔊 Садо: фаъол" else "🔇 Садо: хомӯш"), fontSize = 14.sp, color = Green,
+            modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xFFE3F4EA)).clickable { OkSound.toggle(ctx) }.padding(horizontal = 12.dp, vertical = 6.dp))
+    }
+}
+
+/** Калимасозӣ ва ҷумласозӣ аз ҳарфҳо/калимаҳои омехта. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun BuildCard(q: DrillQ, key: Int, n: Int, onResult: (Boolean) -> Unit, onNext: () -> Unit) {
+    val pick = remember(key) { mutableStateListOf<Int>() }
+    var done by remember(key) { mutableStateOf(false) }
+    val ok = done && pick.map { q.tiles[it] } == q.answer
+    val tileStyle = ArRtl.copy(fontSize = 28.sp, lineHeight = 48.sp, textAlign = TextAlign.Center)
+    Card {
+        Text("Саволи ${key + 1} аз $n", color = Muted, fontSize = 13.sp)
+        Text(q.text, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+            style = androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Content))
+        CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
+            val bd = when { !done -> Line; ok -> Color(0xFF1F8A5B); else -> Color(0xFFB4483A) }
+            val bg = when { !done -> Color.White; ok -> Color(0xFFE3F4EA); else -> Color(0xFFFBE9E5) }
+            FlowRow(Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(14.dp)).background(bg).border(2.dp, bd, RoundedCornerShape(14.dp)).padding(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (pick.isEmpty()) Text("Аз поён интихоб кунед", color = Muted, fontSize = 14.sp, modifier = Modifier.padding(10.dp))
+                pick.forEachIndexed { j, k ->
+                    Text(q.tiles[k], style = tileStyle, color = Ink, modifier = Modifier.widthIn(min = 46.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFF2F8F4))
+                        .border(2.dp, Green, RoundedCornerShape(12.dp)).clickable(enabled = !done) { pick.removeAt(j) }.padding(horizontal = 10.dp))
+                }
+            }
+            if (q.sep.isEmpty() && pick.isNotEmpty())
+                Text(pick.joinToString("") { q.tiles[it] }, style = ArRtl.copy(fontSize = 30.sp, lineHeight = 54.sp, textAlign = TextAlign.Center), color = Ink, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+            if (!done) FlowRow(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                q.tiles.forEachIndexed { k, t ->
+                    val used = k in pick
+                    Text(t, style = tileStyle, color = if (used) Line else Ink, modifier = Modifier.widthIn(min = 46.dp).clip(RoundedCornerShape(12.dp)).background(Color.White)
+                        .border(2.dp, Line, RoundedCornerShape(12.dp)).clickable(enabled = !used) { pick.add(k) }.padding(horizontal = 10.dp))
+                }
+            }
+        }
+        if (!done) {
+            Spacer(Modifier.height(12.dp))
+            BigButton("Санҷидан", enabled = pick.isNotEmpty()) { done = true; onResult(pick.map { q.tiles[it] } == q.answer) }
+        } else {
+            Text((if (ok) "✓ Дуруст! " else "✗ Нодуруст. ") + "Ҷавоби дуруст:", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+            Text(q.full, style = ArRtl.copy(fontSize = 28.sp, lineHeight = 50.sp), color = Ink, modifier = Modifier.fillMaxWidth())
+            Text(q.explanation, color = Ink, fontSize = 15.sp, lineHeight = 22.sp, style = androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Content))
             Spacer(Modifier.height(12.dp))
             BigButton(if (key + 1 < n) "Саволи навбатӣ" else "Натиҷа") { onNext() }
         }
