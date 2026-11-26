@@ -35,6 +35,9 @@ android {
             storePassword = "***REMOVED***"
             keyAlias = "sideload"
             keyPassword = "***REMOVED***"
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
         }
         if (keystore != null) {
             create("upload") {
@@ -55,6 +58,17 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (keystore != null) signingConfig = signingConfigs.getByName("upload")
+        }
+        // The APK shared through Telegram: a real (non-debuggable) release build, signed with the same fixed
+        // "sideload" key as before, so it installs over the earlier test builds and keeps the learner's data.
+        // Debuggable APKs are flagged by Play Protect and run slower; this build is neither.
+        create("sideload") {
+            initWith(getByName("release"))
+            isDebuggable = false
+            isMinifyEnabled = false
+            isShrinkResources = false
+            signingConfig = signingConfigs.getByName("sideload")
+            matchingFallbacks += listOf("release")
         }
     }
 
