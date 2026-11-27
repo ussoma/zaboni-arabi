@@ -1,0 +1,196 @@
+name: Аудио ба матн
+
+# Дастӣ оғоз мешавад: Actions → «Аудио ба матн» → Run workflow.
+# Аудиоро аз сервер мегирад, ба қисмҳои 5-дақиқаӣ тақсим мекунад, ҳамаро якбора бо Whisper ба матн
+# мегардонад ва натиҷаро дар шохаи `transcripts` (папкаи transcripts/) нигоҳ медорад.
+on:
+  workflow_dispatch:
+    inputs:
+      chapter:
+        description: "Номи китоб/боб (қисме аз ном кифоя аст)"
+        required: true
+        default: "Муқаддимот"
+      from:
+        description: "Аз дарси №"
+        required: true
+        default: "21"
+      to:
+        description: "То дарси №"
+        required: true
+        default: "25"
+      language:
+        description: "Забони аудио (fa = форсӣ/тоҷикӣ, ar = арабӣ)"
+        required: true
+        default: "fa"
+      model:
+        description: "Модели Whisper (medium = тез, large-v3 = дақиқтар, вале 2–3 бор сусттар)"
+        required: true
+        default: "medium"
+
+permissions:
+  contents: write
+
+env:
+  SERVER: https://arabic-lessons.ussoma.workers.dev
+  CHUNK_SECONDS: "300"
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.split.outputs.matrix }}
+    steps:
+      - name: Дарсҳоро ёфтан ва аудиоро зеркашӣ кардан
+        env:
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          CHAPTER: ${{ inputs.chapter }}
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+        run: |
+          which ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null; }
+          curl -sf -A "Mozilla/5.0" "$SERVER/api/admin/content" -H "x-admin-key: $ADMIN_PASSWORD" -o content.json
+          python3 - <<'PY'
+          import json, os, re
+          d = json.load(open("content.json"))
+          want = os.environ["CHAPTER"].strip().lower()
+          lo, hi = int(os.environ["FROM"]), int(os.environ["TO"])
+          chs = [c for c in d["chapters"] if want in c["title"].lower()]
+          if not chs:
+              raise SystemExit("Китоб ёфт нашуд. Ҳаст: " + ", ".join(c["title"] for c in d["chapters"]))
+          c = chs[0]
+          out = []
+          for n, l in enumerate(c["lessons"], 1):
+              if lo <= n <= hi and l.get("audio"):
+                  out.append({"n": n, "id": l["id"], "title": l["title"], "audio": l["audio"], "chapter": c["title"]})
+          if not out:
+              raise SystemExit(f"Дар «{c['title']}» дарси {lo}–{hi} бо аудио нест")
+          json.dump(out, open("lessons.json", "w"), ensure_ascii=False)
+          for x in out: print(f"{x['n']}: {x['title']}")
+          PY
+          mkdir -p chunks
+          python3 - <<'PY'
+          import json, os, subprocess
+          S, sec = os.environ["SERVER"], int(os.environ["CHUNK_SECONDS"])
+          for x in json.load(open("lessons.json")):
+              src = f"src-{x['n']}"
+              subprocess.run(["curl", "-sf", "-A", "Mozilla/5.0", "-H", f"x-admin-key: {os.environ['ADMIN_PASSWORD']}",
+                              "-o", src, S + x["audio"]], check=True)
+              # 16 kHz mono WAV-и кӯтоҳ: Whisper худаш ҳамин тавр мехонад, пас сифат паст намешавад
+              subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-ac", "1", "-ar", "16000", "-f", "segment",
+                              "-segment_time", str(sec), f"chunks/L{x['n']:03d}-%03d.wav"], check=True)
+              os.remove(src)
+          PY
+          ls chunks | head -100
+
+      - id: split
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          names = sorted(os.listdir("chunks"))
+          print("matrix=" + json.dumps({"chunk": [n[:-4] for n in names]}))
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chunks
+          path: |
+            chunks/
+            lessons.json
+          retention-days: 1
+
+  transcribe:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: chunks
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-${{ inputs.model }}
+      - run: pip install -q faster-whisper==1.1.1
+      - name: Whisper
+        env:
+          CHUNK: ${{ matrix.chunk }}
+          LANG_IN: ${{ inputs.language }}
+          MODEL: ${{ inputs.model }}
+        run: |
+          mkdir -p out
+          python - <<'PY'
+          import os, json
+          from faster_whisper import WhisperModel
+          ch = os.environ["CHUNK"]
+          m = WhisperModel(os.environ["MODEL"], device="cpu", compute_type="int8", cpu_threads=os.cpu_count())
+          segs, info = m.transcribe(f"chunks/{ch}.wav", language=os.environ["LANG_IN"], beam_size=5, vad_filter=True,
+                                    condition_on_previous_text=False)
+          rows = [{"start": s.start, "end": s.end, "text": s.text.strip()} for s in segs]
+          json.dump(rows, open(f"out/{ch}.json", "w"), ensure_ascii=False)
+          print(len(rows), "satr")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tx-${{ matrix.chunk }}
+          path: out/
+          retention-days: 1
+
+  merge:
+    needs: [plan, transcribe]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: chunks
+          path: plan
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tx-*
+          merge-multiple: true
+          path: out
+      - name: Ба ҳам пайвастан
+        run: |
+          python3 - <<'PY'
+          import json, os, re, glob
+          sec = int(os.environ["CHUNK_SECONDS"])
+          lessons = json.load(open("plan/lessons.json"))
+          chunks = sorted(f[:-4] for f in os.listdir("plan/chunks"))
+          slug = re.sub(r"[^\w-]+", "-", lessons[0]["chapter"]).strip("-").lower()
+          os.makedirs(f"transcripts/{slug}", exist_ok=True)
+          ts = lambda t: f"{int(t//60)}:{int(t%60):02d}"
+          for x in lessons:
+              mine = [c for c in chunks if c.startswith(f"L{x['n']:03d}-")]
+              lines, missing = [], []
+              for c in mine:
+                  k = int(c.split("-")[1]); f = f"out/{c}.json"
+                  if not os.path.exists(f):
+                      missing.append(ts(k * sec)); lines.append(f"[{ts(k*sec)}] ⚠️ ин қисм ба матн нагардид"); continue
+                  for r in json.load(open(f)):
+                      lines.append(f"[{ts(k*sec + r['start'])}] {r['text']}")
+              p = f"transcripts/{slug}/darsi-{x['n']:03d}.md"
+              head = f"# {x['chapter']} — дарси {x['n']}: {x['title']}\n\n"
+              if missing: head += f"> ⚠️ Қисмҳои ба матн нагардида: {', '.join(missing)}\n\n"
+              open(p, "w").write(head + "\n".join(lines) + "\n")
+              print(p, len(lines))
+          PY
+      - name: Нигоҳ доштан дар шохаи transcripts
+        env:
+          MSG: "Матни дарсҳо: ${{ inputs.chapter }} ${{ inputs.from }}–${{ inputs.to }} [skip ci]"
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mv transcripts /tmp/tx
+          if git fetch -q origin transcripts:refs/remotes/origin/transcripts; then git checkout -q -b transcripts origin/transcripts; else git checkout -q --orphan transcripts; fi
+          git rm -rq --cached . 2>/dev/null || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name transcripts -exec rm -rf {} +
+          mkdir -p transcripts && cp -r /tmp/tx/. transcripts/
+          git add transcripts
+          git commit -qm "$MSG" || echo "тағйир нест"
+          git push origin transcripts
