@@ -43,6 +43,12 @@ jobs:
           echo "$SIDELOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/sideload.jks"
           echo "SIDELOAD_KEYSTORE_FILE=$RUNNER_TEMP/sideload.jks" >> "$GITHUB_ENV"
 
+      # Рақами версия: репозиторияи нав аз 1 сар мешавад, пас 1000 илова мекунем,
+      # то версияи нав ҳамеша аз версияҳои кӯҳна (arabic-lessons-app) калонтар бошад.
+      - name: Рақами версия
+        working-directory: .
+        run: echo "VC=$((GITHUB_RUN_NUMBER + 1000))" >> "$GITHUB_ENV"
+
       - name: Сохтан
         env:
           SIDELOAD_PASSWORD: ${{ secrets.SIDELOAD_PASSWORD }}
@@ -54,8 +60,8 @@ jobs:
           "-PSERVER_URL=${{ vars.SERVER_URL }}"
           "-PAPP_ID=${{ vars.APP_ID }}"
           "-PAPP_NAME=${{ vars.APP_NAME }}"
-          "-PVERSION_CODE=${{ github.run_number }}"
-          "-PVERSION_NAME=1.${{ github.run_number }}"
+          "-PVERSION_CODE=${{ env.VC }}"
+          "-PVERSION_NAME=1.${{ env.VC }}"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -69,7 +75,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: sanjish
-          name: "Барнома барои санҷиш (версияи ${{ github.run_number }})"
+          name: "Барнома барои санҷиш (версияи ${{ env.VC }})"
           body: |
             Файли **darsho-arabi-sanjish.apk**-ро дар телефони **Android** зеркашӣ ва насб кунед.
             Агар телефон пурсад, «насб аз манбаъҳои номаълум»-ро иҷозат диҳед.
@@ -84,6 +90,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "no Cloudflare token"; exit 0; }
-          echo "{\"version_code\": ${{ github.run_number }}, \"version_name\": \"1.${{ github.run_number }}\"}" > version.json
+          echo "{\"version_code\": ${{ env.VC }}, \"version_name\": \"1.${{ env.VC }}\"}" > version.json
           npx -y wrangler@4 r2 object put arabic-lessons-audio/app/zaboni-arabi.apk --file=darsho-arabi-sanjish.apk --content-type=application/vnd.android.package-archive --remote
           npx -y wrangler@4 r2 object put arabic-lessons-audio/app/version.json --file=version.json --content-type=application/json --remote
