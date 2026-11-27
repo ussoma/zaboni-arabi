@@ -35,8 +35,17 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
           echo "KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
 
+      - name: Калиди имзо (sideload, аз Secrets)
+        env:
+          SIDELOAD_KEYSTORE_BASE64: ${{ secrets.SIDELOAD_KEYSTORE_BASE64 }}
+        run: |
+          [ -n "$SIDELOAD_KEYSTORE_BASE64" ] || { echo "::error::Secret SIDELOAD_KEYSTORE_BASE64 нест"; exit 1; }
+          echo "$SIDELOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/sideload.jks"
+          echo "SIDELOAD_KEYSTORE_FILE=$RUNNER_TEMP/sideload.jks" >> "$GITHUB_ENV"
+
       - name: Сохтан
         env:
+          SIDELOAD_PASSWORD: ${{ secrets.SIDELOAD_PASSWORD }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}

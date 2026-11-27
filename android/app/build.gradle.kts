@@ -12,6 +12,11 @@ val serverUrl = prop("SERVER_URL", "https://arabic-lessons.ussoma.workers.dev").
 val appId = prop("APP_ID", "tj.ussoma.arabi")
 val appName = prop("APP_NAME", "Забони Арабӣ")
 val keystore = System.getenv("KEYSTORE_FILE")
+// Калиди "sideload" дар код нест: GitHub онро аз Secrets (SIDELOAD_KEYSTORE_BASE64, SIDELOAD_PASSWORD) мегирад.
+// Барои сохтан дар компютер: файлро ба android/keys/sideload.jks гузоред ва SIDELOAD_PASSWORD-ро диҳед.
+val sideloadFile = (System.getenv("SIDELOAD_KEYSTORE_FILE") ?: rootProject.file("keys/sideload.jks").path).let { file(it) }
+val sideloadPassword = System.getenv("SIDELOAD_PASSWORD") ?: (project.findProperty("SIDELOAD_PASSWORD") as String?)
+val hasSideloadKey = sideloadFile.exists() && !sideloadPassword.isNullOrBlank()
 
 android {
     namespace = "tj.arabic.lessons"
@@ -30,14 +35,16 @@ android {
     signingConfigs {
         // One fixed key for the test APK that is shared outside Google Play, so a new version
         // installs over the old one (no uninstall, progress kept). Google Play uses its own key.
-        create("sideload") {
-            storeFile = rootProject.file("keys/sideload.jks")
-            storePassword = "***REMOVED***"
-            keyAlias = "sideload"
-            keyPassword = "***REMOVED***"
-            enableV1Signing = true
-            enableV2Signing = true
-            enableV3Signing = true
+        if (hasSideloadKey) {
+            create("sideload") {
+                storeFile = sideloadFile
+                storePassword = sideloadPassword
+                keyAlias = "sideload"
+                keyPassword = sideloadPassword
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
         }
         if (keystore != null) {
             create("upload") {
@@ -51,7 +58,7 @@ android {
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("sideload")
+            if (hasSideloadKey) signingConfig = signingConfigs.getByName("sideload")
         }
         release {
             isMinifyEnabled = true
@@ -67,7 +74,7 @@ android {
             isDebuggable = false
             isMinifyEnabled = false
             isShrinkResources = false
-            signingConfig = signingConfigs.getByName("sideload")
+            signingConfig = if (hasSideloadKey) signingConfigs.getByName("sideload") else null
             matchingFallbacks += listOf("release")
         }
     }

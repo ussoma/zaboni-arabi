@@ -26,6 +26,7 @@ GitHub Actions ҳамаашро худаш месозад:
 | `CLOUDFLARE_ACCOUNT_ID` | ID-и аккаунти Cloudflare |
 | `ADMIN_PASSWORD` | Пароли панели админ |
 | `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` | Калиди имзо барои Google Play |
+| `SIDELOAD_KEYSTORE_BASE64`, `SIDELOAD_PASSWORD` | Калиди имзои APK барои паҳн кардан тавассути Telegram (ҳатмӣ) |
 
 **Variables**
 
