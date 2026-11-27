@@ -115,7 +115,7 @@ jobs:
         with:
           path: ~/.cache/huggingface
           key: whisper-${{ inputs.model }}
-      - run: pip install -q faster-whisper==1.1.1
+      - run: pip install -q faster-whisper==1.1.1 requests
       - name: Whisper
         env:
           CHUNK: ${{ matrix.chunk }}
@@ -193,4 +193,4 @@ jobs:
           mkdir -p transcripts && cp -r /tmp/tx/. transcripts/
           git add transcripts
           git commit -qm "$MSG" || echo "тағйир нест"
-          git push origin transcripts
+          git push -u origin HEAD:refs/heads/transcripts
