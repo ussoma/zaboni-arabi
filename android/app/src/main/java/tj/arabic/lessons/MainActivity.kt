@@ -474,8 +474,8 @@ fun SeriesScreen(name: String, onBack: () -> Unit, onBook: (Int) -> Unit) {
             parts.chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     row.forEach { p ->
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(CardC).clickable { onBook(p.id) }.padding(vertical = 22.dp, horizontal = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(18.dp)).background(CardC).clickable { onBook(p.id) }.padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                             Icon(Icons.Outlined.MenuBook, null, tint = Green, modifier = Modifier.size(30.dp))
                             Spacer(Modifier.height(10.dp))
                             Text(partName(p.title, name), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
