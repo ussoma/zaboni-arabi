@@ -1,0 +1,13 @@
+name: Овози тоҷикӣ (TTS)
+on: { workflow_dispatch: {} }
+jobs:
+  tts:
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q torch --index-url https://download.pytorch.org/whl/cpu && pip install -q transformers scipy
+      - run: mkdir -p out && python ad/tts.py
+      - run: |
+          git config user.name tts-bot; git config user.email tts@local
+          git checkout --orphan tts && git rm -rfq . && cp out/*.wav . && git add *.wav && git commit -qm "tts" && git push -f origin HEAD:refs/heads/tts
