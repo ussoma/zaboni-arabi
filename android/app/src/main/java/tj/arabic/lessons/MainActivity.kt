@@ -470,22 +470,19 @@ fun SeriesScreen(name: String, onBack: () -> Unit, onBook: (Int) -> Unit) {
             BannerTitle(name, "Китобро интихоб кунед")
         }
         Spacer(Modifier.height(10.dp))
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            parts.chunked(2).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            parts.chunked(4).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { p ->
-                        Column(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(18.dp)).background(CardC).clickable { onBook(p.id) }.padding(12.dp),
+                        Column(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(CardC).clickable { onBook(p.id) }.padding(6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Icon(Icons.Outlined.MenuBook, null, tint = Green, modifier = Modifier.size(30.dp))
-                            Spacer(Modifier.height(10.dp))
-                            Text(partName(p.title, name), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Icon(Icons.Outlined.MenuBook, null, tint = Green, modifier = Modifier.size(22.dp))
                             Spacer(Modifier.height(4.dp))
-                            Text(if (p.lessons.isEmpty()) "Ба зудӣ" else "${p.lessons.count { it.passed }} / ${p.lessons.size} дарс", color = Muted, fontSize = 13.sp)
-                            Spacer(Modifier.height(6.dp))
-                            Text("Кушодан →", color = Green, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                            Text(p.title.removePrefix(name).trim(), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(if (p.lessons.isEmpty()) "Ба зудӣ" else "${p.lessons.size} дарс", color = Muted, fontSize = 11.sp, maxLines = 1)
                         }
                     }
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

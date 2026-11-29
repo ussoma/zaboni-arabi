@@ -128,11 +128,11 @@
   .bcard svg{color:var(--green)}
   .bcard b{display:block;font-size:20px;margin-top:12px}
   .bcard span{font-size:13px;color:var(--muted)}
-  .sgrid{margin:0}
-  .spart{text-align:center;padding:12px;aspect-ratio:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center}
-  .spart svg{margin:0 auto}
-  .spart b{margin-top:8px}
-  .spart i{display:block;font-style:normal;font-weight:700;color:var(--green);margin-top:6px;font-size:15px}
+  .sgrid{margin:0;grid-template-columns:repeat(4,1fr);gap:10px}
+  .spart{text-align:center;padding:6px;aspect-ratio:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:16px}
+  .spart svg{margin:0 auto;width:22px;height:22px}
+  .spart b{margin-top:4px;font-size:20px}
+  .spart span{font-size:11px}
   .btn2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 16px 0}
   .btn2 button{border:0;border-radius:16px;background:var(--green);color:#fff;font:inherit;font-size:19px;font-weight:700;padding:18px;cursor:pointer}
   .pdfrow{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:18px;padding:14px;color:var(--ink);text-decoration:none}
@@ -570,7 +570,7 @@ function openSeries(sr) {
   SER = sr; store.set("series", sr); BOOK = null; store.set("book", null);
   const parts = BOOKS.books.filter((b) => seriesOf(b.title) === sr);
   $("bTitle").textContent = sr; $("bSub").textContent = "Китобро интихоб кунед"; $("bPdf").innerHTML = "";
-  $("list").innerHTML = `<div class="bgrid sgrid">${parts.map((b) => `<button class="bcard spart" data-b="${b.id}">${BOOK_ICON}<b>Китоби ${esc(b.title.slice(sr.length).trim())}</b><span>${prog(b.lessons)}</span><i>Кушодан →</i></button>`).join("")}</div>`;
+  $("list").innerHTML = `<div class="bgrid sgrid">${parts.map((b) => `<button class="bcard spart" data-b="${b.id}" aria-label="Китоби ${esc(b.title.slice(sr.length).trim())}">${BOOK_ICON}<b>${esc(b.title.slice(sr.length).trim())}</b><span>${b.lessons.length ? `${b.lessons.length} дарс` : "Ба зудӣ"}</span></button>`).join("")}</div>`;
   view("vBook");
 }
 $("homeRefresh").onclick = async () => {
