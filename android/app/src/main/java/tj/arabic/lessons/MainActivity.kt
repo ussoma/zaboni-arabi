@@ -177,6 +177,7 @@ sealed interface Screen {
     data object Home : Screen
     data object Books : Screen
     data class Book(val id: Int) : Screen
+    data class Series(val name: String) : Screen
     data class Lesson(val id: Int) : Screen
     data object Tests : Screen
     data class Pdf(val id: Int) : Screen
@@ -343,7 +344,8 @@ fun MainScreens(ui: PlayerUi) {
     Column(Modifier.fillMaxSize().background(Bg)) {
         Box(Modifier.weight(1f)) {
             when (val s = screen) {
-                Screen.Home -> HomeScreen(ui, onBook = { push(Screen.Book(it)) }, onOpen = ::openLesson, onTests = { go(Screen.Tests) }, onRating = { go(Screen.Rating) })
+                Screen.Home -> HomeScreen(ui, onBook = { push(Screen.Book(it)) }, onOpen = ::openLesson, onTests = { go(Screen.Tests) }, onRating = { go(Screen.Rating) }, onSeries = { push(Screen.Series(it)) })
+                is Screen.Series -> SeriesScreen(s.name, onBack = ::back, onBook = { push(Screen.Book(it)) })
                 Screen.Books -> PdfListScreen { p -> openPdf(p) { push(Screen.Pdf(it.id)) } }
                 is Screen.Pdf -> {
                     val p = Repo.adhocPdfs[s.id] ?: Repo.pdfs.value?.firstOrNull { it.id == s.id } ?: Repo.books.value?.books?.mapNotNull { it.pdf }?.firstOrNull { it.id == s.id }
@@ -371,7 +373,7 @@ fun MainScreens(ui: PlayerUi) {
 @Composable
 fun BottomNav(root: Screen, screen: Screen, go: (Screen) -> Unit) {
     val tab = when {
-        screen is Screen.Book || screen is Screen.Lesson || screen is Screen.Pdf || screen is Screen.Verb || screen is Screen.BabS ||
+        screen is Screen.Book || screen is Screen.Series || screen is Screen.Lesson || screen is Screen.Pdf || screen is Screen.Verb || screen is Screen.BabS ||
             screen is Screen.TestBooks || screen is Screen.AbwabS || screen is Screen.Drills || screen is Screen.Drill -> root
         else -> screen
     }
@@ -415,22 +417,76 @@ fun SearchField(query: String, placeholder: String = "Ҷустуҷӯи дарс�
     }
 }
 
+// Китобҳое, ки чанд қисм доранд (масалан «Байна Ядайк 1А», «Байна Ядайк 1В»), дар саҳифаи асосӣ як корт мешаванд
+val SERIES = listOf("Байна Ядайк")
+fun seriesOf(title: String): String? = SERIES.firstOrNull { title.startsWith(it) }
+fun partName(title: String, series: String): String = "Китоби " + title.removePrefix(series).trim()
+
 @Composable
-fun BookGrid(books: List<Book>, onBook: (Int) -> Unit) {
+fun BookTile(title: String, sub: String, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier.clip(RoundedCornerShape(18.dp)).background(CardC).clickable(onClick = onClick).padding(18.dp)) {
+        Icon(Icons.Outlined.MenuBook, null, tint = Green, modifier = Modifier.size(30.dp))
+        Spacer(Modifier.height(12.dp))
+        Text(title, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(sub, color = Muted, fontSize = 13.sp)
+    }
+}
+
+@Composable
+fun BookGrid(books: List<Book>, onBook: (Int) -> Unit, onSeries: (String) -> Unit = {}) {
+    // ҳар унсур: ё як китоб, ё як силсила (номи силсила ва қисмҳояш)
+    val tiles = mutableListOf<Pair<String?, List<Book>>>()
+    books.forEach { b ->
+        val sr = seriesOf(b.title)
+        if (sr == null) tiles.add(null to listOf(b))
+        else { val i = tiles.indexOfFirst { it.first == sr }; if (i < 0) tiles.add(sr to listOf(b)) else tiles[i] = sr to (tiles[i].second + b) }
+    }
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        books.chunked(2).forEach { row ->
+        tiles.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { b ->
-                    Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(CardC).clickable { onBook(b.id) }.padding(18.dp),
-                    ) {
-                        Icon(Icons.Outlined.MenuBook, null, tint = Green, modifier = Modifier.size(30.dp))
-                        Spacer(Modifier.height(12.dp))
-                        Text(b.title, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(if (b.lessons.isEmpty()) "Ба зудӣ" else "${b.lessons.count { it.passed }} / ${b.lessons.size} дарс", color = Muted, fontSize = 13.sp)
+                row.forEach { (sr, list) ->
+                    if (sr == null) {
+                        val b = list[0]
+                        BookTile(b.title, if (b.lessons.isEmpty()) "Ба зудӣ" else "${b.lessons.count { it.passed }} / ${b.lessons.size} дарс", Modifier.weight(1f)) { onBook(b.id) }
+                    } else {
+                        val all = list.flatMap { it.lessons }
+                        BookTile(sr, "${list.size} китоб · ${all.count { it.passed }} / ${all.size} дарс", Modifier.weight(1f)) { onSeries(sr) }
                     }
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+fun SeriesScreen(name: String, onBack: () -> Unit, onBook: (Int) -> Unit) {
+    val b = NeedBooks() ?: return
+    val parts = b.books.filter { seriesOf(it.title) == name }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        GreenHeader {
+            BackChip(onBack)
+            Spacer(Modifier.height(14.dp))
+            BannerTitle(name, "Китобро интихоб кунед")
+        }
+        Spacer(Modifier.height(10.dp))
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            parts.chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { p ->
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(CardC).clickable { onBook(p.id) }.padding(vertical = 22.dp, horizontal = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Outlined.MenuBook, null, tint = Green, modifier = Modifier.size(30.dp))
+                            Spacer(Modifier.height(10.dp))
+                            Text(partName(p.title, name), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(4.dp))
+                            Text(if (p.lessons.isEmpty()) "Ба зудӣ" else "${p.lessons.count { it.passed }} / ${p.lessons.size} дарс", color = Muted, fontSize = 13.sp)
+                            Spacer(Modifier.height(6.dp))
+                            Text("Кушодан →", color = Green, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                        }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
             }
         }
     }
@@ -454,7 +510,7 @@ fun NeedBooks(): Books? {
 
 // ---------- home ----------
 @Composable
-fun HomeScreen(ui: PlayerUi, onBook: (Int) -> Unit, onOpen: (LessonItem) -> Unit, onTests: () -> Unit, onRating: () -> Unit) {
+fun HomeScreen(ui: PlayerUi, onBook: (Int) -> Unit, onOpen: (LessonItem) -> Unit, onTests: () -> Unit, onRating: () -> Unit, onSeries: (String) -> Unit = {}) {
     val b = NeedBooks() ?: return
     val downloads by Repo.downloads.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
@@ -473,7 +529,7 @@ fun HomeScreen(ui: PlayerUi, onBook: (Int) -> Unit, onOpen: (LessonItem) -> Unit
             found.forEach { (bk, n, l) -> LessonRow(l, n, Repo.isDownloaded(l), downloads[l.id], ui.lessonId == l.id && ui.playing, bk.title) { onOpen(l) } }
         } else {
             Spacer(Modifier.height(10.dp))
-            BookGrid(b.books, onBook)
+            BookGrid(b.books, onBook, onSeries)
             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BigButton("Тестҳо", modifier = Modifier.weight(1f), onClick = onTests)
                 BigButton("Рейтинг", modifier = Modifier.weight(1f), onClick = onRating)

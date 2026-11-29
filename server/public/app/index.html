@@ -92,11 +92,11 @@
   .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
   .qchip{flex:none;font-size:12px;font-weight:700;padding:7px 12px;border-radius:999px;background:#fff;color:var(--green);cursor:pointer}
   .qchip.pass{background:var(--green);color:#fff;cursor:default}
-  .quiz{position:fixed;inset:0;z-index:20;background:rgba(10,30,25,.55);display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
+  .quiz{position:fixed;inset:0;z-index:20;background:var(--bg,#f4f7f5);display:flex;align-items:stretch;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
   .quiz.show{opacity:1;pointer-events:auto}
-  .qcard{background:#fff;width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));position:relative;max-height:92vh;overflow:auto;transform:translateY(30px);transition:transform .25s}
+  .qcard{background:#fff;width:100%;max-width:560px;border-radius:0;padding:calc(22px + env(safe-area-inset-top)) 20px calc(22px + env(safe-area-inset-bottom));position:relative;height:100%;max-height:100vh;overflow:auto;transform:translateY(30px);transition:transform .25s}
   .quiz.show .qcard{transform:none}
-  .qx{position:absolute;right:14px;top:12px;border:0;background:var(--search);width:34px;height:34px;border-radius:50%;font-size:15px;cursor:pointer;color:var(--ink)}
+  .qx{position:absolute;right:14px;top:calc(12px + env(safe-area-inset-top));border:0;background:var(--search);width:34px;height:34px;border-radius:50%;font-size:15px;cursor:pointer;color:var(--ink)}
   .qhead{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);font-weight:600;padding-right:44px}
   .qprog{height:5px;background:var(--line);border-radius:5px;margin:10px 0 18px;overflow:hidden}
   .qprog i{display:block;height:100%;background:var(--green)}
@@ -128,6 +128,10 @@
   .bcard svg{color:var(--green)}
   .bcard b{display:block;font-size:20px;margin-top:12px}
   .bcard span{font-size:13px;color:var(--muted)}
+  .sgrid{margin:0}
+  .spart{text-align:center;padding:22px 12px}
+  .spart svg{margin:0 auto}
+  .spart i{display:block;font-style:normal;font-weight:700;color:var(--green);margin-top:6px;font-size:15px}
   .btn2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 16px 0}
   .btn2 button{border:0;border-radius:16px;background:var(--green);color:#fff;font:inherit;font-size:19px;font-weight:700;padding:18px;cursor:pointer}
   .pdfrow{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:18px;padding:14px;color:var(--ink);text-decoration:none}
@@ -545,8 +549,28 @@ async function fetchAll() {
   document.querySelectorAll(".appTitle").forEach((el) => (el.textContent = b.app_title));
   document.title = b.app_title;
 }
+// Китобҳое, ки чанд қисм доранд («Байна Ядайк 1А», «Байна Ядайк 1В» ...), дар саҳифаи асосӣ як корт мешаванд
+const SERIES = ["Байна Ядайк"];
+const seriesOf = (t) => SERIES.find((s) => t.startsWith(s)) || null;
+let SER = store.get("series", null);
+const prog = (ls) => ls.length ? `${ls.filter((l) => l.passed).length} / ${ls.length} дарс` : "Ба зудӣ";
 function bookGrid(el) {
-  el.innerHTML = BOOKS.books.map((b) => `<button class="bcard" data-b="${b.id}">${BOOK_ICON}<b>${esc(b.title)}</b><span>${b.lessons.length ? `${b.lessons.filter((l) => l.passed).length} / ${b.lessons.length} дарс` : "Ба зудӣ"}</span></button>`).join("");
+  const tiles = [];
+  BOOKS.books.forEach((b) => {
+    const sr = seriesOf(b.title);
+    if (!sr) return tiles.push({ b });
+    const t = tiles.find((x) => x.sr === sr); if (t) t.list.push(b); else tiles.push({ sr, list: [b] });
+  });
+  el.innerHTML = tiles.map((t) => t.b
+    ? `<button class="bcard" data-b="${t.b.id}">${BOOK_ICON}<b>${esc(t.b.title)}</b><span>${prog(t.b.lessons)}</span></button>`
+    : `<button class="bcard" data-sr="${esc(t.sr)}">${BOOK_ICON}<b>${esc(t.sr)}</b><span>${t.list.length} китоб · ${prog(t.list.flatMap((b) => b.lessons))}</span></button>`).join("");
+}
+function openSeries(sr) {
+  SER = sr; store.set("series", sr); BOOK = null; store.set("book", null);
+  const parts = BOOKS.books.filter((b) => seriesOf(b.title) === sr);
+  $("bTitle").textContent = sr; $("bSub").textContent = "Китобро интихоб кунед"; $("bPdf").innerHTML = "";
+  $("list").innerHTML = `<div class="bgrid sgrid">${parts.map((b) => `<button class="bcard spart" data-b="${b.id}">${BOOK_ICON}<b>Китоби ${esc(b.title.slice(sr.length).trim())}</b><span>${prog(b.lessons)}</span><i>Кушодан →</i></button>`).join("")}</div>`;
+  view("vBook");
 }
 $("homeRefresh").onclick = async () => {
   const b = $("homeRefresh"); if (b.classList.contains("spin")) return; b.classList.add("spin");
@@ -589,16 +613,17 @@ $("q").oninput = renderSearch;
 function openBook(id) {
   BOOK = id; store.set("book", id);
   const book = BOOKS.books.find((b) => b.id === id); if (!book) return;
+  SER = seriesOf(book.title); store.set("series", SER);
   $("bTitle").textContent = book.title;
   $("bSub").textContent = `${book.lessons.filter((l) => l.passed).length} аз ${book.lessons.length} дарс тамом шуд`;
   $("bPdf").innerHTML = pdfLink(book.pdf);
   $("list").innerHTML = book.lessons.map((l, i) => lessonCard(l, i + 1)).join("") || `<div class="note" style="margin:0">Дар ин китоб дарсҳо ба зудӣ илова мешаванд.</div>`;
   view("vBook");
 }
-document.addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (b) openBook(+b.dataset.b); });
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (b) return openBook(+b.dataset.b); const s = e.target.closest("[data-sr]"); if (s) openSeries(s.dataset.sr); });
 $("goTests").onclick = () => tRoot();
 $("goRating").onclick = () => loadRating();
-$("bBack").onclick = () => loadHome();
+$("bBack").onclick = () => { if (BOOK && SER) openSeries(SER); else { SER = null; store.set("series", null); loadHome(); } };
 function onLessonClick(e) {
   const el = e.target.closest(".lesson"); if (!el) return;
   if (el.dataset.state === "locked") return toast("Аввал тести дарси пешинаро супоред 🔒");
