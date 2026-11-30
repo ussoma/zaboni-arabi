@@ -68,14 +68,13 @@ android {
         }
         // The APK shared outside Google Play: a real (non-debuggable) release build, signed with the same fixed
         // "sideload" key as before, so it installs over the earlier builds and keeps the learner's data.
-        // R8 removes unused library code and resources: the file is several times smaller (downloads fully on a
-        // slow connection, so the phone does not get a broken file) and holds only the app's own code.
+        // No code shrinking here: the APK is larger, but it runs exactly as the tested builds did.
         create("sideload") {
             initWith(getByName("release"))
             isDebuggable = false
             isJniDebuggable = false
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = false
+            isShrinkResources = false
             signingConfig = if (hasSideloadKey) signingConfigs.getByName("sideload") else null
             matchingFallbacks += listOf("release")
         }
