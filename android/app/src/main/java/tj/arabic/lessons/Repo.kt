@@ -172,9 +172,6 @@ object Repo {
     val updateAsked = MutableStateFlow(false)
     val latestVersion = MutableStateFlow<String?>(null)
 
-    /** null = idle, 0..1 = downloading, 2 = ready to install */
-    val updateProgress = MutableStateFlow<Float?>(null)
-    private fun updateFile() = File(File(app.cacheDir, "updates").apply { mkdirs() }, "zaboni-arabi.apk")
     /** Opens the download page of the new version in the browser; the user installs it from there (the app is updated in place, nothing is lost).
      *  The app itself no longer asks for the "install other apps" permission — Play Protect treats that permission as a warning sign. */
     fun installUpdate(ctx: Context) {
@@ -184,28 +181,6 @@ object Repo {
             messages.tryEmit("Версияи нав дар браузер зеркашӣ мешавад. Пас аз зеркашӣ файлро кушоед ва «Насб»-ро пахш кунед.")
         }.onFailure { messages.tryEmit("Браузер кушода нашуд. Суроға: ${BuildConfig.SERVER_URL}/download") }
     }
-    /** null when the downloaded APK can be installed over this app; otherwise a message for the user */
-    private fun checkApk(ctx: Context, f: File): String? = runCatching {
-        if (android.os.Build.VERSION.SDK_INT < 28) return@runCatching null
-        val pm = ctx.packageManager
-        val flag = android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
-        val arch = pm.getPackageArchiveInfo(f.path, flag) ?: return@runCatching "Файли зеркашидашуда вайрон аст. Боз кӯшиш кунед."
-        if (arch.packageName != ctx.packageName) return@runCatching "Файли нодуруст зеркашӣ шуд."
-        val mine = pm.getPackageInfo(ctx.packageName, flag)
-        fun certs(i: android.content.pm.PackageInfo) = i.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet() ?: emptySet()
-        if (certs(arch).isNotEmpty() && certs(mine).isNotEmpty() && certs(arch) != certs(mine))
-            "Ин барнома бо версияи кӯҳнаи имзо насб шудааст ва навсозӣ болои он ғайриимкон аст. Як бор: рамзи барқарорсозиро аз «Профил» нависед, барномаро нест кунед ва аз ${BuildConfig.SERVER_URL}/download аз нав насб кунед."
-        else null
-    }.getOrNull()
-
-    fun openInstaller(ctx: Context, f: File = updateFile()) {
-        val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
-        runCatching {
-            ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.onFailure { messages.tryEmit("Насбкунанда кушода нашуд") }
-    }
-
     /** the refresh button: newest content from the server + check for a newer app version */
     suspend fun refreshAll() {
         val ok = runCatching { loadBooks(); loadMe() }.isSuccess

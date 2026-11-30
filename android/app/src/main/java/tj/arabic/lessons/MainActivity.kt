@@ -587,7 +587,6 @@ fun VersionCard() {
 fun UpdateCard() {
     val update by Repo.update.collectAsStateWithLifecycle()
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val prog by Repo.updateProgress.collectAsStateWithLifecycle()
     if (update == null) return
     Row(
         Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardC).padding(16.dp),
@@ -597,18 +596,12 @@ fun UpdateCard() {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text("Версияи нав ҳаст", color = Ink, fontWeight = FontWeight.Bold)
-            val p = prog
-            Text(when {
-                p == null -> "Як тугма: барнома худаш нав мешавад. Ҳисоб, пешрафт ва дарсҳои зеркашидаатон нигоҳ дошта мешаванд."
-                p < 2f -> "Зеркашӣ… ${(p * 100).toInt()}%"
-                else -> "Тайёр. «Насб»-ро пахш кунед."
-            }, color = Muted, fontSize = 13.sp)
-            if (p != null && p < 2f) LinearProgressIndicator(progress = { p }, Modifier.padding(top = 6.dp).fillMaxWidth().height(4.dp).clip(CircleShape), color = Green, trackColor = Line)
+            Text("«Навсозӣ»-ро пахш кунед: версияи нав зеркашӣ мешавад ва болои ҳамин барнома насб мегардад. Ҳисоб ва пешрафтатон нигоҳ дошта мешаванд.", color = Muted, fontSize = 13.sp)
         }
         Spacer(Modifier.width(8.dp))
-        Button(onClick = { if (prog == 2f) Repo.openInstaller(ctx) else Repo.installUpdate(ctx) }, enabled = prog == null || prog == 2f,
+        Button(onClick = { Repo.installUpdate(ctx) },
             shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Green)) {
-            Text(if (prog == 2f) "Насб" else "Навсозӣ", fontWeight = FontWeight.Bold) }
+            Text("Навсозӣ", fontWeight = FontWeight.Bold) }
     }
 }
 
