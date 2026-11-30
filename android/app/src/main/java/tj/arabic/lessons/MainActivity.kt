@@ -936,6 +936,10 @@ fun QuizScreen(lesson: LessonDetail, onClose: () -> Unit, onNext: (Int) -> Unit)
                             modifier = Modifier.clip(RoundedCornerShape(50)).background(if (ok) Color(0xFFE3F4EA) else Color(0xFFFBE9E5)).padding(horizontal = 10.dp, vertical = 5.dp))
                     }
                 }
+                if (r.review.isNotEmpty()) {
+                    Text("Хатоҳои шумо ва ҷавобҳои дуруст", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
+                    r.review.forEach { w -> MistakeCard(w) }
+                }
                 r.explanations.forEachIndexed { i, e ->
                     if (e.isNotBlank()) Text("${i + 1}. $e", fontSize = 14.sp, color = Ink,
                         modifier = Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CardC).padding(10.dp))
@@ -979,6 +983,27 @@ fun QuizScreen(lesson: LessonDetail, onClose: () -> Unit, onNext: (Int) -> Unit)
                 }
             }
         }
+    }
+}
+
+@Composable
+fun MistakeCard(w: QuizMistake) {
+    val dir = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content)
+    @Composable
+    fun Answer(label: String, value: String, fg: Color, bg: Color) {
+        Column(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(bg).padding(horizontal = 10.dp, vertical = 7.dp)) {
+            Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = fg)
+            val v = value.ifBlank { "—" }
+            Text(v, fontSize = if (isPureArabic(v)) 24.sp else 15.sp, color = fg, style = if (isPureArabic(v)) ArRtl else dir,
+                modifier = Modifier.fillMaxWidth())
+        }
+    }
+    Column(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White)
+        .border(1.dp, Line, RoundedCornerShape(14.dp)).padding(12.dp)) {
+        Text("${w.n}. ${w.text}", fontSize = 15.sp, color = Ink, style = dir)
+        Answer("✗ Ҷавоби шумо", w.picked, WrongC, Color(0xFFFBE9E5))
+        Answer("✓ Ҷавоби дуруст", w.correct, RightC, Color(0xFFE3F4EA))
+        if (w.explanation.isNotBlank()) Text(w.explanation, fontSize = 13.sp, color = Muted, style = dir, modifier = Modifier.padding(top = 6.dp))
     }
 }
 

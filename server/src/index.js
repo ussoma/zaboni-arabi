@@ -677,11 +677,15 @@ export class Store extends DurableObject {
           const n = f.chapter.lessons.slice(i + 1).find((x) => states.has(x.id));
           if (n && states.get(n.id).state === "open") next = { id: n.id, title: n.title };
         }
-        // Only right/wrong is returned, never the right option, so a retry still tests knowledge.
-        // explanations: for the questions answered right, and for all of them once the test is passed
-        const explanations = qs.map((q, i) => (q.explanation && (results[i] || ok) ? q.explanation : ""));
+        // review: every wrong answer with the user's choice and the right option (owner request, 2026-11-30)
+        const review = qs.map((q, i) => results[i] ? null : {
+          n: i + 1, text: q.text, picked: answers[i] >= 0 && answers[i] < q.options.length ? q.options[answers[i]] : "",
+          correct: q.options[q.correct] ?? "", explanation: q.explanation || "",
+        }).filter(Boolean);
+        // explanations: for the questions answered right (wrong ones carry theirs in review)
+        const explanations = qs.map((q, i) => (q.explanation && results[i] ? q.explanation : ""));
         const attempts_left = l.max_attempts ? Math.max(0, l.max_attempts - (p.attempts || 0) - 1) : null;
-        return json({ correct, total: qs.length, percent, pass_percent: pass, passed: ok, first_pass: ok && !wasPassed, results, explanations, attempts_left, next });
+        return json({ correct, total: qs.length, percent, pass_percent: pass, passed: ok, first_pass: ok && !wasPassed, results, explanations, review, attempts_left, next });
       }
     }
     return err("Ёфт нашуд", 404);

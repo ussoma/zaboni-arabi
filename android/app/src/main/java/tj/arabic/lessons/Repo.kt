@@ -87,7 +87,11 @@ data class QuizResult(
     val correct: Int, val total: Int, val percent: Int, val passPercent: Int, val passed: Boolean,
     val results: List<Boolean>, val nextId: Int?, val nextTitle: String?,
     val explanations: List<String> = emptyList(), val attemptsLeft: Int? = null,
+    val review: List<QuizMistake> = emptyList(),
 )
+
+/** A wrong answer shown after the test: the question, what the user picked and the right option. */
+data class QuizMistake(val n: Int, val text: String, val picked: String, val correct: String, val explanation: String)
 
 data class LeaderRow(val rank: Int, val id: Int, val name: String, val avatar: String, val points: Int, val completed: Int, val activeDays: Int, val me: Boolean)
 data class Leaderboard(val top: List<LeaderRow>, val me: LeaderRow?, val users: Int)
@@ -322,7 +326,9 @@ object Repo {
         return QuizResult(o.optInt("correct"), o.optInt("total"), o.optInt("percent"), o.optInt("pass_percent"), o.optBoolean("passed"),
             (0 until r.length()).map { r.getBoolean(it) }, next?.optInt("id"), next?.optString("title"),
             o.optJSONArray("explanations")?.let { e -> (0 until e.length()).map { e.optString(it) } } ?: emptyList(),
-            if (o.isNull("attempts_left") || !o.has("attempts_left")) null else o.optInt("attempts_left"))
+            if (o.isNull("attempts_left") || !o.has("attempts_left")) null else o.optInt("attempts_left"),
+            o.optJSONArray("review")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map {
+                QuizMistake(it.optInt("n"), it.optString("text"), it.optString("picked"), it.optString("correct"), it.optString("explanation")) } } ?: emptyList())
     }
     suspend fun leaderboard(): Leaderboard {
         val o = call("GET", "/api/leaderboard")

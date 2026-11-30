@@ -230,6 +230,13 @@
   .fl small{display:block;color:var(--muted);font-weight:400}
   .lcov{display:block;width:calc(100% - 32px);max-height:220px;object-fit:cover;margin:12px 16px 0;border-radius:18px}
   video.lv{width:100%;border-radius:14px;margin-top:10px;background:#000;max-height:60vh}
+  .rvh{font-size:16px;margin:18px 0 4px;text-align:left;color:var(--ink)}
+  .rv{text-align:left;background:#fff;border:1px solid var(--line,#e2e8e5);border-radius:12px;padding:10px 12px;margin-top:8px}
+  .rvq{font-size:14px;color:var(--ink);margin-bottom:6px;unicode-bidi:plaintext}
+  .rvn,.rvy{font-size:14px;border-radius:8px;padding:6px 8px;margin-top:4px;unicode-bidi:plaintext}
+  .rvn{background:#fbe9e5;color:#c2452d}.rvy{background:#e3f4ea;color:#1f8a5b}
+  .rvn .arx,.rvy .arx{font-size:20px}
+  .rve{font-size:13px;color:var(--muted,#5d6b66);margin-top:6px}
   .expl{font-size:14px;text-align:left;background:var(--card);border-radius:12px;padding:10px 12px;margin-top:8px;color:var(--ink)}
   .mat{white-space:pre-wrap;font-size:17px;line-height:1.7;margin-top:12px;padding:14px;background:#fff;border-radius:14px;unicode-bidi:plaintext}
   .res{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
@@ -1010,6 +1017,10 @@ function drawQ() {
     box.innerHTML = `<div class="qres"><div class="big">${r.passed ? "🎉" : "📖"}</div><h3>${r.passed ? "Офарин! Тест супорида шуд" : "Боз як бор кӯшиш кунед"}</h3>
       <p>Ҷавобҳои дуруст: <b>${r.correct} аз ${r.total}</b> (${r.percent}%)<br>${r.passed ? (r.next ? `«${esc(r.next.title)}» кушода шуд.` : "Ин дарс тамом шуд!") : `Барои гузаштан ${r.pass_percent}% лозим аст. Дарс ва маводро такрор кунед.`}</p>
       <div class="res">${r.results.map((ok, i) => `<span class="${ok ? "y" : "n"}">${i + 1}: ${ok ? "✓" : "✗"}</span>`).join("")}</div>
+      ${(r.review || []).length ? `<h4 class="rvh">Хатоҳои шумо ва ҷавобҳои дуруст</h4>` + r.review.map((w) => `<div class="rv"><div class="rvq"><b>${w.n}.</b> ${esc(w.text)}</div>
+        <div class="rvn">✗ Ҷавоби шумо: <span class="${isAr(w.picked) ? "arx" : ""}">${w.picked ? esc(w.picked) : "—"}</span></div>
+        <div class="rvy">✓ Ҷавоби дуруст: <span class="${isAr(w.correct) ? "arx" : ""}">${esc(w.correct)}</span></div>
+        ${w.explanation ? `<div class="rve">${esc(w.explanation)}</div>` : ""}</div>`).join("") : ""}
       ${(r.explanations || []).map((e, i) => e ? `<div class="expl"><b>${i + 1}.</b> ${esc(e)}</div>` : "").join("")}
       ${r.attempts_left !== null && r.attempts_left !== undefined && !r.passed ? `<p style="margin-top:8px">Кӯшишҳои боқимонда: <b>${r.attempts_left}</b></p>` : ""}
       ${r.passed && r.next ? '<button class="qbtn" id="qNext">Ба дарси навбатӣ</button>' : r.passed || r.attempts_left === 0 ? "" : '<button class="qbtn" id="qRetry">Аз нав супоридан</button>'}
