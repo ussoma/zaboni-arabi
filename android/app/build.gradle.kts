@@ -66,14 +66,16 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (keystore != null) signingConfig = signingConfigs.getByName("upload")
         }
-        // The APK shared through Telegram: a real (non-debuggable) release build, signed with the same fixed
-        // "sideload" key as before, so it installs over the earlier test builds and keeps the learner's data.
-        // Debuggable APKs are flagged by Play Protect and run slower; this build is neither.
+        // The APK shared outside Google Play: a real (non-debuggable) release build, signed with the same fixed
+        // "sideload" key as before, so it installs over the earlier builds and keeps the learner's data.
+        // R8 removes unused library code and resources: the file is several times smaller (downloads fully on a
+        // slow connection, so the phone does not get a broken file) and holds only the app's own code.
         create("sideload") {
             initWith(getByName("release"))
             isDebuggable = false
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isJniDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             signingConfig = if (hasSideloadKey) signingConfigs.getByName("sideload") else null
             matchingFallbacks += listOf("release")
         }
