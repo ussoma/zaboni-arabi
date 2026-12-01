@@ -149,7 +149,10 @@
   .sbtn .arx{font-size:15px}
   .sbtn.on{background:var(--green);color:#fff}
   .note,.mat,.dq,.dexp,.info,.muted{unicode-bidi:plaintext}
-  .refresh{position:absolute;top:14px;right:14px;z-index:2;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .langBtn{position:absolute;top:18px;inset-inline-end:62px;z-index:2;height:32px;padding:0 12px;border-radius:16px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font:600 14px Inter,NaskhAr,system-ui,sans-serif;cursor:pointer}
+  .langBtn.solo{inset-inline-end:14px}
+  html[dir=rtl] body{font-family:NaskhAr,Inter,system-ui,sans-serif}
+  .refresh{position:absolute;top:14px;inset-inline-end:14px;z-index:2;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;cursor:pointer}
   .refresh.spin svg{animation:spin 1s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
   .vtab{flex:1;border:2px solid var(--green);background:#fff;color:var(--green);font:inherit;font-weight:700;border-radius:14px;padding:12px;cursor:pointer}
@@ -263,6 +266,7 @@
 <!-- ===== AUTH ===== -->
 <div id="vAuth" class="wrap hide">
   <header>
+    <button class="langBtn solo" type="button"></button>
     <h1 class="appTitle">Забони Арабӣ</h1>
     <div class="sub">Дарсҳои забони арабӣ аз китобҳои гуногун</div>
     <div class="extra">Омӯзиш, фаҳмиш ва такмили дониши забони арабӣ.</div>
@@ -294,6 +298,7 @@
 <!-- ===== HOME ===== -->
 <div id="vHome" class="wrap hide">
   <header>
+    <button class="langBtn" type="button"></button>
     <button id="homeRefresh" class="refresh" aria-label="Навсозӣ" title="Навсозӣ"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
     <h1 class="appTitle">Забони Арабӣ</h1>
     <div class="sub">Дарсҳои забони арабӣ аз китобҳои гуногун</div>
@@ -465,6 +470,43 @@ const audio = $("audio");
 
 function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 2600); }
 
+/* ---- language: Tajik (the app's own) or Dari. In Dari the server translates the lessons; the page's own labels
+   are translated here from the same table (/api/i18n/fa). Switching reloads the page. ---- */
+const LANG = (() => { try { return JSON.parse(localStorage.getItem("za_lang")) === "fa" ? "fa" : "tj"; } catch { return "tj"; } })();
+if (LANG === "fa") { document.documentElement.lang = "fa-AF"; document.documentElement.dir = "rtl"; }
+let FAMAP = null;
+const FA_READY = LANG !== "fa" ? Promise.resolve() : fetch("/api/i18n/fa").then((r) => r.json()).then((d) => {
+  FAMAP = { exact: d.exact || {}, patterns: (d.patterns || []).map(([r, t]) => { try { return [new RegExp(r, "u"), t]; } catch { return null; } }).filter(Boolean) };
+}).catch(() => {});
+const CYR = /[\u0400-\u04FF]/;
+function faLine(s) {
+  if (!FAMAP || !CYR.test(s)) return s;
+  const k = s.trim(); const t = FAMAP.exact[s] ?? FAMAP.exact[k];
+  if (t !== undefined) return s === k ? t : s.replace(k, t);
+  for (const [re, rep] of FAMAP.patterns) if (re.test(s)) return s.replace(re, (...g) => rep.replace(/\$(\d)/g, (_, n) => faLine(g[+n] ?? "")));
+  return s;
+}
+const faT = (s) => { if (!FAMAP || typeof s !== "string" || !CYR.test(s)) return s; const w = FAMAP.exact[s]; if (w !== undefined) return w; return s.includes("\n") ? s.split("\n").map(faLine).join("\n") : faLine(s); };
+function faNode(root) {
+  if (!FAMAP) return;
+  if (root.nodeType === 3) { const v = faT(root.data); if (v !== root.data) root.data = v; return; }
+  if (root.nodeType !== 1 || root.tagName === "SCRIPT" || root.tagName === "STYLE") return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); const list = []; while (w.nextNode()) list.push(w.currentNode);
+  list.forEach((n) => { if (n.parentElement && n.parentElement.closest(".langBtn")) return; const v = faT(n.data); if (v !== n.data) n.data = v; });
+  [root, ...(root.querySelectorAll ? root.querySelectorAll("[placeholder],[title],[aria-label]") : [])].forEach((e) => {
+    for (const a of ["placeholder", "title", "aria-label"]) { const o = e.getAttribute && e.getAttribute(a); if (o) { const v = faT(o); if (v !== o) e.setAttribute(a, v); } }
+  });
+}
+function setLang(l) { try { localStorage.setItem("za_lang", JSON.stringify(l)); } catch {} location.reload(); }
+/* the switch appears once the Dari translation is switched on by the admin (or when Dari is already chosen) */
+document.addEventListener("DOMContentLoaded", async () => {
+  const on = LANG === "fa" || await fetch("/api/i18n/fa?meta=1").then((r) => r.json()).then((d) => !!d.enabled).catch(() => false);
+  document.querySelectorAll(".langBtn").forEach((b) => {
+    if (!on) { b.style.display = "none"; return; }
+    b.textContent = LANG === "fa" ? "Тоҷикӣ" : "دری";
+    b.onclick = () => setLang(LANG === "fa" ? "tj" : "fa");
+  });
+});
 /* Arabic phrases inside Tajik/Russian text are wrapped in Unicode isolates (FSI … PDI), so they keep their own
    right-to-left order and never mix with the surrounding words, numbers or brackets. Letters are never reordered by code. */
 const AR_RUN = /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿](?:[^\n\rA-Za-zЀ-ӿ0-9⁨⁩()\[\]·—–|;:/+]*[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿])?/g; // an Arabic phrase: Arabic letters with the spaces, signs and arrows between them
@@ -472,6 +514,7 @@ const LTR_CH = /[A-Za-z\u0400-\u04FF0-9]/;
 const isoAr = (t) => { if (typeof t !== "string") return t; t = t.replace(/[\u2068\u2069]/g, ""); return LTR_CH.test(t) ? t.replace(AR_RUN, (m) => "\u2068" + m + "\u2069") : t; };
 /* safety net: any text that appears on the page (also hard-coded labels) gets the same isolation */
 function isoNode(root) {
+  faNode(root);
   if (root.nodeType === 3) { const v = isoAr(root.data); if (v !== root.data) root.data = v; return; }
   if (root.nodeType !== 1 || root.tagName === "SCRIPT" || root.tagName === "STYLE") return;
   if (root.placeholder) { const v = isoAr(root.placeholder); if (v !== root.placeholder) root.placeholder = v; }
@@ -479,7 +522,7 @@ function isoNode(root) {
   list.forEach((n) => { const v = isoAr(n.data); if (v !== n.data) n.data = v; });
   root.querySelectorAll && root.querySelectorAll("[placeholder]").forEach((e) => { const v = isoAr(e.placeholder); if (v !== e.placeholder) e.placeholder = v; });
 }
-document.addEventListener("DOMContentLoaded", () => { isoNode(document.body); new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach(isoNode))).observe(document.body, { childList: true, subtree: true }); });
+document.addEventListener("DOMContentLoaded", async () => { await FA_READY; isoNode(document.body); new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach(isoNode))).observe(document.body, { childList: true, subtree: true }); });
 /* version control: the page knows its build; when the server has a newer build the page reloads itself once */
 const BUILD = "__BUILD__";
 async function checkBuild() {
@@ -495,7 +538,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 window.addEventListener("load", checkBuild);
 const isoJson = (o) => typeof o === "string" ? isoAr(o) : Array.isArray(o) ? o.map(isoJson) : o && typeof o === "object" ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, isoJson(v)])) : o;
 async function api(path, opts = {}) {
-  const r = await fetch(path, { ...opts, headers: { "content-type": "application/json", ...(TOKEN ? { authorization: "Bearer " + TOKEN } : {}), ...(opts.headers || {}) } });
+  const r = await fetch(path, { ...opts, headers: { "content-type": "application/json", ...(LANG === "fa" ? { "x-lang": "fa" } : {}), ...(TOKEN ? { authorization: "Bearer " + TOKEN } : {}), ...(opts.headers || {}) } });
   const d = await r.json().catch(() => ({}));
   if (r.status === 401 && TOKEN) { logout(); throw new Error("Аз нав ворид шавед"); }
   if (!r.ok) throw new Error(d.error || "Хато " + r.status);
@@ -558,7 +601,7 @@ async function fetchAll() {
   document.title = b.app_title;
 }
 // Китобҳое, ки чанд қисм доранд («Байна Ядайк 1А», «Байна Ядайк 1В» ...), дар саҳифаи асосӣ як корт мешаванд
-const SERIES = ["Байна Ядайк"];
+const SERIES = ["Байна Ядайк", "بین یدیک"];
 const seriesOf = (t) => SERIES.find((s) => t.startsWith(s)) || null;
 let SER = store.get("series", null);
 const prog = (ls) => ls.length ? `${ls.filter((l) => l.passed).length} / ${ls.length} дарс` : "Ба зудӣ";

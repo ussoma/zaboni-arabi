@@ -30,7 +30,7 @@ const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS",
-  "access-control-allow-headers": "content-type,x-admin-key,x-duration,authorization,range",
+  "access-control-allow-headers": "content-type,x-admin-key,x-duration,authorization,range,x-lang",
   "access-control-expose-headers": "content-length,content-range,accept-ranges",
 };
 const json = (data, status = 200, extra = {}) =>
@@ -1055,14 +1055,88 @@ export class Store extends DurableObject {
   }
 }
 
-export default {
+// ---- Dari (Afghanistan) translation layer ----------------------------------------------------
+// The app's own language is Tajik. When a learner switches to Dari, the app sends "X-Lang: fa" (or ?lang=fa)
+// and every Tajik string in an API answer is swapped for its Dari translation from R2 "i18n/fa.json":
+//   { "exact": { "<tajik text>": "<dari text>", … }, "patterns": [["<regex>", "<replacement>"], …] }
+// A long text with several lines is also translated line by line, so a lesson whose text was edited later
+// keeps the translation of every line that did not change. Arabic text, numbers and anything without a
+// translation stay as they are. Grading never depends on the text, only on the option index.
+let FA = null, FA_AT = 0;
+async function faMap(env) {
+  if (FA && Date.now() - FA_AT < 60000) return FA;
+  try {
+    const obj = await env.AUDIO.get("i18n/fa.json");
+    const d = obj ? await obj.json() : {};
+    FA = { enabled: !!d.enabled, exact: d.exact || {}, patterns: (d.patterns || []).map(([r, t]) => { try { return [new RegExp(r, "u"), t]; } catch { return null; } }).filter(Boolean) };
+  } catch { FA = FA || { exact: {}, patterns: [] }; }
+  FA_AT = Date.now();
+  return FA;
+}
+const CYR = /[\u0400-\u04FF]/;
+function faLine(map, s) {
+  if (!CYR.test(s)) return s;
+  const t = map.exact[s] ?? map.exact[s.trim()];
+  if (t !== undefined) return s.startsWith(" ") || s.endsWith(" ") ? s.replace(s.trim(), t) : t;
+  for (const [re, rep] of map.patterns) if (re.test(s)) return s.replace(re, (...g) => rep.replace(/\$(\d)/g, (_, n) => faLine(map, g[+n] ?? "")));
+  return s;
+}
+function faText(map, s) {
+  if (!CYR.test(s)) return s;
+  const whole = map.exact[s];
+  if (whole !== undefined) return whole;
+  return s.includes("\n") ? s.split("\n").map((x) => faLine(map, x)).join("\n") : faLine(map, s);
+}
+function faWalk(map, o) {
+  if (typeof o === "string") return faText(map, o);
+  if (Array.isArray(o)) return o.map((x) => faWalk(map, x));
+  if (o && typeof o === "object") { const r = {}; for (const k in o) r[k] = faWalk(map, o[k]); return r; }
+  return o;
+}
+async function faResponse(env, res) {
+  if (!(res.headers.get("content-type") || "").includes("application/json")) return res;
+  let data;
+  try { data = await res.clone().json(); } catch { return res; }
+  const map = await faMap(env);
+  const h = new Headers(res.headers); h.delete("content-length"); h.set("vary", "x-lang");
+  return new Response(JSON.stringify(faWalk(map, data)), { status: res.status, headers: h });
+}
+const wantsFa = (request) => (request.headers.get("x-lang") || new URL(request.url).searchParams.get("lang") || "") === "fa";
+
+const worker = {
   // a daily copy of learners' data to R2 (see Store.backup)
   async scheduled(event, env, ctx) {
     const stub = env.STORE.get(env.STORE.idFromName("main"));
     ctx.waitUntil(stub.fetch(new Request("https://internal/__backup", { method: "POST", headers: { "x-internal": "cron" } })));
   },
   async fetch(request, env) {
+    const res = await worker.route(request, env);
     const path = new URL(request.url).pathname;
+    if (path.startsWith("/api/") && !path.startsWith("/api/admin") && wantsFa(request)) return faResponse(env, res);
+    return res;
+  },
+  async route(request, env) {
+    const path = new URL(request.url).pathname;
+    // Dari translation table: public read (the app's own buttons), admin write (merge)
+    if (path === "/api/i18n/fa" && request.method === "GET") {
+      const map = await faMap(env);
+      if (new URL(request.url).searchParams.get("meta")) return new Response(JSON.stringify({ enabled: !!map.enabled }), { headers: { ...JSON_HEADERS, ...CORS, "cache-control": "public, max-age=60" } });
+      return new Response(JSON.stringify({ enabled: !!map.enabled, exact: map.exact, patterns: map.patterns.map(([re, t]) => [re.source, t]) }),
+        { headers: { ...JSON_HEADERS, ...CORS, "cache-control": "public, max-age=60" } });
+    }
+    if (path === "/api/admin/i18n/fa" && (request.method === "PUT" || request.method === "GET")) {
+      if (!env.ADMIN_PASSWORD || !safeEqual(request.headers.get("x-admin-key") || "", env.ADMIN_PASSWORD)) return err("Рамз нодуруст", 401);
+      const obj = await env.AUDIO.get("i18n/fa.json");
+      const cur = obj ? await obj.json() : { exact: {}, patterns: [] };
+      if (request.method === "GET") return json({ enabled: !!cur.enabled, exact_count: Object.keys(cur.exact || {}).length, patterns: (cur.patterns || []).length, ...(new URL(request.url).searchParams.get("full") ? cur : {}) });
+      let b; try { b = await request.json(); } catch { return err("JSON нодуруст"); }
+      const next = { enabled: b.enabled ?? !!cur.enabled, exact: b.replace ? {} : { ...(cur.exact || {}) }, patterns: b.patterns ?? cur.patterns ?? [] };
+      for (const [k, v] of Object.entries(b.exact || {})) if (typeof k === "string" && typeof v === "string") next.exact[k] = v;
+      for (const k of b.remove || []) delete next.exact[k];
+      await env.AUDIO.put("i18n/fa.json", JSON.stringify(next), { httpMetadata: { contentType: "application/json; charset=utf-8" } });
+      FA = null;
+      return json({ ok: true, enabled: next.enabled, exact_count: Object.keys(next.exact).length, patterns: next.patterns.length });
+    }
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     // newest Android test APK and its version, uploaded to R2 by the GitHub build
     if (path === "/download" || path === "/download/zaboni-arabi.apk") {
@@ -1092,3 +1166,4 @@ export default {
     return env.ASSETS.fetch(request);
   },
 };
+export default worker;
