@@ -1113,7 +1113,8 @@ async function faResponse(env, res) {
   try { data = await res.clone().json(); } catch { return res; }
   const map = await faMap(env);
   const h = new Headers(res.headers); h.delete("content-length"); h.set("vary", "x-lang");
-  return new Response(JSON.stringify(faWalk(map, data)), { status: res.status, headers: h });
+  let out; try { out = JSON.stringify(faWalk(map, data)); } catch { return res; } // never break a page because of the translation
+  return new Response(out, { status: res.status, headers: h });
 }
 const wantsFa = (request) => (request.headers.get("x-lang") || new URL(request.url).searchParams.get("lang") || "") === "fa";
 
