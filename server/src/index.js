@@ -408,7 +408,8 @@ export class Store extends DurableObject {
     const NOTE = "Саволҳо аз дарсҳои ҳамин китоб. Тестҳои дарсҳое, ки супоридаед, низ дар ин ҷо меоянд.";
     if (path === "/api/drills") {
       const review = sets.map(({ c, n }) => ({ id: `review-${c.id}`, title: `Саволу ҷавоб: ${c.title}`, book: "Саволу ҷавоб аз китобҳо", rule: NOTE, generated: true, count: n, info: `${n} савол · ҳар бор 30-тои нав` }));
-      return json({ drills: [...review, ...Drills.drillList()] });
+      Verbs.setLang(wantsFa(request) ? "fa" : "tj");
+      try { return json({ drills: [...review, ...Drills.drillList()] }); } finally { Verbs.setLang("tj"); }
     }
     const id = decodeURIComponent(path.slice(12));
     const rm = id.match(/^review-(\d+)$/);
@@ -421,7 +422,8 @@ export class Store extends DurableObject {
       });
       return json({ id, title: `Саволу ҷавоб: ${c.title}`, book: "Саволу ҷавоб аз китобҳо", rule: NOTE, questions: qs });
     }
-    const d = Drills.drill(id, 30);
+    Verbs.setLang(wantsFa(request) ? "fa" : "tj");
+    let d; try { d = Drills.drill(id, 30); } finally { Verbs.setLang("tj"); }
     return d ? json(d) : err("Машқ ёфт нашуд", 404);
   }
 
@@ -1078,8 +1080,20 @@ function faLine(map, s) {
   if (!CYR.test(s)) return s;
   const t = map.exact[s] ?? map.exact[s.trim()];
   if (t !== undefined) return s.startsWith(" ") || s.endsWith(" ") ? s.replace(s.trim(), t) : t;
-  for (const [re, rep] of map.patterns) if (re.test(s)) return s.replace(re, (...g) => rep.replace(/\$(\d)/g, (_, n) => faLine(map, g[+n] ?? "")));
-  return s;
+  // the first pattern whose result has no Tajik left wins; otherwise the first that matched
+  const memo = map.memo || (map.memo = new Map());
+  if (memo.has(s)) return memo.get(s);
+  if (memo.size > 50000) memo.clear();
+  let first;
+  for (const [re, rep] of map.patterns) {
+    if (!re.test(s)) continue;
+    const r = s.replace(re, (...g) => rep.replace(/\$(\d)/g, (_, n) => faLine(map, g[+n] ?? "")));
+    if (!CYR.test(r)) { memo.set(s, r); return r; }
+    if (first === undefined) first = r;
+  }
+  const out = first ?? s;
+  memo.set(s, out);
+  return out;
 }
 function faText(map, s) {
   if (!CYR.test(s)) return s;
@@ -1153,12 +1167,15 @@ const worker = {
     // verb dictionary (public, computed in the worker)
     if (path.startsWith("/api/verbs") || path.startsWith("/api/abwab")) {
       const url = new URL(request.url);
-      const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { ...JSON_HEADERS, ...CORS, "cache-control": "public, max-age=300" } });
+      const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { ...JSON_HEADERS, ...CORS, "cache-control": "public, max-age=300", vary: "x-lang" } });
       let m;
+      Verbs.setLang(wantsFa(request) ? "fa" : "tj");
+      try {
       if (path === "/api/abwab") return J({ abwab: Verbs.ababList() });
       if ((m = path.match(/^\/api\/abwab\/(\d+)$/))) return J({ bab: Verbs.babInfo(+m[1]), verbs: Verbs.byBab(+m[1]) });
       if (path === "/api/verbs") return J({ verbs: Verbs.search(url.searchParams.get("q") || "") });
       if ((m = path.match(/^\/api\/verbs\/(\d+)$/))) { const d = Verbs.detail(+m[1]); return d ? J(d) : J({ error: "Феъл ёфт нашуд" }, 404); }
+      } finally { Verbs.setLang("tj"); }
     }
     if (path.startsWith("/api/") || path.startsWith("/audio/") || path.startsWith("/pdf/") || path.startsWith("/file/")) {
       return env.STORE.get(env.STORE.idFromName("main")).fetch(request);

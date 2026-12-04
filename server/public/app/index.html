@@ -483,8 +483,18 @@ function faLine(s) {
   if (!FAMAP || !CYR.test(s)) return s;
   const k = s.trim(); const t = FAMAP.exact[s] ?? FAMAP.exact[k];
   if (t !== undefined) return s === k ? t : s.replace(k, t);
-  for (const [re, rep] of FAMAP.patterns) if (re.test(s)) return s.replace(re, (...g) => rep.replace(/\$(\d)/g, (_, n) => faLine(g[+n] ?? "")));
-  return s;
+  const memo = FAMAP.memo || (FAMAP.memo = new Map());
+  if (memo.has(s)) return memo.get(s);
+  let first;
+  for (const [re, rep] of FAMAP.patterns) {
+    if (!re.test(s)) continue;
+    const r = s.replace(re, (...g) => rep.replace(/\$(\d)/g, (_, n) => faLine(g[+n] ?? "")));
+    if (!CYR.test(r)) { memo.set(s, r); return r; }
+    if (first === undefined) first = r;
+  }
+  const out = first ?? s;
+  memo.set(s, out);
+  return out;
 }
 const faT = (s) => { if (!FAMAP || typeof s !== "string" || !CYR.test(s)) return s; const w = FAMAP.exact[s]; if (w !== undefined) return w; return s.includes("\n") ? s.split("\n").map(faLine).join("\n") : faLine(s); };
 function faNode(root) {
