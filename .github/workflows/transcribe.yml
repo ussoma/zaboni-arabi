@@ -76,8 +76,16 @@ jobs:
               subprocess.run(["curl", "-sf", "-A", "Mozilla/5.0", "-H", f"x-admin-key: {os.environ['ADMIN_PASSWORD']}",
                               "-o", src, S + x["audio"]], check=True)
               # 16 kHz mono WAV-и кӯтоҳ: Whisper худаш ҳамин тавр мехонад, пас сифат паст намешавад
-              subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-ac", "1", "-ar", "16000", "-f", "segment",
-                              "-segment_time", str(sec), f"chunks/L{x['n']:03d}-%03d.wav"], check=True)
+              cmd = lambda f: ["ffmpeg", "-v", "error", "-i", f, "-ac", "1", "-ar", "16000", "-f", "segment",
+                               "-segment_time", str(sec), f"chunks/L{x['n']:03d}-%03d.wav"]
+              if subprocess.run(cmd(src)).returncode != 0:
+                  # Баъзе сабткунакҳо дар STSD беш аз 1024 сабт менависанд ва ffmpeg онро рад мекунад.
+                  # Танҳо дар нусхаи муваққатӣ шумораро 1 мекунем; аудиои аслӣ дар сервер бетағйир мемонад.
+                  b = bytearray(open(src, "rb").read()); i = b.find(b"stsd")
+                  b[i + 8:i + 12] = (1).to_bytes(4, "big"); open(src + ".m4a", "wb").write(bytes(b))
+                  for f in os.listdir("chunks"):
+                      if f.startswith(f"L{x['n']:03d}-"): os.remove(os.path.join("chunks", f))
+                  subprocess.run(cmd(src + ".m4a"), check=True); os.remove(src + ".m4a")
               os.remove(src)
           PY
           ls chunks | head -100
