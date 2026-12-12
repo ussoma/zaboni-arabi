@@ -611,7 +611,7 @@ async function fetchAll() {
   document.title = b.app_title;
 }
 // Китобҳое, ки чанд қисм доранд («Байна Ядайк 1А», «Байна Ядайк 1В» ...), дар саҳифаи асосӣ як корт мешаванд
-const SERIES = ["Байна Ядайк", "بین یدیک", "Дурус Наҳвия", "دروس نحویه", "Мадина", "مدینه"];
+const SERIES = ["Байна Ядайк", "بین یدیک", "Дурусу Наҳвия", "دروس نحویه", "Мадинаҳ", "مدینه"];
 const seriesOf = (t) => SERIES.find((s) => t.startsWith(s)) || null;
 let SER = store.get("series", null);
 const prog = (ls) => ls.length ? `${ls.filter((l) => l.passed).length} / ${ls.length} дарс` : "Ба зудӣ";
