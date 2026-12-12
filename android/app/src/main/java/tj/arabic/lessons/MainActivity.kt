@@ -418,7 +418,7 @@ fun SearchField(query: String, placeholder: String = "Ҷустуҷӯи дарс�
 }
 
 // Китобҳое, ки чанд қисм доранд (масалан «Байна Ядайк 1А», «Байна Ядайк 1В»), дар саҳифаи асосӣ як корт мешаванд
-val SERIES = listOf("Байна Ядайк")
+val SERIES = listOf("Байна Ядайк", "Дурус Наҳвия", "Мадина")
 fun seriesOf(title: String): String? = SERIES.firstOrNull { title.startsWith(it) }
 fun partName(title: String, series: String): String = "Китоби " + title.removePrefix(series).trim()
 
