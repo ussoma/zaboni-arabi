@@ -740,7 +740,7 @@ function dcMark(text, q) {
   return out + esc(t.slice(from));
 }
 /* The book dictionary (app/lughat.json, letters ا ب ت ث): h word, b full text (⟦Arabic⟧, ‹italic›), p page, r root entry, k root, x repaired from a damaged page.
-   A word that is here already gets the book text in its own card; the rest become new cards. Tajik only, so it is not loaded for Dari. */
+   A word that is here already keeps its own meaning and gets the book text in the same card; the rest become new cards. Tajik only, so it is not loaded for Dari. */
 let BK = null, BKP = false;
 const bkKey = (w) => unIso(w).replace(/[¹²³⁴()]/g, "").replace(/\u0640/g, "").replace(/([\u064B-\u0650\u0652])\u0651/g, "\u0651$1").replace(/اَ/g, "ا").trim().replace(/[\u064B-\u064D\u064F\u0650\u0652]+$/, ""); // a past tense keeps its last fatha, so «بَاتَ» is not «بَاتٌ»
 async function loadBook() {
@@ -766,7 +766,7 @@ function bkScore(d, ar, tj) {
   let s = 0;
   for (const x of d.bk || []) {
     if (ar) s = Math.max(s, x.root === ar ? 4 : x.ar.includes(ar) ? 3 : ar.length > 2 && x.ar.some((w) => (" " + w).includes(" " + ar)) ? 1 : 0);
-    else if (tj) { const i = x.seg.search(new RegExp("(^|[^\\p{L}])" + tj.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|[^\\p{L}])", "u")); s = Math.max(s, x.seg.includes(";" + tj + ";") || x.seg.startsWith(" " + tj + ";") ? 3 : i >= 0 ? 2 : tj.length > 2 && x.seg.includes(tj) ? 1 : 0); }
+    else if (tj) { const i = x.seg.search(new RegExp("(^|[^\\p{L}])" + tj.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|[^\\p{L}])", "u")); s = Math.max(s, x.seg.includes(";" + tj + ";") || x.seg.startsWith(" " + tj + ";") ? 4 + 1 / (1 + i / 40) : i >= 0 ? 2 : tj.length > 2 && x.seg.includes(tj) ? 1 : 0); }
   }
   return s;
 }
@@ -820,13 +820,14 @@ function dcDraw() {
       let s = 0;
       if (/[ء-ي]/.test(ar)) s = d.a[0] === ar ? 6 : d.a.includes(ar) ? 5 : d.a.some((x) => x.startsWith(ar)) ? 3 : ar.length > 1 && d.a.some((x) => x.includes(ar)) ? 1 : ar.length > 2 && d.pa.some((x) => x.includes(ar)) ? 1 : 0;
       if (!s && tj && (!/[ء-ي]/.test(ar) || LANG === "fa")) { const w = d.m.split(/[^\p{L}\p{M}]+/u); s = d.m === tj ? 5 : w.includes(tj) ? 4 : w.some((x) => x.startsWith(tj)) ? 2 : tj.length > 2 && d.m.includes(tj) ? 1 : 0; if (!s && tj.length > 2 && d.pm.includes(tj)) s = 1; }
-      if (d.bk && s < 4) s = Math.max(s, bkScore(d, /[ء-ي]/.test(ar) ? ar : "", tj));
+      if (d.bk) s = Math.max(s, bkScore(d, /[ء-ي]/.test(ar) ? ar : "", tj));
+      if (tj && !/[ء-ي]/.test(ar) && d.m.split(/[,;(]/)[0].trim() === tj) s += 1; // the word's first meaning is exactly what was typed
       if (s) hits.push([s, d]);
     });
-    hits = hits.sort((x, y) => y[0] - x[0] || y[1].f.length - x[1].f.length).map((x) => x[1]);
+    hits = hits.sort((x, y) => y[0] - x[0] || (y[1].ph.length > 0) - (x[1].ph.length > 0) || !!y[1].bk - !!x[1].bk || y[1].f.length - x[1].f.length).map((x) => x[1]);
   } else hits = DICT.filter((d) => d.a[0][0] === DCL);
   document.querySelectorAll("#dcLet button").forEach((b) => b.classList.toggle("on", !raw && b.dataset.l === DCL));
-  $("dcList").innerHTML = hits.slice(0, DCN).map((d) => `<div class="rv"><div class="arx dcar">${dcMark(d.f[0], ar)}</div>${d.f.length > 1 ? `<div class="arx dcf">${dcMark(d.f.slice(1).join("، "), ar)}</div>` : ""}${d.ms.map((m, i) => `<div class="dcm">${d.ms.length > 1 ? `<b>${i + 1})</b> ` : ""}${dcMark(m, LANG !== "fa" && /[ء-ي]/.test(ar) ? "" : tj)}</div>`).join("")}${d.ph.length ? `<div class="dcp">` + d.ph.map((x) => `<div><span class="arx">${dcMark(x[0], ar)}</span><span>${dcMark(x[1], tj)}</span></div>`).join("") + `</div>` : ""}${d.nt ? `<div class="dcn">${esc(d.nt)}</div>` : ""}${bkHtml(d, ar, /[ء-ي]/.test(ar) ? "" : tj)}</div>`).join("")
+  $("dcList").innerHTML = hits.slice(0, DCN).map((d) => `<div class="rv"><div class="arx dcar">${dcMark(d.f[0], ar)}</div>${d.f.length > 1 ? `<div class="arx dcf">${dcMark(d.f.slice(1).join("، "), ar)}</div>` : ""}${d.ms.map((m, i) => `<div class="dcm">${d.ms.length > 1 ? `<b>${i + 1})</b> ` : ""}${dcMark(m, LANG !== "fa" && /[ء-ي]/.test(ar) ? "" : tj)}</div>`).join("")}${bkHtml(d, ar, /[ء-ي]/.test(ar) ? "" : tj)}${d.ph.length ? `<div class="dcp">` + d.ph.map((x) => `<div><span class="arx">${dcMark(x[0], ar)}</span><span>${dcMark(x[1], tj)}</span></div>`).join("") + `</div>` : ""}${d.nt ? `<div class="dcn">${esc(d.nt)}</div>` : ""}</div>`).join("")
     + (hits.length > DCN ? `<button class="big" id="dcMore">Боз нишон додан</button>` : "") || `<div class="note" style="margin:0">Ҳеҷ чиз ёфт нашуд</div>`;
   if ($("dcMore")) $("dcMore").onclick = () => { DCN += 60; dcDraw(); };
 }
