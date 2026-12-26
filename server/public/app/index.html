@@ -315,7 +315,6 @@
     <input id="q" type="search" placeholder="Ҷустуҷӯи дарсҳо…" autocomplete="off"></label>
   <div id="homeMain">
     <div class="bgrid" id="homeBooks"></div>
-    <div class="btn2"><button id="goTests">Тестҳо</button><button id="goRating">Рейтинг</button></div>
   </div>
   <div class="list hide" id="results" style="margin-top:8px"></div>
 </div>
@@ -700,8 +699,6 @@ function openBook(id) {
   view("vBook");
 }
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (b) return openBook(+b.dataset.b); const s = e.target.closest("[data-sr]"); if (s) openSeries(s.dataset.sr); });
-$("goTests").onclick = () => tRoot();
-$("goRating").onclick = () => loadRating();
 /* «Вожаҷӯ»: search with or without vowel signs, by any form of the word or by its meaning */
 let DICT = null, DCL = "ا", DCN = 60;
 const dcAr = (s) => unIso(s).replace(/[\u064B-\u0652\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/[ىی]/g, "ي").replace(/ک/g, "ك").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/(^|[^ء-ي])ال(?=[ء-ي]{2})/g, "$1");
