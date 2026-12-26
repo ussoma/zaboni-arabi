@@ -254,6 +254,22 @@
   .dcp .arx{font-size:19px;line-height:1.6;color:var(--green);flex:0 1 auto;text-align:right}
   .dcp mark{background:#ffe45c;color:inherit;border-radius:4px}
   .dcn{font-size:14px;line-height:1.55;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);color:var(--muted);unicode-bidi:plaintext}
+  /* луғати китоб: маънои пурра */
+  .dcb{margin-top:8px;font-size:16px;line-height:1.6}
+  .dcb+.dcb,.dcm+.dcb,.dcp+.dcb,.dcn+.dcb{border-top:1px solid var(--line);padding-top:8px}
+  .dcb p{margin:0 0 6px}
+  .dcb p.s{padding-inline-start:22px;text-indent:-22px}
+  .dcb p.f{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}
+  .dcb bdi{font-family:NaskhAr,Amiri,serif;font-size:1.15em;color:var(--green);text-indent:0}
+  .dcb i{color:var(--muted)}
+  .dcb mark{background:#ffe45c;color:inherit;border-radius:4px}
+  .dcb.cut .dct{max-height:9.6em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 65%,transparent);mask-image:linear-gradient(#000 65%,transparent)}
+  .dcb button{font:inherit;font-weight:600;font-size:15px;border:0;background:none;color:var(--green);padding:10px 0;min-height:44px;cursor:pointer}
+  .dcfam{display:flex;flex-wrap:wrap;gap:6px;direction:rtl;margin:6px 0}
+  .dcfam button{font-family:NaskhAr,Amiri,serif;font-size:18px;line-height:1.5;padding:4px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-weight:400}
+  .dcb .src{font-size:13px;color:var(--muted)}
+  .dcabbr{margin:4px 16px;font-size:14px;line-height:1.7;color:var(--muted)}
+  .dcabbr summary{cursor:pointer;min-height:36px;line-height:36px;font-weight:600}
   .dcm{font-size:16px;line-height:1.45;margin-top:4px;unicode-bidi:plaintext}
   .res{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
   .res span{font-size:13px;font-weight:700;padding:5px 10px;border-radius:999px}
@@ -331,6 +347,7 @@
   <label class="search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#668071" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="dcq" type="search" dir="auto" placeholder="Калимаи арабӣ ё маънои он…" autocomplete="off"></label>
   <div id="dcLet" class="dclet"></div>
+  <details class="dcabbr hide" id="dcAbbr"><summary>Ихтисораҳо</summary>~ ба ҷойи калимаи асосӣ · к. кардан · ш. шудан · б. будан · ҷ. ҷамъ · з. занона · м. мардона · дуг. дугона · ҷом. исми ҷомеъ · ниг. нигаред · маҷ. маҷозан · маҷҳ. маҷҳул · лафз. лафзан · зарб. зарбулмасал · мақ. мақол · гуфт. гуфтугӯӣ · муар. муарраб · гиёш. гиёҳшиносӣ · ҷонвш. ҷонваршиносӣ · тиб. тиб · хим. химия · даст. дастури забон · дин. динӣ · таър. таърих · фалс. фалсафа · низом. низомӣ · ситш. ситорашиносӣ · II–X бобҳои феъл · (а) (и) (у) ҳаракати музореъ</details>
   <div id="dcList" style="padding:0 16px"></div>
 </div>
 
@@ -722,13 +739,77 @@ function dcMark(text, q) {
   }
   return out + esc(t.slice(from));
 }
+/* The book dictionary (app/lughat.json, letters ا ب ت ث): h word, b full text (⟦Arabic⟧, ‹italic›), p page, r root entry, k root, x repaired from a damaged page.
+   A word that is here already gets the book text in its own card; the rest become new cards. Tajik only, so it is not loaded for Dari. */
+let BK = null, BKP = false;
+const bkKey = (w) => unIso(w).replace(/[¹²³⁴()]/g, "").replace(/\u0640/g, "").replace(/([\u064B-\u0650\u0652])\u0651/g, "\u0651$1").replace(/اَ/g, "ا").trim().replace(/[\u064B-\u064D\u064F\u0650\u0652]+$/, ""); // a past tense keeps its last fatha, so «بَاتَ» is not «بَاتٌ»
+async function loadBook() {
+  if (BKP || LANG === "fa") return; BKP = true;
+  try {
+    const r = await fetch("lughat.json"); if (!r.ok) throw 0;
+    BK = await r.json();
+    const by = new Map(); DICT.forEach((d) => { const k = bkKey(d.f[0]); if (!by.has(k)) by.set(k, d); });
+    BK.forEach((e, i) => {
+      e.i = i;
+      const f = e.h.split(/[،,]/).map((x) => x.trim()).filter(Boolean), t = e.b.replace(/⟦.*?⟧/gs, "|").replace(/[‹›]/g, "");
+      const seg = " " + dcTj(t.replace(/(\d+\)|[;,()|.:!?\n])/g, ";")).replace(/\s*;\s*/g, ";") + ";";
+      const x = { e, seg, ar: [...e.b.matchAll(/⟦(.*?)⟧/gs)].map((m) => dcAr(m[1]).trim()), root: e.k ? dcAr(e.k) : "" };
+      let d = f.map((w) => by.get(bkKey(w))).find(Boolean);
+      if (!d) { d = { f, ms: [], ph: [], pa: [], pm: "", m: "", a: f.map((w) => dcAr(w).replace(/[()¹²³⁴]/g, "").trim()) }; DICT.push(d); by.set(bkKey(f[0]), d); }
+      (d.bk = d.bk || []).push(x); e.d = d;
+    });
+    DICT.sort((x, y) => (x.a[0] < y.a[0] ? -1 : x.a[0] > y.a[0] ? 1 : 0));
+    $("dcSub").textContent = `Калимаҳо: ${DICT.length}`; $("dcAbbr").classList.remove("hide"); dcDraw();
+  } catch { BKP = false; }
+}
+function bkScore(d, ar, tj) {
+  let s = 0;
+  for (const x of d.bk || []) {
+    if (ar) s = Math.max(s, x.root === ar ? 4 : x.ar.includes(ar) ? 3 : ar.length > 2 && x.ar.some((w) => (" " + w).includes(" " + ar)) ? 1 : 0);
+    else if (tj) { const i = x.seg.search(new RegExp("(^|[^\\p{L}])" + tj.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|[^\\p{L}])", "u")); s = Math.max(s, x.seg.includes(";" + tj + ";") || x.seg.startsWith(" " + tj + ";") ? 3 : i >= 0 ? 2 : tj.length > 2 && x.seg.includes(tj) ? 1 : 0); }
+  }
+  return s;
+}
+function bkText(t, ar, tj) {
+  let it = false;
+  return t.split(/(⟦.*?⟧|[‹›])/s).map((x) => x === "‹" ? (it = true, "<i>") : x === "›" ? (it ? (it = false, "</i>") : "") : x[0] === "⟦" ? `<bdi dir="rtl">${dcMark(x.slice(1, -1), ar)}</bdi>` : dcMark(x, tj)).join("") + (it ? "</i>" : "");
+}
+function bkParts(b) { // every meaning and every verb form on a line of its own
+  const o = []; let dep = 0, cur = "", cls = "", inAr = false;
+  const push = (c) => { if (cur.trim()) o.push([cls, cur.trim()]); cur = ""; cls = c; };
+  for (let i = 0; i < b.length; i++) {
+    const c = b[i]; if (c === "⟦") inAr = true; else if (c === "⟧") inAr = false;
+    if (!inAr && !dep && (!i || /\s/.test(b[i - 1]))) {
+      const m = b.slice(i, i + 5).match(/^\d{1,2}\) /);
+      if (m) { push("s"); cur = m[0]; i += m[0].length - 1; continue; }
+      if (i && /^(II|III|IV|V|VI|VII|VIII|IX|X) ⟦/.test(b.slice(i, i + 7))) push("f");
+    }
+    if (!inAr) dep = c === "(" ? dep + 1 : c === ")" ? Math.max(0, dep - 1) : dep;
+    if (c === "\n") push(""); else cur += c;
+  }
+  push(""); return o;
+}
+function bkHtml(d, ar, tj) {
+  return (d.bk || []).map(({ e }) => {
+    const long = e.b.length > 330 || BK.some((x) => x !== e && x.r === e.r);
+    const head = d.bk.length > 1 || bkKey(e.h) !== bkKey(d.f[0]) ? `<div class="arx dcf" dir="rtl">${dcMark(e.h, ar)}</div>` : "";
+    return `<div class="dcb ${e.b.length > 330 ? "cut" : ""}" data-bk="${e.i}">${head}<div class="dct">${bkParts(e.b).map(([c, t]) => `<p class="${c}">${bkText(t, ar, tj)}</p>`).join("")}</div>${long ? `<button data-more>${e.b.length > 330 ? "Маънои пурра" : "Ҳамрешаҳо"}</button>` : ""}</div>`;
+  }).join("");
+}
+$("dcList").addEventListener("click", (ev) => {
+  const g = ev.target.closest("[data-go]"); if (g) { $("dcq").value = g.dataset.go; DCN = 60; dcDraw(); window.scrollTo(0, 0); return; }
+  const b = ev.target.closest("[data-more]"); if (!b) return;
+  const box = b.closest(".dcb"), e = BK[box.dataset.bk], fam = BK.filter((x) => x.r === e.r && x !== e);
+  box.classList.remove("cut"); b.remove();
+  box.insertAdjacentHTML("beforeend", (fam.length ? `<div class="src">Ҳамрешаҳо:</div><div class="dcfam">${fam.map((x) => `<button data-go="${esc(x.h.split(/[،,]/)[0].replace(/[¹²³⁴]/g, "").trim())}">${esc(x.h)}</button>`).join("")}</div>` : "") + `<div class="src">Луғати Толиб ал-Форисӣ, саҳ. ${e.p}${e.x ? ". Матни ин калима аз саҳифаи вайрон барқарор шудааст." : ""}</div>`);
+});
 async function openDict() {
   try {
     if (!DICT) DICT = (await api("/api/dict")).words.map(([ar, ms0, nt, ph = []]) => { const ms = ms0.flatMap((m) => m.split(/[;؛]\s*/)).filter(Boolean); const f = unIso(ar).split("،").map((x) => x.trim()).filter(Boolean); return { f, ms, nt, ph, pa: ph.map((x) => dcAr(x[0])), pm: ph.map((x) => dcTj(x[1])).join("; "), a: f.map((x) => dcAr(x).replace(/[()]/g, "").trim()), m: ms.map(dcTj).join("; ") }; });
     const has = new Set(DICT.map((d) => d.a[0][0])), L = [..."ابتثجحخدذرزسشصضطظعغفقكلمنهوي"].filter((x) => has.has(x));
     $("dcSub").textContent = `Калимаҳо: ${DICT.length}`;
     $("dcLet").innerHTML = L.map((x) => `<button data-l="${x}">${x}</button>`).join("");
-    dcDraw(); view("vDict");
+    dcDraw(); view("vDict"); loadBook();
   } catch (er) { toast(er.message); }
 }
 function dcDraw() {
@@ -739,12 +820,13 @@ function dcDraw() {
       let s = 0;
       if (/[ء-ي]/.test(ar)) s = d.a[0] === ar ? 6 : d.a.includes(ar) ? 5 : d.a.some((x) => x.startsWith(ar)) ? 3 : ar.length > 1 && d.a.some((x) => x.includes(ar)) ? 1 : ar.length > 2 && d.pa.some((x) => x.includes(ar)) ? 1 : 0;
       if (!s && tj && (!/[ء-ي]/.test(ar) || LANG === "fa")) { const w = d.m.split(/[^\p{L}\p{M}]+/u); s = d.m === tj ? 5 : w.includes(tj) ? 4 : w.some((x) => x.startsWith(tj)) ? 2 : tj.length > 2 && d.m.includes(tj) ? 1 : 0; if (!s && tj.length > 2 && d.pm.includes(tj)) s = 1; }
+      if (d.bk && s < 4) s = Math.max(s, bkScore(d, /[ء-ي]/.test(ar) ? ar : "", tj));
       if (s) hits.push([s, d]);
     });
     hits = hits.sort((x, y) => y[0] - x[0] || y[1].f.length - x[1].f.length).map((x) => x[1]);
   } else hits = DICT.filter((d) => d.a[0][0] === DCL);
   document.querySelectorAll("#dcLet button").forEach((b) => b.classList.toggle("on", !raw && b.dataset.l === DCL));
-  $("dcList").innerHTML = hits.slice(0, DCN).map((d) => `<div class="rv"><div class="arx dcar">${dcMark(d.f[0], ar)}</div>${d.f.length > 1 ? `<div class="arx dcf">${dcMark(d.f.slice(1).join("، "), ar)}</div>` : ""}${d.ms.map((m, i) => `<div class="dcm">${d.ms.length > 1 ? `<b>${i + 1})</b> ` : ""}${dcMark(m, LANG !== "fa" && /[ء-ي]/.test(ar) ? "" : tj)}</div>`).join("")}${d.ph.length ? `<div class="dcp">` + d.ph.map((x) => `<div><span class="arx">${dcMark(x[0], ar)}</span><span>${dcMark(x[1], tj)}</span></div>`).join("") + `</div>` : ""}${d.nt ? `<div class="dcn">${esc(d.nt)}</div>` : ""}</div>`).join("")
+  $("dcList").innerHTML = hits.slice(0, DCN).map((d) => `<div class="rv"><div class="arx dcar">${dcMark(d.f[0], ar)}</div>${d.f.length > 1 ? `<div class="arx dcf">${dcMark(d.f.slice(1).join("، "), ar)}</div>` : ""}${d.ms.map((m, i) => `<div class="dcm">${d.ms.length > 1 ? `<b>${i + 1})</b> ` : ""}${dcMark(m, LANG !== "fa" && /[ء-ي]/.test(ar) ? "" : tj)}</div>`).join("")}${d.ph.length ? `<div class="dcp">` + d.ph.map((x) => `<div><span class="arx">${dcMark(x[0], ar)}</span><span>${dcMark(x[1], tj)}</span></div>`).join("") + `</div>` : ""}${d.nt ? `<div class="dcn">${esc(d.nt)}</div>` : ""}${bkHtml(d, ar, /[ء-ي]/.test(ar) ? "" : tj)}</div>`).join("")
     + (hits.length > DCN ? `<button class="big" id="dcMore">Боз нишон додан</button>` : "") || `<div class="note" style="margin:0">Ҳеҷ чиз ёфт нашуд</div>`;
   if ($("dcMore")) $("dcMore").onclick = () => { DCN += 60; dcDraw(); };
 }
