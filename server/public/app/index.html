@@ -347,7 +347,7 @@
   <label class="search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#668071" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="dcq" type="search" dir="auto" placeholder="Калимаи арабӣ ё маънои он…" autocomplete="off"></label>
   <div id="dcLet" class="dclet"></div>
-  <details class="dcabbr hide" id="dcAbbr"><summary>Ихтисораҳо</summary>~ ба ҷойи калимаи асосӣ · к. кардан · ш. шудан · б. будан · ҷ. ҷамъ · з. занона · м. мардона · дуг. дугона · ҷом. исми ҷомеъ · ниг. нигаред · маҷ. маҷозан · маҷҳ. маҷҳул · лафз. лафзан · зарб. зарбулмасал · мақ. мақол · гуфт. гуфтугӯӣ · муар. муарраб · гиёш. гиёҳшиносӣ · ҷонвш. ҷонваршиносӣ · тиб. тиб · хим. химия · даст. дастури забон · дин. динӣ · таър. таърих · фалс. фалсафа · низом. низомӣ · ситш. ситорашиносӣ · II–X бобҳои феъл · (а) (и) (у) ҳаракати музореъ</details>
+  <details class="dcabbr hide" id="dcAbbr"><summary>Ихтисораҳо</summary>~ ба ҷойи калимаи асосӣ · к. кардан · ш. шудан · б. будан · ҷ. ҷамъ · з. занона · м. мардона · дуг. дугона · ҷом. исми ҷомеъ · ниг. нигаред · маҷ. маҷозан · маҷҳ. маҷҳул · лафз. лафзан · зарб. зарбулмасал · мақ. мақол · гуфт. гуфтугӯӣ · муар. муарраб · гиёш. гиёҳшиносӣ · ҷонвш. ҷонваршиносӣ · тиб. тиб · хим. химия · даст. дастури забон · дин. динӣ · таър. таърих · фалс. фалсафа · низом. низомӣ · физ. физика · риёз. риёзиёт · ҳуқ. ҳуқуқ · иқт. иқтисод · тех. техника · варз. варзиш · андш. андомшиносӣ · адш. адабиётшиносӣ · мухт. мухтасар · мас. масалан · ситш. ситорашиносӣ · II–X бобҳои феъл · (а) (и) (у) ҳаракати музореъ</details>
   <div id="dcList" style="padding:0 16px"></div>
 </div>
 
@@ -739,16 +739,22 @@ function dcMark(text, q) {
   }
   return out + esc(t.slice(from));
 }
-/* The book dictionary (app/lughat.json, letters ا ب ت ث): h word, b full text (⟦Arabic⟧, ‹italic›), p page, r root entry, k root, x repaired from a damaged page.
+/* The book dictionary (one file a volume, in BKF: lughat.json has ا ب ت ث, lughat2.json has ج ح خ): h word, b full text (⟦Arabic⟧, ‹italic›), p page, r root entry, k root, x repaired from a damaged page.
    A word that is here already keeps its own meaning and gets the book text in the same card; the rest become new cards. Tajik only, so it is not loaded for Dari. */
+const BKF = ["lughat.json", "lughat2.json"];
 let BK = null, BKP = false;
 const bkKey = (w) => unIso(w).replace(/[¹²³⁴()]/g, "").replace(/\u0640/g, "").replace(/([\u064B-\u0650\u0652])\u0651/g, "\u0651$1").replace(/اَ/g, "ا").trim().replace(/[\u064B-\u064D\u064F\u0650\u0652]+$/, ""); // a past tense keeps its last fatha, so «بَاتَ» is not «بَاتٌ»
 async function loadBook() {
   if (BKP || LANG === "fa") return; BKP = true;
   try {
-    const r = await fetch("lughat.json"); if (!r.ok) throw 0;
-    BK = await r.json();
+    const vols = await Promise.all(BKF.map((f) => fetch(f).then((r) => { if (!r.ok) throw 0; return r.json(); })));
+    BK = []; vols.forEach((es, v) => { const at = BK.length; es.forEach((e) => { e.r += at; e.v = v + 1; BK.push(e); }); });
     const by = new Map(); DICT.forEach((d) => { const k = bkKey(d.f[0]); if (!by.has(k)) by.set(k, d); });
+    // «الْخُبْزُ» and «خُبْزٌ (ج …)» in the app are the book's «خُبْزٌ»
+    DICT.forEach((d) => {
+      const w = unIso(d.f[0]).replace(/\s*\(.*$/, ""), k = bkKey(w), n = k.replace(/^ال\u0652?(?=.)/, "").replace(/^(.)\u0651/, "$1");
+      if (n.length > 2 && !/[\u064E ]$/.test(n) && !by.has(n)) by.set(n, d);
+    });
     BK.forEach((e, i) => {
       e.i = i;
       const f = e.h.split(/[،,]/).map((x) => x.trim()).filter(Boolean), t = e.b.replace(/⟦.*?⟧/gs, "|").replace(/[‹›]/g, "");
@@ -801,7 +807,7 @@ $("dcList").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-more]"); if (!b) return;
   const box = b.closest(".dcb"), e = BK[box.dataset.bk], fam = BK.filter((x) => x.r === e.r && x !== e);
   box.classList.remove("cut"); b.remove();
-  box.insertAdjacentHTML("beforeend", (fam.length ? `<div class="src">Ҳамрешаҳо:</div><div class="dcfam">${fam.map((x) => `<button data-go="${esc(x.h.split(/[،,]/)[0].replace(/[¹²³⁴]/g, "").trim())}">${esc(x.h)}</button>`).join("")}</div>` : "") + `<div class="src">Луғат, саҳ. ${e.p}${e.x ? ". Матни ин калима аз саҳифаи вайрон барқарор шудааст." : ""}</div>`);
+  box.insertAdjacentHTML("beforeend", (fam.length ? `<div class="src">Ҳамрешаҳо:</div><div class="dcfam">${fam.map((x) => `<button data-go="${esc(x.h.split(/[،,]/)[0].replace(/[¹²³⁴]/g, "").trim())}">${esc(x.h)}</button>`).join("")}</div>` : "") + `<div class="src">Луғат, ҷилди ${e.v}, саҳ. ${e.p}${e.x ? ". Матни ин калима аз саҳифаи вайрон барқарор шудааст." : ""}</div>`);
 });
 async function openDict() {
   try {
