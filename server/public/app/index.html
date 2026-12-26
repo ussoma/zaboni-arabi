@@ -242,6 +242,12 @@
   .rve{font-size:13px;color:var(--muted,#5d6b66);margin-top:6px}
   .expl{font-size:14px;text-align:left;background:var(--card);border-radius:12px;padding:10px 12px;margin-top:8px;color:var(--ink)}
   .mat{white-space:pre-wrap;font-size:17px;line-height:1.7;margin-top:12px;padding:14px;background:#fff;border-radius:14px;unicode-bidi:plaintext}
+  .dclet{display:flex;flex-wrap:wrap;direction:rtl;gap:6px;justify-content:center;margin:10px 16px}
+  .dclet button{font-family:NaskhAr,Amiri,serif;font-size:19px;line-height:1.5;min-width:38px;padding:1px 6px;border-radius:10px;border:1.5px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+  .dclet button.on{background:var(--green);color:#fff;border-color:var(--green)}
+  .dcar{font-size:25px;line-height:1.7;text-align:right}
+  .dcf{font-size:17px;line-height:1.8;text-align:right;color:var(--muted)}
+  .dcm{font-size:16px;line-height:1.45;margin-top:4px;unicode-bidi:plaintext}
   .res{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
   .res span{font-size:13px;font-weight:700;padding:5px 10px;border-radius:999px}
   .res .y{background:#e3f4ea;color:#1f8a5b}.res .n{background:#fbe9e5;color:#c2452d}
@@ -308,9 +314,18 @@
     <input id="q" type="search" placeholder="Ҷустуҷӯи дарсҳо…" autocomplete="off"></label>
   <div id="homeMain">
     <div class="bgrid" id="homeBooks"></div>
-    <div class="btn2"><button id="goTests">Тестҳо</button><button id="goRating">Рейтинг</button></div>
+    <div class="btn2"><button id="goTests">Тестҳо</button><button id="goRating">Рейтинг</button><button id="goDict" style="grid-column:1/-1">Луғатҷӯ</button></div>
   </div>
   <div class="list hide" id="results" style="margin-top:8px"></div>
+</div>
+
+<!-- ===== DICTIONARY ===== -->
+<div id="vDict" class="wrap hide">
+  <header><button class="back" id="dcBack">← Ба қафо</button><h1>Луғатҷӯ</h1><div class="sub" id="dcSub">Калимаҳои ҳамаи дарсҳо</div></header>
+  <label class="search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#668071" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="dcq" type="search" dir="auto" placeholder="Калимаи арабӣ ё маънои он…" autocomplete="off"></label>
+  <div id="dcLet" class="dclet"></div>
+  <div id="dcList" style="padding:0 16px"></div>
 </div>
 
 <!-- ===== BOOKS ===== -->
@@ -556,7 +571,7 @@ async function api(path, opts = {}) {
 }
 
 /* ---------- views ---------- */
-const VIEWS = ["vAuth", "vHome", "vBooks", "vBook", "vLesson", "vTests", "vVerb", "vRating", "vProfile"];
+const VIEWS = ["vAuth", "vHome", "vBooks", "vBook", "vLesson", "vTests", "vVerb", "vDict", "vRating", "vProfile"];
 let ROOT = "vHome";
 function view(v) {
   VIEWS.forEach((x) => $(x).classList.toggle("hide", x !== v));
@@ -684,6 +699,40 @@ function openBook(id) {
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (b) return openBook(+b.dataset.b); const s = e.target.closest("[data-sr]"); if (s) openSeries(s.dataset.sr); });
 $("goTests").onclick = () => tRoot();
 $("goRating").onclick = () => loadRating();
+/* «Луғатҷӯ»: search with or without vowel signs, by any form of the word or by its meaning */
+let DICT = null, DCL = "ا", DCN = 60;
+const dcAr = (s) => unIso(s).replace(/[\u064B-\u0652\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/[ىی]/g, "ي").replace(/ک/g, "ك").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/(^|[^ء-ي])ال(?=[ء-ي]{2})/g, "$1");
+const dcTj = (s) => dcAr(s).toLowerCase().replace(/ӣ/g, "и").replace(/ӯ/g, "у").replace(/қ/g, "к").replace(/ғ/g, "г").replace(/ҳ/g, "х").replace(/ҷ/g, "ч").replace(/ё/g, "е").replace(/ъ/g, "");
+async function openDict() {
+  try {
+    if (!DICT) DICT = (await api("/api/dict")).words.map(([ar, ms]) => { const f = unIso(ar).split("،").map((x) => x.trim()).filter(Boolean); return { f, ms, a: f.map((x) => dcAr(x).replace(/[()]/g, "").trim()), m: ms.map(dcTj).join("; ") }; });
+    const has = new Set(DICT.map((d) => d.a[0][0])), L = [..."ابتثجحخدذرزسشصضطظعغفقكلمنهوي"].filter((x) => has.has(x));
+    $("dcSub").textContent = `Калимаҳои ҳамаи дарсҳо: ${DICT.length}`;
+    $("dcLet").innerHTML = L.map((x) => `<button data-l="${x}">${x}</button>`).join("");
+    dcDraw(); view("vDict");
+  } catch (er) { toast(er.message); }
+}
+function dcDraw() {
+  const raw = $("dcq").value.trim(), ar = dcAr(raw).trim(), tj = dcTj(raw).trim(); let hits;
+  if (raw) {
+    hits = [];
+    DICT.forEach((d) => {
+      let s = 0;
+      if (/[ء-ي]/.test(ar)) s = d.a[0] === ar ? 6 : d.a.includes(ar) ? 5 : d.a.some((x) => x.startsWith(ar)) ? 3 : ar.length > 1 && d.a.some((x) => x.includes(ar)) ? 1 : 0;
+      if (!s && tj && (!/[ء-ي]/.test(ar) || LANG === "fa")) { const w = d.m.split(/[^\p{L}\p{M}]+/u); s = d.m === tj ? 5 : w.includes(tj) ? 4 : w.some((x) => x.startsWith(tj)) ? 2 : tj.length > 2 && d.m.includes(tj) ? 1 : 0; }
+      if (s) hits.push([s, d]);
+    });
+    hits = hits.sort((x, y) => y[0] - x[0] || y[1].f.length - x[1].f.length).map((x) => x[1]);
+  } else hits = DICT.filter((d) => d.a[0][0] === DCL);
+  document.querySelectorAll("#dcLet button").forEach((b) => b.classList.toggle("on", !raw && b.dataset.l === DCL));
+  $("dcList").innerHTML = hits.slice(0, DCN).map((d) => `<div class="rv"><div class="arx dcar">${esc(d.f[0])}</div>${d.f.length > 1 ? `<div class="arx dcf">${esc(d.f.slice(1).join("، "))}</div>` : ""}${d.ms.map((m) => `<div class="dcm">${esc(m)}</div>`).join("")}</div>`).join("")
+    + (hits.length > DCN ? `<button class="big" id="dcMore">Боз нишон додан</button>` : "") || `<div class="note" style="margin:0">Ҳеҷ чиз ёфт нашуд</div>`;
+  if ($("dcMore")) $("dcMore").onclick = () => { DCN += 60; dcDraw(); };
+}
+$("goDict").onclick = openDict;
+$("dcBack").onclick = () => loadHome();
+$("dcq").oninput = () => { DCN = 60; if (DICT) dcDraw(); };
+$("dcLet").onclick = (e) => { const b = e.target.closest("[data-l]"); if (!b) return; DCL = b.dataset.l; DCN = 60; $("dcq").value = ""; dcDraw(); };
 $("bBack").onclick = () => { if (BOOK && SER) openSeries(SER); else { SER = null; store.set("series", null); loadHome(); } };
 function onLessonClick(e) {
   const el = e.target.closest(".lesson"); if (!el) return;

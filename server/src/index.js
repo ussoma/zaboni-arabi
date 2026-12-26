@@ -17,6 +17,7 @@
 import { DurableObject } from "cloudflare:workers";
 import * as Verbs from "./verbs.js";
 import * as Drills from "./drills.js";
+import { dict } from "./dict.js";
 import { REVIEW } from "./review.js";
 
 const KEY = "content";
@@ -1213,6 +1214,7 @@ const worker = {
       const obj = await env.AUDIO.get("app/version.json");
       return new Response(obj ? obj.body : '{"version_code":0}', { headers: { ...JSON_HEADERS, ...CORS, "cache-control": "no-store" } });
     }
+    if (path === "/api/dict" && request.method === "GET") return new Response(JSON.stringify({ words: dict() }), { headers: { ...JSON_HEADERS, ...CORS, "cache-control": "public, max-age=300", vary: "x-lang" } });
     // verb dictionary (public, computed in the worker)
     if (path.startsWith("/api/verbs") || path.startsWith("/api/abwab")) {
       const url = new URL(request.url);
