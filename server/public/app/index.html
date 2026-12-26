@@ -519,9 +519,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 });
 /* Arabic phrases inside Tajik/Russian text are wrapped in Unicode isolates (FSI … PDI), so they keep their own
    right-to-left order and never mix with the surrounding words, numbers or brackets. Letters are never reordered by code. */
-const AR_RUN = /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿](?:[^\n\rA-Za-zЀ-ӿ0-9⁨⁩()\[\]·—–|;:/+]*[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿])?/g; // an Arabic phrase: Arabic letters with the spaces, signs and arrows between them
+const AR_RUN = /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿](?:[^\n\rA-Za-zЀ-ӿ0-9⁨⁩()\[\]«»·—–|/+]*[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿])?/g; // an Arabic phrase: Arabic letters with the spaces, signs and arrows between them
 const LTR_CH = /[A-Za-z\u0400-\u04FF0-9]/;
-const isoAr = (t) => { if (typeof t !== "string") return t; t = t.replace(/[\u2068\u2069]/g, ""); return LTR_CH.test(t) ? t.replace(AR_RUN, (m) => "\u2068" + m + "\u2069") : t; };
+const isoAr = (t) => { if (typeof t !== "string") return t; t = t.replace(/[\u2068\u2069]/g, ""); return LTR_CH.test(t) ? t.split("\n").map((l) => LTR_CH.test(l) ? l.replace(AR_RUN, (m) => "\u2068" + m + "\u2069") : l).join("\n") : t; }; // line by line: a line that is only Arabic needs no isolates
 /* safety net: any text that appears on the page (also hard-coded labels) gets the same isolation */
 function isoNode(root) {
   faNode(root);
@@ -700,7 +700,7 @@ function tShow(mode, title, sub) {
   $("tBack").classList.toggle("hide", mode === "root");
   $("tRoot").classList.toggle("hide", mode !== "root");
   $("tAbwab").classList.toggle("hide", mode !== "abwab");
-  $("tList").classList.toggle("hide", mode !== "books" && mode !== "abwab" && mode !== "drills");
+  $("tList").classList.toggle("hide", mode !== "books" && mode !== "abwab" && mode !== "drills" && mode !== "mist" && mode !== "mistbook");
   $("tDrill").classList.toggle("hide", mode !== "drill");
   view("vTests");
 }
@@ -708,16 +708,36 @@ function tRoot() {
   $("tRoot").innerHTML = `
     <div class="tcard" data-t="drills"><div class="ic">✍️</div><div><b>Машқҳо</b><small>Машқҳои кӯтоҳ: «ال» ва танвин, исм ва феъл, сийғаҳо, маълум ва маҷҳул, бобҳо…</small></div></div>
     <div class="tcard" data-t="books"><div class="ic">📝</div><div><b>Саволу ҷавоб аз 4 китоб</b><small>Тестҳои ҳамаи дарсҳо: Амсила, Бидон, Муқаддимотӣ, Мутавассита</small></div></div>
-    <div class="tcard" data-t="abwab"><div class="ic">📚</div><div><b>22 боби сарф</b><small>Ҷустуҷӯи феъл: боб, сарфи сағир, 14 сийға, маълум ва маҷҳул</small></div></div>`;
+    <div class="tcard" data-t="abwab"><div class="ic">📚</div><div><b>22 боби сарф</b><small>Ҷустуҷӯи феъл: боб, сарфи сағир, 14 сийға, маълум ва маҷҳул</small></div></div>
+    <div class="tcard" data-t="mist"><div class="ic">❌</div><div><b>Хатогиҳо</b><small>Хатоҳои шумо дар тестҳо, аз рӯйи китобҳо</small></div></div>`;
   tShow("root", "Тестҳо", "Бахшро интихоб кунед");
 }
-$("tRoot").onclick = (e) => { const c = e.target.closest("[data-t]"); if (!c) return; ({ drills: loadDrills, books: loadTestBooks, abwab: loadAbwab })[c.dataset.t](); };
-$("tBack").onclick = () => { if (TMODE === "drill") return loadDrills(); tRoot(); };
+$("tRoot").onclick = (e) => { const c = e.target.closest("[data-t]"); if (!c) return; ({ drills: loadDrills, books: loadTestBooks, abwab: loadAbwab, mist: loadMistakes })[c.dataset.t](); };
+$("tBack").onclick = () => { if (TMODE === "drill") return loadDrills(); if (TMODE === "mistbook") return loadMistakes(); tRoot(); };
 async function loadTests() {
   if (TMODE === "books") return loadTestBooks();
   if (TMODE === "abwab") return loadAbwab();
+  if (TMODE === "mist" || TMODE === "mistbook") return loadMistakes();
   if (TMODE === "drills" || TMODE === "drill") return loadDrills();
   tRoot();
+}
+/* «Хатогиҳо»: wrong test answers are kept on the server, per book */
+let MIST = [];
+const mistCount = (ls) => { const a = ls.flatMap((l) => l.items), n = a.filter((x) => !x.fixed).length; return n ? `${n} хато` : "Ҳама ислоҳ шуд ✓"; };
+async function loadMistakes() {
+  try {
+    MIST = (await api("/api/mistakes")).books;
+    $("tList").innerHTML = MIST.length ? `<div class="list">` + MIST.map((b) => `<div class="lesson" data-mist="${b.id}"><div class="num">❌</div><div class="meta"><div class="title">${esc(b.title)}</div><div class="info">${mistCount(b.lessons)}</div></div></div>`).join("") + `</div>`
+      : `<div class="note">Ҳоло ҳеҷ хато нест. Хатоҳои тестҳои навбатӣ дар ин ҷо нигоҳ дошта мешаванд.</div>`;
+    tShow("mist", "Хатогиҳо", "Китобро интихоб кунед");
+  } catch (er) { toast(er.message); }
+}
+function openMistakes(id) {
+  const b = MIST.find((x) => x.id === id); if (!b) return;
+  $("tList").innerHTML = b.lessons.map((l) => `<div class="section">${esc(l.title)}</div><div style="padding:0 16px">` + l.items.map((w) => `<div class="rv"><div class="rvq">${esc(w.text)}</div>
+    <div class="rvn">✗ Ҷавоби шумо: <span class="${isAr(w.picked) ? "arx" : ""}">${w.picked ? esc(w.picked) : "—"}</span></div>
+    <div class="rvy">✓ Ҷавоби дуруст: <span class="${isAr(w.correct) ? "arx" : ""}">${esc(w.correct)}</span></div>${w.fixed ? `<div class="rve">Ислоҳ шуд ✓</div>` : ""}</div>`).join("") + `</div>`).join("");
+  tShow("mistbook", b.title, mistCount(b.lessons)); scrollTo(0, 0);
 }
 async function loadAbwab() {
   try { $("tList").innerHTML = await abwabHtml(); tShow("abwab", "22 боби сарф", "Феълро нависед ё бобро интихоб кунед"); } catch (er) { toast(er.message); }
@@ -847,7 +867,7 @@ async function loadTestBooks() {
     $("tList").innerHTML = html; tShow("books", "Саволу ҷавоб аз 4 китоб", "Тестро супоред — дарси навбатӣ кушода мешавад. Гӯш кардани аудио ихтиёрӣ аст.");
   } catch (er) { toast(er.message); }
 }
-$("tList").onclick = (e) => { const b = e.target.closest("[data-bab]"); if (b) return showBab(+b.dataset.bab); const dr = e.target.closest("[data-drill]"); if (dr) return startDrill(dr.dataset.drill); onLessonClick(e); };
+$("tList").onclick = (e) => { const ms = e.target.closest("[data-mist]"); if (ms) return openMistakes(+ms.dataset.mist); const b = e.target.closest("[data-bab]"); if (b) return showBab(+b.dataset.bab); const dr = e.target.closest("[data-drill]"); if (dr) return startDrill(dr.dataset.drill); onLessonClick(e); };
 // ---------- verbs ----------
 let ABWAB = null, VTIMER = null;
 const verbRow = (v) => `<div class="lesson" data-verb="${v.id}"><div class="num arx" style="font-size:15px">${v.bab}</div>

@@ -118,6 +118,9 @@ export class Store extends DurableObject {
         correct INTEGER NOT NULL, total INTEGER NOT NULL, percent INTEGER NOT NULL, passed INTEGER NOT NULL, created_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS activity (user_id INTEGER NOT NULL, day TEXT NOT NULL, PRIMARY KEY (user_id, day));
       CREATE TABLE IF NOT EXISTS admin_fail (ip TEXT PRIMARY KEY, count INTEGER NOT NULL, until INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS mistakes (
+        user_id INTEGER NOT NULL, lesson_id INTEGER NOT NULL, question TEXT NOT NULL, picked TEXT NOT NULL DEFAULT '', correct TEXT NOT NULL,
+        times INTEGER NOT NULL DEFAULT 1, fixed INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, PRIMARY KEY (user_id, lesson_id, question));
       CREATE INDEX IF NOT EXISTS idx_attempts_user ON attempts(user_id, created_at);
     `);
     for (const col of ["first_hb INTEGER NOT NULL DEFAULT 0", "credited REAL NOT NULL DEFAULT 0"]) {
@@ -132,7 +135,7 @@ export class Store extends DurableObject {
   async backup(reason) {
     const all = (q) => this.sql.exec(q).toArray();
     const snap = { made_at: nowS(), reason, users: all("SELECT * FROM users"), progress: all("SELECT * FROM progress"),
-      attempts: all("SELECT * FROM attempts"), activity: all("SELECT * FROM activity"), content: await this.readDb() };
+      attempts: all("SELECT * FROM attempts"), activity: all("SELECT * FROM activity"), mistakes: all("SELECT * FROM mistakes"), content: await this.readDb() };
     const day = new Date().toISOString().slice(0, 10);
     const key = `backups/${day}/${new Date().toISOString().replace(/[:.]/g, "-")}-${String(reason).replace(/[^\w-]/g, "_").slice(0, 40)}.json`;
     await this.env.AUDIO.put(key, JSON.stringify(snap), { httpMetadata: { contentType: "application/json" } });
@@ -581,6 +584,17 @@ export class Store extends DurableObject {
       const me = rows.find((r) => r.me) || null;
       return json({ top: rows.slice(0, 15), me });
     }
+    // «Хатогиҳо»: the learner's own wrong test answers, kept per book and lesson; one answered right later is marked as corrected
+    if (path === "/api/mistakes" && method === "GET") {
+      const by = new Map();
+      for (const r of this.sql.exec("SELECT * FROM mistakes WHERE user_id = ? ORDER BY fixed, at DESC", u.id).toArray()) {
+        if (!by.has(r.lesson_id)) by.set(r.lesson_id, []);
+        by.get(r.lesson_id).push({ text: r.question, picked: r.picked, correct: r.correct, times: r.times, fixed: !!r.fixed });
+      }
+      const books = db.chapters.map((c) => ({ id: c.id, title: c.title,
+        lessons: c.lessons.filter((l) => l.status !== "hidden" && by.has(l.id)).map((l) => ({ id: l.id, title: l.title, items: by.get(l.id) })) })).filter((b) => b.lessons.length);
+      return json({ books });
+    }
     if (path === "/api/pdfs" && method === "GET") {
       const titles = new Map(db.chapters.map((c) => [c.id, c.title]));
       return json({ pdfs: (db.pdfs || []).filter((x) => x.key).map((x) => ({
@@ -697,6 +711,12 @@ export class Store extends DurableObject {
         this.sql.exec(`UPDATE progress SET attempts = attempts + 1, best_score = MAX(best_score, ?),
             passed = CASE WHEN ? THEN 1 ELSE passed END, completed_at = CASE WHEN ? AND passed = 0 THEN ? ELSE completed_at END
             WHERE user_id = ? AND lesson_id = ?`, percent, ok ? 1 : 0, ok ? 1 : 0, t, u.id, id);
+        qs.forEach((q, i) => {
+          if (results[i]) this.sql.exec("UPDATE mistakes SET fixed = 1 WHERE user_id = ? AND lesson_id = ? AND question = ?", u.id, id, q.text);
+          else this.sql.exec(`INSERT INTO mistakes (user_id, lesson_id, question, picked, correct, at) VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(user_id, lesson_id, question) DO UPDATE SET picked = excluded.picked, correct = excluded.correct, times = times + 1, fixed = 0, at = excluded.at`,
+            u.id, id, q.text, q.options[answers[i]] ?? "", q.options[q.correct] ?? "", t);
+        });
         this.markActive(u.id);
         let next = null;
         if (ok) {
@@ -1042,6 +1062,8 @@ export class Store extends DurableObject {
         this.sql.exec("DELETE FROM progress WHERE user_id = ? AND lesson_id = ?", from, p.lesson_id);
       }
       this.sql.exec("UPDATE attempts SET user_id = ? WHERE user_id = ?", into, from);
+      this.sql.exec("UPDATE OR IGNORE mistakes SET user_id = ? WHERE user_id = ?", into, from);
+      this.sql.exec("DELETE FROM mistakes WHERE user_id = ?", from);
       this.sql.exec("INSERT OR IGNORE INTO activity (user_id, day) SELECT ?, day FROM activity WHERE user_id = ?", into, from);
       this.sql.exec("DELETE FROM activity WHERE user_id = ?", from);
       this.sql.exec("UPDATE sessions SET user_id = ? WHERE user_id = ?", into, from);
@@ -1074,7 +1096,7 @@ export class Store extends DurableObject {
       }
       if (!m[2] && method === "DELETE") {
         await this.backup("delete-user-" + id);
-        for (const tbl of ["sessions", "progress", "attempts", "activity"]) this.sql.exec(`DELETE FROM ${tbl} WHERE user_id = ?`, id);
+        for (const tbl of ["sessions", "progress", "attempts", "activity", "mistakes"]) this.sql.exec(`DELETE FROM ${tbl} WHERE user_id = ?`, id);
         this.sql.exec("DELETE FROM users WHERE id = ?", id);
         return json({ ok: true });
       }

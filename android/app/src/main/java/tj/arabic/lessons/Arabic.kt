@@ -20,7 +20,7 @@ val ArAuto = TextStyle(fontFamily = ArFont, textDirection = TextDirection.Conten
 
 private const val AR = "\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF\\uFB50-\\uFDFF\\uFE70-\\uFEFF"
 /** an Arabic phrase: Arabic letters together with the spaces, signs and arrows between them */
-private val arRun = Regex("[$AR](?:[^\\n\\rA-Za-z\\u0400-\\u04FF0-9\\u2068\\u2069()\\[\\]·—–|;:/+]*[$AR])?")
+private val arRun = Regex("[$AR](?:[^\\n\\rA-Za-z\\u0400-\\u04FF0-9\\u2068\\u2069()\\[\\]«»·—–|/+]*[$AR])?")
 private val ltrChar = Regex("[A-Za-z\\u0400-\\u04FF0-9]")
 
 /**
@@ -29,7 +29,9 @@ private val ltrChar = Regex("[A-Za-z\\u0400-\\u04FF0-9]")
  */
 fun isoArabic(s0: String): String {
     val s = s0.replace("\u2068", "").replace("\u2069", "")
-    return if (!ltrChar.containsMatchIn(s) || !arRun.containsMatchIn(s)) s else arRun.replace(s) { "\u2068" + it.value + "\u2069" }
+    if (!ltrChar.containsMatchIn(s) || !arRun.containsMatchIn(s)) return s
+    // line by line: a line that is only Arabic needs no isolates
+    return s.split("\n").joinToString("\n") { l -> if (!ltrChar.containsMatchIn(l)) l else arRun.replace(l) { "\u2068" + it.value + "\u2069" } }
 }
 
 fun isoJson(o: Any?): Any? = when (o) {
