@@ -314,15 +314,16 @@
   <label class="search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#668071" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="q" type="search" placeholder="Ҷустуҷӯи дарсҳо…" autocomplete="off"></label>
   <div id="homeMain">
+    <div class="btn2" style="margin:4px 16px 14px"><button id="goDict" style="grid-column:1/-1">Вожаҷӯ</button></div>
     <div class="bgrid" id="homeBooks"></div>
-    <div class="btn2"><button id="goTests">Тестҳо</button><button id="goRating">Рейтинг</button><button id="goDict" style="grid-column:1/-1">Луғатҷӯ</button></div>
+    <div class="btn2"><button id="goTests">Тестҳо</button><button id="goRating">Рейтинг</button></div>
   </div>
   <div class="list hide" id="results" style="margin-top:8px"></div>
 </div>
 
 <!-- ===== DICTIONARY ===== -->
 <div id="vDict" class="wrap hide">
-  <header><button class="back" id="dcBack">← Ба қафо</button><h1>Луғатҷӯ</h1><div class="sub" id="dcSub">Калимаҳои арабӣ бо маъно</div></header>
+  <header><button class="back" id="dcBack">← Ба қафо</button><h1>Вожаҷӯ</h1><div class="sub" id="dcSub">Калимаҳои арабӣ бо маъно</div></header>
   <label class="search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#668071" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="dcq" type="search" dir="auto" placeholder="Калимаи арабӣ ё маънои он…" autocomplete="off"></label>
   <div id="dcLet" class="dclet"></div>
@@ -700,7 +701,7 @@ function openBook(id) {
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (b) return openBook(+b.dataset.b); const s = e.target.closest("[data-sr]"); if (s) openSeries(s.dataset.sr); });
 $("goTests").onclick = () => tRoot();
 $("goRating").onclick = () => loadRating();
-/* «Луғатҷӯ»: search with or without vowel signs, by any form of the word or by its meaning */
+/* «Вожаҷӯ»: search with or without vowel signs, by any form of the word or by its meaning */
 let DICT = null, DCL = "ا", DCN = 60;
 const dcAr = (s) => unIso(s).replace(/[\u064B-\u0652\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/[ىی]/g, "ي").replace(/ک/g, "ك").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/(^|[^ء-ي])ال(?=[ء-ي]{2})/g, "$1");
 const dcTj = (s) => dcAr(s).toLowerCase().replace(/ӣ/g, "и").replace(/ӯ/g, "у").replace(/қ/g, "к").replace(/ғ/g, "г").replace(/ҳ/g, "х").replace(/ҷ/g, "ч").replace(/ё/g, "е").replace(/ъ/g, "");
