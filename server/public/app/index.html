@@ -801,7 +801,7 @@ $("dcList").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-more]"); if (!b) return;
   const box = b.closest(".dcb"), e = BK[box.dataset.bk], fam = BK.filter((x) => x.r === e.r && x !== e);
   box.classList.remove("cut"); b.remove();
-  box.insertAdjacentHTML("beforeend", (fam.length ? `<div class="src">Ҳамрешаҳо:</div><div class="dcfam">${fam.map((x) => `<button data-go="${esc(x.h.split(/[،,]/)[0].replace(/[¹²³⁴]/g, "").trim())}">${esc(x.h)}</button>`).join("")}</div>` : "") + `<div class="src">Луғати Толиб ал-Форисӣ, саҳ. ${e.p}${e.x ? ". Матни ин калима аз саҳифаи вайрон барқарор шудааст." : ""}</div>`);
+  box.insertAdjacentHTML("beforeend", (fam.length ? `<div class="src">Ҳамрешаҳо:</div><div class="dcfam">${fam.map((x) => `<button data-go="${esc(x.h.split(/[،,]/)[0].replace(/[¹²³⁴]/g, "").trim())}">${esc(x.h)}</button>`).join("")}</div>` : "") + `<div class="src">Луғат, саҳ. ${e.p}${e.x ? ". Матни ин калима аз саҳифаи вайрон барқарор шудааст." : ""}</div>`);
 });
 async function openDict() {
   try {
