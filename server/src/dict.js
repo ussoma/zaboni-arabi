@@ -23,8 +23,8 @@ export function dict() {
     if (forms.length > e[0].split("،").length) e[0] = ar;
     if (!e[1].includes(tj)) e[1].push(tj);
   }
-  // completed entries: forms, meaning and the note come from FULL
-  for (const [ar, tj, note] of FULL) { const k = key(formsOf(ar)); by.set(k, note ? [ar, [tj], note] : [ar, [tj]]); }
+  // completed entries: forms, meaning, note and phrases come from FULL
+  for (const [ar, tj, note = "", ph = []] of FULL) by.set(key(formsOf(ar)), ph.length ? [ar, [tj], note, ph] : note ? [ar, [tj], note] : [ar, [tj]]);
   // a past tense alone («أَكَلَ — хӯрд») is dropped when the full verb is there
   const past = new Set([...by.values()].map((e) => formsOf(e[0])).filter(isVerb).map((f) => f[0]));
   for (const [k, e] of by) if (formsOf(e[0]).length === 1 && past.has(e[0])) by.delete(k);

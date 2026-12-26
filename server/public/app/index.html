@@ -248,6 +248,11 @@
   .dcar{font-size:25px;line-height:1.7;text-align:right}
   .dcf{font-size:17px;line-height:1.8;text-align:right;color:var(--muted)}
   .dcar mark,.dcf mark,.dcm mark{background:#ffe45c;color:inherit;border-radius:4px}
+  .dcp{margin-top:8px;padding-top:4px;border-top:1px solid var(--line)}
+  .dcp div{display:flex;flex-direction:row-reverse;justify-content:space-between;gap:14px;align-items:baseline;padding:4px 0;font-size:15px;line-height:1.4}
+  html[dir=rtl] .dcp div{flex-direction:row}
+  .dcp .arx{font-size:19px;line-height:1.6;color:var(--green);flex:0 1 auto;text-align:right}
+  .dcp mark{background:#ffe45c;color:inherit;border-radius:4px}
   .dcn{font-size:14px;line-height:1.55;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);color:var(--muted);unicode-bidi:plaintext}
   .dcm{font-size:16px;line-height:1.45;margin-top:4px;unicode-bidi:plaintext}
   .res{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
@@ -719,7 +724,7 @@ function dcMark(text, q) {
 }
 async function openDict() {
   try {
-    if (!DICT) DICT = (await api("/api/dict")).words.map(([ar, ms, nt]) => { const f = unIso(ar).split("،").map((x) => x.trim()).filter(Boolean); return { f, ms, nt, a: f.map((x) => dcAr(x).replace(/[()]/g, "").trim()), m: ms.map(dcTj).join("; ") }; });
+    if (!DICT) DICT = (await api("/api/dict")).words.map(([ar, ms0, nt, ph = []]) => { const ms = ms0.flatMap((m) => m.split(/[;؛]\s*/)).filter(Boolean); const f = unIso(ar).split("،").map((x) => x.trim()).filter(Boolean); return { f, ms, nt, ph, pa: ph.map((x) => dcAr(x[0])), pm: ph.map((x) => dcTj(x[1])).join("; "), a: f.map((x) => dcAr(x).replace(/[()]/g, "").trim()), m: ms.map(dcTj).join("; ") }; });
     const has = new Set(DICT.map((d) => d.a[0][0])), L = [..."ابتثجحخدذرزسشصضطظعغفقكلمنهوي"].filter((x) => has.has(x));
     $("dcSub").textContent = `Калимаҳо: ${DICT.length}`;
     $("dcLet").innerHTML = L.map((x) => `<button data-l="${x}">${x}</button>`).join("");
@@ -732,14 +737,14 @@ function dcDraw() {
     hits = [];
     DICT.forEach((d) => {
       let s = 0;
-      if (/[ء-ي]/.test(ar)) s = d.a[0] === ar ? 6 : d.a.includes(ar) ? 5 : d.a.some((x) => x.startsWith(ar)) ? 3 : ar.length > 1 && d.a.some((x) => x.includes(ar)) ? 1 : 0;
-      if (!s && tj && (!/[ء-ي]/.test(ar) || LANG === "fa")) { const w = d.m.split(/[^\p{L}\p{M}]+/u); s = d.m === tj ? 5 : w.includes(tj) ? 4 : w.some((x) => x.startsWith(tj)) ? 2 : tj.length > 2 && d.m.includes(tj) ? 1 : 0; }
+      if (/[ء-ي]/.test(ar)) s = d.a[0] === ar ? 6 : d.a.includes(ar) ? 5 : d.a.some((x) => x.startsWith(ar)) ? 3 : ar.length > 1 && d.a.some((x) => x.includes(ar)) ? 1 : ar.length > 2 && d.pa.some((x) => x.includes(ar)) ? 1 : 0;
+      if (!s && tj && (!/[ء-ي]/.test(ar) || LANG === "fa")) { const w = d.m.split(/[^\p{L}\p{M}]+/u); s = d.m === tj ? 5 : w.includes(tj) ? 4 : w.some((x) => x.startsWith(tj)) ? 2 : tj.length > 2 && d.m.includes(tj) ? 1 : 0; if (!s && tj.length > 2 && d.pm.includes(tj)) s = 1; }
       if (s) hits.push([s, d]);
     });
     hits = hits.sort((x, y) => y[0] - x[0] || y[1].f.length - x[1].f.length).map((x) => x[1]);
   } else hits = DICT.filter((d) => d.a[0][0] === DCL);
   document.querySelectorAll("#dcLet button").forEach((b) => b.classList.toggle("on", !raw && b.dataset.l === DCL));
-  $("dcList").innerHTML = hits.slice(0, DCN).map((d) => `<div class="rv"><div class="arx dcar">${dcMark(d.f[0], ar)}</div>${d.f.length > 1 ? `<div class="arx dcf">${dcMark(d.f.slice(1).join("، "), ar)}</div>` : ""}${d.ms.map((m) => `<div class="dcm">${dcMark(m, LANG !== "fa" && /[ء-ي]/.test(ar) ? "" : tj)}</div>`).join("")}${d.nt ? `<div class="dcn">${esc(d.nt)}</div>` : ""}</div>`).join("")
+  $("dcList").innerHTML = hits.slice(0, DCN).map((d) => `<div class="rv"><div class="arx dcar">${dcMark(d.f[0], ar)}</div>${d.f.length > 1 ? `<div class="arx dcf">${dcMark(d.f.slice(1).join("، "), ar)}</div>` : ""}${d.ms.map((m, i) => `<div class="dcm">${d.ms.length > 1 ? `<b>${i + 1})</b> ` : ""}${dcMark(m, LANG !== "fa" && /[ء-ي]/.test(ar) ? "" : tj)}</div>`).join("")}${d.ph.length ? `<div class="dcp">` + d.ph.map((x) => `<div><span class="arx">${dcMark(x[0], ar)}</span><span>${dcMark(x[1], tj)}</span></div>`).join("") + `</div>` : ""}${d.nt ? `<div class="dcn">${esc(d.nt)}</div>` : ""}</div>`).join("")
     + (hits.length > DCN ? `<button class="big" id="dcMore">Боз нишон додан</button>` : "") || `<div class="note" style="margin:0">Ҳеҷ чиз ёфт нашуд</div>`;
   if ($("dcMore")) $("dcMore").onclick = () => { DCN += 60; dcDraw(); };
 }
