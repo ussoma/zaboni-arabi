@@ -247,6 +247,7 @@
   .dclet button.on{background:var(--green);color:#fff;border-color:var(--green)}
   .dcar{font-size:25px;line-height:1.7;text-align:right}
   .dcf{font-size:17px;line-height:1.8;text-align:right;color:var(--muted)}
+  .dcar mark,.dcf mark,.dcm mark{background:#ffe45c;color:inherit;border-radius:4px}
   .dcm{font-size:16px;line-height:1.45;margin-top:4px;unicode-bidi:plaintext}
   .res{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
   .res span{font-size:13px;font-weight:700;padding:5px 10px;border-radius:999px}
@@ -703,6 +704,19 @@ $("goRating").onclick = () => loadRating();
 let DICT = null, DCL = "ا", DCN = 60;
 const dcAr = (s) => unIso(s).replace(/[\u064B-\u0652\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/[ىی]/g, "ي").replace(/ک/g, "ك").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/(^|[^ء-ي])ال(?=[ء-ي]{2})/g, "$1");
 const dcTj = (s) => dcAr(s).toLowerCase().replace(/ӣ/g, "и").replace(/ӯ/g, "у").replace(/қ/g, "к").replace(/ғ/g, "г").replace(/ҳ/g, "х").replace(/ҷ/g, "ч").replace(/ё/g, "е").replace(/ъ/g, "");
+/* the found part in yellow: the text is compared without vowel signs, but shown exactly as it is */
+const DC1 = { "أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ى": "ي", "ی": "ي", "ک": "ك", "ة": "ه", "ؤ": "و", "ئ": "ي", "ӣ": "и", "ӯ": "у", "қ": "к", "ғ": "г", "ҳ": "х", "ҷ": "ч", "ё": "е" };
+function dcMark(text, q) {
+  const t = unIso(text); if (!q) return esc(t);
+  let n = "", at = [];
+  for (let i = 0; i < t.length; i++) { const c = t[i].toLowerCase(); if (/[\u064B-\u0652\u0670\u0640ъ]/.test(c)) continue; n += DC1[c] || c; at.push(i); }
+  let out = "", from = 0, k = 0, j;
+  while ((j = n.indexOf(q, k)) >= 0) {
+    const a = at[j], b = j + q.length < at.length ? at[j + q.length] : t.length;
+    out += esc(t.slice(from, a)) + "<mark>" + esc(t.slice(a, b)) + "</mark>"; from = b; k = j + q.length;
+  }
+  return out + esc(t.slice(from));
+}
 async function openDict() {
   try {
     if (!DICT) DICT = (await api("/api/dict")).words.map(([ar, ms]) => { const f = unIso(ar).split("،").map((x) => x.trim()).filter(Boolean); return { f, ms, a: f.map((x) => dcAr(x).replace(/[()]/g, "").trim()), m: ms.map(dcTj).join("; ") }; });
@@ -725,7 +739,7 @@ function dcDraw() {
     hits = hits.sort((x, y) => y[0] - x[0] || y[1].f.length - x[1].f.length).map((x) => x[1]);
   } else hits = DICT.filter((d) => d.a[0][0] === DCL);
   document.querySelectorAll("#dcLet button").forEach((b) => b.classList.toggle("on", !raw && b.dataset.l === DCL));
-  $("dcList").innerHTML = hits.slice(0, DCN).map((d) => `<div class="rv"><div class="arx dcar">${esc(d.f[0])}</div>${d.f.length > 1 ? `<div class="arx dcf">${esc(d.f.slice(1).join("، "))}</div>` : ""}${d.ms.map((m) => `<div class="dcm">${esc(m)}</div>`).join("")}</div>`).join("")
+  $("dcList").innerHTML = hits.slice(0, DCN).map((d) => `<div class="rv"><div class="arx dcar">${dcMark(d.f[0], ar)}</div>${d.f.length > 1 ? `<div class="arx dcf">${dcMark(d.f.slice(1).join("، "), ar)}</div>` : ""}${d.ms.map((m) => `<div class="dcm">${dcMark(m, tj)}</div>`).join("")}</div>`).join("")
     + (hits.length > DCN ? `<button class="big" id="dcMore">Боз нишон додан</button>` : "") || `<div class="note" style="margin:0">Ҳеҷ чиз ёфт нашуд</div>`;
   if ($("dcMore")) $("dcMore").onclick = () => { DCN += 60; dcDraw(); };
 }
