@@ -322,7 +322,7 @@
 
 <!-- ===== DICTIONARY ===== -->
 <div id="vDict" class="wrap hide">
-  <header><button class="back" id="dcBack">← Ба қафо</button><h1>Луғатҷӯ</h1><div class="sub" id="dcSub">Калимаҳои ҳамаи дарсҳо</div></header>
+  <header><button class="back" id="dcBack">← Ба қафо</button><h1>Луғатҷӯ</h1><div class="sub" id="dcSub">Калимаҳои арабӣ бо маъно</div></header>
   <label class="search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#668071" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="dcq" type="search" dir="auto" placeholder="Калимаи арабӣ ё маънои он…" autocomplete="off"></label>
   <div id="dcLet" class="dclet"></div>
@@ -721,7 +721,7 @@ async function openDict() {
   try {
     if (!DICT) DICT = (await api("/api/dict")).words.map(([ar, ms]) => { const f = unIso(ar).split("،").map((x) => x.trim()).filter(Boolean); return { f, ms, a: f.map((x) => dcAr(x).replace(/[()]/g, "").trim()), m: ms.map(dcTj).join("; ") }; });
     const has = new Set(DICT.map((d) => d.a[0][0])), L = [..."ابتثجحخدذرزسشصضطظعغفقكلمنهوي"].filter((x) => has.has(x));
-    $("dcSub").textContent = `Калимаҳои ҳамаи дарсҳо: ${DICT.length}`;
+    $("dcSub").textContent = `Калимаҳо: ${DICT.length}`;
     $("dcLet").innerHTML = L.map((x) => `<button data-l="${x}">${x}</button>`).join("");
     dcDraw(); view("vDict");
   } catch (er) { toast(er.message); }
