@@ -20,6 +20,9 @@ import * as Drills from "./drills.js";
 import { REVIEW } from "./review.js";
 
 const KEY = "content";
+// One stored value may not exceed 2 MB, so the content is kept as JSON in parts: "content:head" + "content:part:N".
+// The single value under KEY is the old copy from before the split; it is only read when there is no head yet.
+const HEAD = "content:head", PART = "content:part:", PART_BYTES = 1000000;
 const BUCKET = 10;          // seconds of audio per listening bucket
 const LISTEN_NEEDED = 0.9;  // share of buckets that must really be heard
 const AVATARS = Array.from({ length: 16 }, (_, i) => `a${i + 1}`);
@@ -138,17 +141,40 @@ export class Store extends DurableObject {
 
   // ---------- content ----------
   async readDb() {
-    let db = await this.ctx.storage.get(KEY);
+    let db = await this.readParts() || await this.ctx.storage.get(KEY);
     if (!db && this.env.DATA) db = await this.env.DATA.get(KEY, "json"); // very old KV storage
     db = db || { app_title: APP_TITLE, version: 1, next_id: 1, chapters: [] };
-    if ((db.schema || 1) < 2) { this.migrate(db); await this.ctx.storage.put(KEY, db); }
+    if ((db.schema || 1) < 2) { this.migrate(db); await this.writeParts(db); }
     if (!db.pdfs) db.pdfs = [];
     return db;
   }
   async writeDb(db) {
     db.version = (db.version || 0) + 1;
-    await this.ctx.storage.put(KEY, db);
+    await this.writeParts(db);
     return db;
+  }
+  async readParts() {
+    const head = await this.ctx.storage.get(HEAD);
+    if (!head) return null;
+    const keys = Array.from({ length: head.parts }, (_, i) => PART + i);
+    const got = await this.ctx.storage.get(keys);
+    const all = new Uint8Array(head.bytes);
+    let at = 0;
+    for (const k of keys) {
+      const p = got.get(k);
+      if (!p || at + p.length > head.bytes) throw new Error("content parts damaged");
+      all.set(p, at); at += p.length;
+    }
+    if (at !== head.bytes) throw new Error("content parts damaged");
+    return JSON.parse(new TextDecoder().decode(all));
+  }
+  async writeParts(db) {
+    const all = new TextEncoder().encode(JSON.stringify(db));
+    const put = {};
+    let n = 0;
+    for (let i = 0; i < all.length; i += PART_BYTES) put[PART + n++] = all.slice(i, i + PART_BYTES);
+    put[HEAD] = { parts: n, bytes: all.length };
+    await this.ctx.storage.put(put); // one atomic write: head and parts change together
   }
   /** v1 -> v2: lesson status + material, the four books, app title. Keeps every existing lesson as it is. */
   migrate(db) {
