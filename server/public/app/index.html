@@ -347,7 +347,7 @@
   <label class="search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#668071" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="dcq" type="search" dir="auto" placeholder="Калимаи арабӣ ё маънои он…" autocomplete="off"></label>
   <div id="dcLet" class="dclet"></div>
-  <details class="dcabbr hide" id="dcAbbr"><summary>Ихтисораҳо</summary>~ ба ҷойи калимаи асосӣ · к. кардан · ш. шудан · б. будан · ҷ. ҷамъ · з. занона · м. мардона · дуг. дугона · ҷом. исми ҷомеъ · ниг. нигаред · маҷ. маҷозан · маҷҳ. маҷҳул · лафз. лафзан · зарб. зарбулмасал · мақ. мақол · гуфт. гуфтугӯӣ · муар. муарраб · гиёш. гиёҳшиносӣ · ҷонвш. ҷонваршиносӣ · тиб. тиб · хим. химия · даст. дастури забон · дин. динӣ · таър. таърих · фалс. фалсафа · низом. низомӣ · физ. физика · риёз. риёзиёт · ҳуқ. ҳуқуқ · иқт. иқтисод · тех. техника · варз. варзиш · андш. андомшиносӣ · адш. адабиётшиносӣ · мухт. мухтасар · мас. масалан · ситш. ситорашиносӣ · II–X бобҳои феъл · (а) (и) (у) ҳаракати музореъ</details>
+  <details class="dcabbr hide" id="dcAbbr"><summary>Ихтисораҳо</summary>~ ба ҷойи калимаи асосӣ · к. кардан · ш. шудан · б. будан · ҷ. ҷамъ · з. занона · м. мардона · дуг. дугона · ҷом. исми ҷомеъ · ниг. нигаред · маҷ. маҷозан · маҷҳ. маҷҳул · лафз. лафзан · зарб. зарбулмасал · мақ. мақол · гуфт. гуфтугӯӣ · муар. муарраб · гиёш. гиёҳшиносӣ · ҷонвш. ҷонваршиносӣ · тиб. тиб · хим. химия · даст. дастури забон · дин. динӣ · таър. таърих · фалс. фалсафа · низом. низомӣ · физ. физика · риёз. риёзиёт · ҳуқ. ҳуқуқ · иқт. иқтисод · тех. техника · варз. варзиш · андш. андомшиносӣ · адш. адабиётшиносӣ · мухт. мухтасар · мас. масалан · ситш. ситорашиносӣ · ҷуғр. ҷуғрофия · дип. дипломатӣ · ҳисоб. ҳисобдорӣ · шоҳм. шоҳмот · нисб. нисбат · ва ғ. ва ғайра · II–X бобҳои феъл · (а) (и) (у) ҳаракати музореъ</details>
   <div id="dcList" style="padding:0 16px"></div>
 </div>
 
@@ -739,10 +739,10 @@ function dcMark(text, q) {
   }
   return out + esc(t.slice(from));
 }
-/* The book dictionary (one file a volume, in BKF: lughat.json has ا ب ت ث, lughat2.json has ج ح خ): h word, b full text (⟦Arabic⟧, ‹italic›), p page, r root entry, k root, x repaired from a damaged page.
+/* The book dictionary (one file a volume, in BKF: lughat.json has ا ب ت ث, lughat2.json has ج ح خ, lughat3.json has د ذ ر ز): h word, b full text (⟦Arabic⟧, ‹italic›), p page, r root entry, k root, x repaired from a damaged page.
    A word that the app has already keeps its own meaning and gets the book text in the same card; the rest become new cards.
    The app's own words that the book does not have are left out: «Вожаҷӯ» shows only words with the full text. The book is Tajik only, so Dari still shows the app's own words. */
-const BKF = ["lughat.json", "lughat2.json"];
+const BKF = ["lughat.json", "lughat2.json", "lughat3.json"];
 let BK = null, BKP = false;
 const bkKey = (w) => unIso(w).replace(/[¹²³⁴()]/g, "").replace(/\u0640/g, "").replace(/([\u064B-\u0650\u0652])\u0651/g, "\u0651$1").replace(/اَ/g, "ا").trim().replace(/[\u064B-\u064D\u064F\u0650\u0652]+$/, ""); // a past tense keeps its last fatha, so «بَاتَ» is not «بَاتٌ»
 async function loadBook() {
