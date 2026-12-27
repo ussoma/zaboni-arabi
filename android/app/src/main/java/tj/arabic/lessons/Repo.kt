@@ -171,6 +171,8 @@ object Repo {
     val update = MutableStateFlow<String?>(null)
     val updateAsked = MutableStateFlow(false)
     val latestVersion = MutableStateFlow<String?>(null)
+    /** grows with every press of the refresh button: «Вожаҷӯ» and «Хатогиҳо» load themselves again */
+    val webVersion = MutableStateFlow(0)
 
     /** Opens the download page of the new version in the browser; the user installs it from there (the app is updated in place, nothing is lost).
      *  The app itself no longer asks for the "install other apps" permission — Play Protect treats that permission as a warning sign. */
@@ -184,10 +186,11 @@ object Repo {
     /** the refresh button: newest content from the server + check for a newer app version */
     suspend fun refreshAll() {
         val ok = runCatching { loadBooks(); loadMe() }.isSuccess
+        if (ok) webVersion.update { it + 1 }
         checkUpdate()
         when {
             update.value != null -> { updateAsked.value = false; messages.tryEmit("Версияи нави барнома ҳаст: ${update.value}") }
-            ok -> messages.tryEmit("Ҳамаи дарсҳо ва маводҳо нав карда шуданд ✓")
+            ok -> messages.tryEmit("Дарсҳо, китобҳо, «Вожаҷӯ» ва «Хатогиҳо» нав карда шуданд ✓")
             else -> messages.tryEmit("Пайваст нашуд. Интернетро санҷед ва боз пахш кунед.")
         }
     }

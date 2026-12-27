@@ -21,6 +21,7 @@
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;background:var(--bg);color:var(--ink);font-family:NaskhAr,Inter,system-ui,sans-serif}
   body{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+  body.inapp{padding-bottom:16px}
   body.playing{padding-bottom:calc(270px + env(safe-area-inset-bottom))}
   .wrap{max-width:560px;margin:0 auto}
 
@@ -126,6 +127,8 @@
   .bgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 16px 0}
   .bcard{background:var(--card);border-radius:18px;padding:18px;cursor:pointer;border:0;text-align:left;font:inherit;color:var(--ink)}
   .bcard svg{color:var(--green)}
+  .bcard{position:relative}
+  .bcard .bn{position:absolute;top:14px;inset-inline-end:16px;min-width:34px;height:34px;padding:0 8px;box-sizing:border-box;border-radius:999px;background:var(--green);color:#fff;font-style:normal;font-weight:700;font-size:18px;line-height:34px;text-align:center}
   .bcard b{display:block;font-size:20px;margin-top:12px}
   .bcard span{font-size:13px;color:var(--muted)}
   .sgrid{margin:0;grid-template-columns:repeat(4,1fr);gap:10px}
@@ -503,8 +506,11 @@ const store = { get(k, d) { try { const v = localStorage.getItem("za_" + k); ret
                 del(k) { try { localStorage.removeItem("za_" + k); } catch {} } };
 const SPEEDS = [0.75, 1, 1.25, 1.5];
 
+/* inside the Android app this page shows one section only (?app=dict or ?app=mist); the app gives the login and draws its own menu,
+   so whatever is changed here is in the app at once, without a new version of the app */
+const APP = window.ZaApp ? new URLSearchParams(location.search).get("app") : null;
 let RECOVERY = store.get("recovery", null);
-let TOKEN = store.get("token", null), ME = null, BOOKS = null, BOOK = store.get("book", null), LESSON = null, speed = store.get("speed", 1);
+let TOKEN = APP ? window.ZaApp.token() || null : store.get("token", null), ME = null, BOOKS = null, BOOK = store.get("book", null), LESSON = null, speed = store.get("speed", 1);
 const audio = $("audio");
 
 function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 2600); }
@@ -589,7 +595,7 @@ const isoJson = (o) => typeof o === "string" ? isoAr(o) : Array.isArray(o) ? o.m
 async function api(path, opts = {}) {
   const r = await fetch(path, { ...opts, headers: { "content-type": "application/json", ...(LANG === "fa" ? { "x-lang": "fa" } : {}), ...(TOKEN ? { authorization: "Bearer " + TOKEN } : {}), ...(opts.headers || {}) } });
   const d = await r.json().catch(() => ({}));
-  if (r.status === 401 && TOKEN) { logout(); throw new Error("Аз нав ворид шавед"); }
+  if (r.status === 401 && TOKEN) { if (!APP) logout(); throw new Error("Аз нав ворид шавед"); }
   if (!r.ok) throw new Error(d.error || "Хато " + r.status);
   return isoJson(d);
 }
@@ -599,7 +605,7 @@ const VIEWS = ["vAuth", "vHome", "vBooks", "vBook", "vLesson", "vTests", "vVerb"
 let ROOT = "vHome";
 function view(v) {
   VIEWS.forEach((x) => $(x).classList.toggle("hide", x !== v));
-  $("nav").classList.toggle("hide", v === "vAuth");
+  $("nav").classList.toggle("hide", v === "vAuth" || !!APP);
   if (!["vBook", "vLesson"].includes(v)) ROOT = v;
   document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.v === (["vBook", "vLesson"].includes(v) ? ROOT : v)));
   window.scrollTo(0, 0);
@@ -662,9 +668,9 @@ function bookGrid(el) {
     if (!sr) return tiles.push({ b });
     const t = tiles.find((x) => x.sr === sr); if (t) t.list.push(b); else tiles.push({ sr, list: [b] });
   });
-  el.innerHTML = tiles.map((t) => t.b
-    ? `<button class="bcard" data-b="${t.b.id}">${BOOK_ICON}<b>${esc(t.b.title)}</b><span>${prog(t.b.lessons)}</span></button>`
-    : `<button class="bcard" data-sr="${esc(t.sr)}">${BOOK_ICON}<b>${esc(t.sr)}</b><span>${t.list.length} китоб · ${prog(t.list.flatMap((b) => b.lessons))}</span></button>`).join("");
+  el.innerHTML = tiles.map((t, i) => t.b
+    ? `<button class="bcard" data-b="${t.b.id}"><i class="bn">${i + 1}</i>${BOOK_ICON}<b>${esc(t.b.title)}</b><span>${prog(t.b.lessons)}</span></button>`
+    : `<button class="bcard" data-sr="${esc(t.sr)}"><i class="bn">${i + 1}</i>${BOOK_ICON}<b>${esc(t.sr)}</b><span>${t.list.length} китоб · ${prog(t.list.flatMap((b) => b.lessons))}</span></button>`).join("");
 }
 function openSeries(sr) {
   SER = sr; store.set("series", sr); BOOK = null; store.set("book", null);
@@ -767,7 +773,7 @@ async function loadBook() {
     });
     DICT = DICT.filter((d) => d.bk).sort((x, y) => (x.a[0] < y.a[0] ? -1 : x.a[0] > y.a[0] ? 1 : 0));
     $("dcAbbr").classList.remove("hide"); dcHead(); dcDraw();
-  } catch { BKP = false; BK = DICT = null; $("dcSub").textContent = "Луғат бор нашуд. Интернетро санҷед ва бахшро аз нав кушоед."; }
+  } catch { BKP = false; BK = DICT = null; if (APP) appFail(() => openDict()); else $("dcSub").textContent = "Луғат бор нашуд. Интернетро санҷед ва бахшро аз нав кушоед."; }
 }
 function bkScore(d, ar, tj) {
   let s = 0;
@@ -815,7 +821,7 @@ async function openDict() {
     if (!DICT) DICT = (await api("/api/dict")).words.map(([ar, ms0, nt, ph = []]) => { const ms = ms0.flatMap((m) => m.split(/[;؛]\s*/)).filter(Boolean); const f = unIso(ar).split("،").map((x) => x.trim()).filter(Boolean); return { f, ms, nt, ph, pa: ph.map((x) => dcAr(x[0])), pm: ph.map((x) => dcTj(x[1])).join("; "), a: f.map((x) => dcAr(x).replace(/[()]/g, "").trim()), m: ms.map(dcTj).join("; ") }; });
     if (LANG !== "fa" && !BK) { if (!BKP) $("dcSub").textContent = "Луғат бор мешавад…"; view("vDict"); return loadBook(); }
     dcHead(); dcDraw(); view("vDict");
-  } catch (er) { toast(er.message); }
+  } catch (er) { if (APP) appFail(() => openDict(), er); else toast(er.message); }
 }
 function dcHead() {
   const has = new Set(DICT.map((d) => d.a[0][0])), L = [..."ابتثجحخدذرزسشصضطظعغفقكلمنهوي"].filter((x) => has.has(x));
@@ -872,7 +878,7 @@ function tRoot() {
   tShow("root", "Тестҳо", "Бахшро интихоб кунед");
 }
 $("tRoot").onclick = (e) => { const c = e.target.closest("[data-t]"); if (!c) return; ({ drills: loadDrills, books: loadTestBooks, abwab: loadAbwab, mist: loadMistakes })[c.dataset.t](); };
-$("tBack").onclick = () => { if (TMODE === "drill") return loadDrills(); if (TMODE === "mistbook") return loadMistakes(); tRoot(); };
+$("tBack").onclick = () => { if (APP && TMODE === "mist") return window.ZaApp.back(); if (TMODE === "drill") return loadDrills(); if (TMODE === "mistbook") return loadMistakes(); tRoot(); };
 async function loadTests() {
   if (TMODE === "books") return loadTestBooks();
   if (TMODE === "abwab") return loadAbwab();
@@ -889,7 +895,7 @@ async function loadMistakes() {
     $("tList").innerHTML = MIST.length ? `<div class="list">` + MIST.map((b) => `<div class="lesson" data-mist="${b.id}"><div class="num">❌</div><div class="meta"><div class="title">${esc(b.title)}</div><div class="info">${mistCount(b.lessons)}</div></div></div>`).join("") + `</div>`
       : `<div class="note">Ҳоло ҳеҷ хато нест. Хатоҳои тестҳои навбатӣ дар ин ҷо нигоҳ дошта мешаванд.</div>`;
     tShow("mist", "Хатогиҳо", "Китобро интихоб кунед");
-  } catch (er) { toast(er.message); }
+  } catch (er) { if (APP) { $("tList").innerHTML = ""; tShow("mist", "Хатогиҳо", ""); appFail(loadMistakes, er); } else toast(er.message); }
 }
 function openMistakes(id) {
   const b = MIST.find((x) => x.id === id); if (!b) return;
@@ -1312,7 +1318,16 @@ $("eSave").onclick = async () => { try { await api("/api/me", { method: "PUT", b
 $("pCopy").onclick = () => { if (!RECOVERY) return; navigator.clipboard.writeText(RECOVERY).then(() => toast("Нусха бардошта шуд ✓"), () => toast(RECOVERY)); };
 
 /* ---------- start ---------- */
-if (TOKEN) loadHome(); else view("vAuth");
+/* the phone's back button in the app: true = handled here */
+function appBack() { if (TMODE === "mistbook") { loadMistakes(); return true; } if (APP === "dict" && $("dcq").value) { $("dcq").value = ""; DCN = 60; if (DICT) dcDraw(); return true; } return false; }
+function appOpen() { if (APP === "mist") loadMistakes(); else openDict(); }
+function appFail(again, er) {
+  const box = APP === "dict" ? $("dcList") : $("tList");
+  if (APP === "dict") { $("dcSub").textContent = "Луғат бор нашуд"; view("vDict"); }
+  box.innerHTML = `<div class="note" style="margin:12px 0">${esc(er && !(er instanceof TypeError) ? er.message : "Интернет нест. Пайвастшавиро санҷед.")}</div><button class="big">Аз нав кӯшиш кардан</button>`;
+  box.querySelector("button").onclick = again;
+}
+if (APP) { document.body.classList.add("inapp"); appOpen(); } else if (TOKEN) loadHome(); else view("vAuth");
 </script>
 </body>
 </html>

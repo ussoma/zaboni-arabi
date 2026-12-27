@@ -41,9 +41,9 @@ private fun BigCard(icon: String, title: String, sub: String, onClick: () -> Uni
     }
 }
 
-/** «Тестҳо» tab: three sections. */
+/** «Тестҳо» tab: four sections. */
 @Composable
-fun TestsHome(onDrills: () -> Unit, onBooks: () -> Unit, onAbwab: () -> Unit) {
+fun TestsHome(onDrills: () -> Unit, onBooks: () -> Unit, onAbwab: () -> Unit, onMistakes: () -> Unit) {
     val me by Repo.me.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
         GreenHeader {
@@ -54,6 +54,7 @@ fun TestsHome(onDrills: () -> Unit, onBooks: () -> Unit, onAbwab: () -> Unit) {
         BigCard("✍️", "Машқҳо", isoArabic("Машқҳои кӯтоҳ: «ال» ва танвин, исм ва феъл, сийғаҳо, маълум ва маҷҳул, бобҳо…"), onDrills)
         BigCard("📝", "Саволу ҷавоб аз 4 китоб", "Тестҳои ҳамаи дарсҳо: Амсила, Бидон, Муқаддимотӣ, Мутавассита", onBooks)
         BigCard("📚", "22 боби сарф", "Ҷустуҷӯи феъл: боб, сарфи сағир, 14 сийға, маълум ва маҷҳул", onAbwab)
+        BigCard("❌", "Хатогиҳо", "Хатоҳои шумо дар тестҳо, аз рӯйи китобҳо", onMistakes)
     }
 }
 

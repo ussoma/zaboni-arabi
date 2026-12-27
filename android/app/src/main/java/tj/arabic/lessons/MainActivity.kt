@@ -180,6 +180,8 @@ sealed interface Screen {
     data class Series(val name: String) : Screen
     data class Lesson(val id: Int) : Screen
     data object Tests : Screen
+    data object Dict : Screen
+    data object Mistakes : Screen
     data class Pdf(val id: Int) : Screen
     data class Verb(val id: Int) : Screen
     data class BabS(val n: Int) : Screen
@@ -327,6 +329,11 @@ fun MainScreens(ui: PlayerUi) {
     }
     LaunchedEffect(ui.playing) { while (ui.playing) { ui.controller?.let { ui.position = it.currentPosition }; delay(500) } }
     UpdateDialog()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val web = remember { WebPages(ctx) }
+    DisposableEffect(web) { onDispose { web.destroy() } }
+    val webVersion by Repo.webVersion.collectAsStateWithLifecycle()
+    LaunchedEffect(webVersion) { if (webVersion > 0) web.reload() }
 
     fun go(s: Screen) { stack.clear(); stack.add(s) }
     fun push(s: Screen) { stack.add(s) }
@@ -354,7 +361,9 @@ fun MainScreens(ui: PlayerUi) {
                 is Screen.Book -> BookScreen(s.id, ui, onBack = ::back, onOpen = ::openLesson, onPdf = { p -> openPdf(p) { push(Screen.Pdf(it.id)) } })
                 is Screen.Lesson -> LessonScreen(s.id, ui, onBack = { back(); refresh() }, onOpen = { id -> stack[stack.lastIndex] = Screen.Lesson(id) },
                     onPdf = { p -> openPdf(p) { push(Screen.Pdf(it.id)) } })
-                Screen.Tests -> TestsHome(onDrills = { push(Screen.Drills) }, onBooks = { push(Screen.TestBooks) }, onAbwab = { push(Screen.AbwabS) })
+                Screen.Tests -> TestsHome(onDrills = { push(Screen.Drills) }, onBooks = { push(Screen.TestBooks) }, onAbwab = { push(Screen.AbwabS) }, onMistakes = { push(Screen.Mistakes) })
+                Screen.Dict -> WebScreen(web, "dict", onBack = ::back)
+                Screen.Mistakes -> WebScreen(web, "mist", onBack = ::back)
                 Screen.TestBooks -> TestsScreen(::openLesson, onBack = ::back)
                 Screen.AbwabS -> AbwabScreen(onBack = ::back, onVerb = { push(Screen.Verb(it)) }, onBab = { push(Screen.BabS(it)) })
                 Screen.Drills -> DrillsScreen(onBack = ::back, onOpen = { push(Screen.Drill(it)) })
@@ -374,7 +383,7 @@ fun MainScreens(ui: PlayerUi) {
 fun BottomNav(root: Screen, screen: Screen, go: (Screen) -> Unit) {
     val tab = when {
         screen is Screen.Book || screen is Screen.Series || screen is Screen.Lesson || screen is Screen.Pdf || screen is Screen.Verb || screen is Screen.BabS ||
-            screen is Screen.TestBooks || screen is Screen.AbwabS || screen is Screen.Drills || screen is Screen.Drill -> root
+            screen is Screen.TestBooks || screen is Screen.AbwabS || screen is Screen.Drills || screen is Screen.Drill || screen is Screen.Mistakes -> root
         else -> screen
     }
     Column(Modifier.fillMaxWidth().background(Bg).navigationBarsPadding()) {
@@ -382,6 +391,7 @@ fun BottomNav(root: Screen, screen: Screen, go: (Screen) -> Unit) {
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             listOf(
                 Triple(Screen.Home, Icons.Outlined.Home, "Асосӣ"),
+                Triple(Screen.Dict, Icons.Rounded.Search, "Вожаҷӯ"),
                 Triple(Screen.Books, Icons.Outlined.Book, "Китобҳо"),
                 Triple(Screen.Tests, Icons.Outlined.Quiz, "Тестҳо"),
                 Triple(Screen.Rating, Icons.Outlined.EmojiEvents, "Рейтинг"),
@@ -392,7 +402,7 @@ fun BottomNav(root: Screen, screen: Screen, go: (Screen) -> Unit) {
                     Box(Modifier.clip(RoundedCornerShape(50)).background(if (on) CardC else Color.Transparent).padding(horizontal = 14.dp, vertical = 3.dp)) {
                         Icon(icon, null, tint = Green, modifier = Modifier.size(24.dp))
                     }
-                    Text(label, fontSize = 12.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = Green, maxLines = 1)
+                    Text(label, fontSize = 11.sp, softWrap = false, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = Green, maxLines = 1)
                 }
             }
         }
@@ -423,9 +433,15 @@ fun seriesOf(title: String): String? = SERIES.firstOrNull { title.startsWith(it)
 fun partName(title: String, series: String): String = "Китоби " + title.removePrefix(series).trim()
 
 @Composable
-fun BookTile(title: String, sub: String, modifier: Modifier, onClick: () -> Unit) {
+fun BookTile(n: Int, title: String, sub: String, modifier: Modifier, onClick: () -> Unit) {
     Column(modifier.clip(RoundedCornerShape(18.dp)).background(CardC).clickable(onClick = onClick).padding(18.dp)) {
-        Icon(Icons.Outlined.MenuBook, null, tint = Green, modifier = Modifier.size(30.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.MenuBook, null, tint = Green, modifier = Modifier.size(30.dp))
+            // the place of the book in the order of study (the order itself comes from the server)
+            Box(Modifier.clip(RoundedCornerShape(50)).background(Green).defaultMinSize(minWidth = 34.dp, minHeight = 34.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                Text("$n", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
+        }
         Spacer(Modifier.height(12.dp))
         Text(title, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(sub, color = Muted, fontSize = 13.sp)
@@ -442,15 +458,16 @@ fun BookGrid(books: List<Book>, onBook: (Int) -> Unit, onSeries: (String) -> Uni
         else { val i = tiles.indexOfFirst { it.first == sr }; if (i < 0) tiles.add(sr to listOf(b)) else tiles[i] = sr to (tiles[i].second + b) }
     }
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        tiles.chunked(2).forEach { row ->
+        tiles.chunked(2).forEachIndexed { r, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { (sr, list) ->
+                row.forEachIndexed { c, (sr, list) ->
+                    val n = r * 2 + c + 1
                     if (sr == null) {
                         val b = list[0]
-                        BookTile(b.title, if (b.lessons.isEmpty()) "Ба зудӣ" else "${b.lessons.count { it.passed }} / ${b.lessons.size} дарс", Modifier.weight(1f)) { onBook(b.id) }
+                        BookTile(n, b.title, if (b.lessons.isEmpty()) "Ба зудӣ" else "${b.lessons.count { it.passed }} / ${b.lessons.size} дарс", Modifier.weight(1f)) { onBook(b.id) }
                     } else {
                         val all = list.flatMap { it.lessons }
-                        BookTile(sr, "${list.size} китоб · ${all.count { it.passed }} / ${all.size} дарс", Modifier.weight(1f)) { onSeries(sr) }
+                        BookTile(n, sr, "${list.size} китоб · ${all.count { it.passed }} / ${all.size} дарс", Modifier.weight(1f)) { onSeries(sr) }
                     }
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -560,7 +577,7 @@ fun UpdateDialog() {
     AlertDialog(
         onDismissRequest = { Repo.updateAsked.value = true },
         title = { Text("Версияи нав: $u", fontWeight = FontWeight.Bold) },
-        text = { Text("Шумо версияи ${BuildConfig.VERSION_NAME}-ро истифода мебаред. Барнома худаш версияи навро зеркашӣ ва насб мекунад; ҳисоб ва дарсҳои зеркашидаатон нигоҳ дошта мешаванд.") },
+        text = { Text("Шумо версияи ${BuildConfig.VERSION_NAME}-ро истифода мебаред. «Навсозӣ»-ро пахш кунед: версияи нав дар браузер зеркашӣ мешавад. Баъд файлро кушоед ва «Насб»-ро пахш кунед. Ҳисоб, пешрафт ва дарсҳои зеркашидаатон нигоҳ дошта мешаванд.") },
         confirmButton = { TextButton(onClick = { Repo.updateAsked.value = true; Repo.installUpdate(ctx) }) { Text("Навсозӣ", color = Green, fontWeight = FontWeight.Bold) } },
         dismissButton = { TextButton(onClick = { Repo.updateAsked.value = true }) { Text("Баъдтар", color = Muted) } },
         containerColor = Color.White,

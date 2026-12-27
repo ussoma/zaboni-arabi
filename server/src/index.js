@@ -27,6 +27,8 @@ const HEAD = "content:head", PART = "content:part:", PART_BYTES = 1000000;
 const BUCKET = 10;          // seconds of audio per listening bucket
 const LISTEN_NEEDED = 0.9;  // share of buckets that must really be heard
 const AVATARS = Array.from({ length: 16 }, (_, i) => `a${i + 1}`);
+// the order in which the books are studied (the number on every book card is its place in this order)
+const BOOK_ORDER = ["Амсила", "Бидон", "Муқаддимот", "Мутавассита", "Оҷуррумия", "Қасасу", "Мадинаҳ", "Дурусу Наҳвия", "Байна Ядайк", "Мабдаул", "Қавоидул", "Қатру", "Дурусул Бало"];
 const BOOKS = ["Амсила", "Бидон", "Муқаддимотӣ", "Мутавассита"];
 const APP_TITLE = "Забони Арабӣ";
 
@@ -149,6 +151,12 @@ export class Store extends DurableObject {
     if (!db && this.env.DATA) db = await this.env.DATA.get(KEY, "json"); // very old KV storage
     db = db || { app_title: APP_TITLE, version: 1, next_id: 1, chapters: [] };
     if ((db.schema || 1) < 2) { this.migrate(db); await this.writeParts(db); }
+    if (db.schema < 3) { // once: the learning order given by the teacher; later the admin can still move books up and down
+      const fold = (t) => t.trim().toLowerCase().replace(/[ҷҹ]/g, "ч").replace(/ҳ/g, "х").replace(/қ/g, "к").replace(/ӣ/g, "и").replace(/ӯ/g, "у").replace(/ғ/g, "г");
+      const rank = (c) => { const i = BOOK_ORDER.findIndex((t) => fold(c.title).startsWith(fold(t))); return i < 0 ? BOOK_ORDER.length : i; };
+      db.chapters.sort((a, b) => rank(a) - rank(b));
+      db.schema = 3; await this.writeParts(db);
+    }
     if (!db.pdfs) db.pdfs = [];
     return db;
   }
@@ -598,7 +606,8 @@ export class Store extends DurableObject {
     }
     if (path === "/api/pdfs" && method === "GET") {
       const titles = new Map(db.chapters.map((c) => [c.id, c.title]));
-      return json({ pdfs: (db.pdfs || []).filter((x) => x.key).map((x) => ({
+      const at = (x) => { const i = db.chapters.findIndex((c) => c.id === x.chapter_id); return i < 0 ? 1e6 : i; }; // the same order as the books
+      return json({ pdfs: (db.pdfs || []).filter((x) => x.key).sort((a, b) => at(a) - at(b)).map((x) => ({
         id: x.id, title: x.title, chapter_id: x.chapter_id || null, book: titles.get(x.chapter_id) || "", size: x.size || 0,
         url: `/pdf/${x.key}`, updated_at: x.updated_at || 0 })) });
     }
