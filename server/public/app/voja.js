@@ -38,7 +38,10 @@ const VJ = (() => {
   }
 
   /* ---------- meanings and examples ---------- */
-  const plain = (s) => s.replace(/[‹›]/g, "").replace(/\s+/g, " ").replace(/\s+([,;.)])/g, "$1").replace(/\(\s+/g, "(").trim();
+  /* the book writes the verb forms and centuries with Roman numerals; on the page they are 1, 2, 3 (the data keeps them: Sarf reads the forms by them) */
+  const ROM = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10, XI: 11, XII: 12, XIII: 13, XIV: 14 };
+  const num = (s) => (/I II III/.test(s) ? s : s.replace(/(⟦[^⟧]*⟧?|\(X\))|(= ?)?(^|[^A-Za-z\u0400-\u04FF0-9])(XIV|XIII|XII|XI|IX|IV|VIII|VII|VI|V|X|III|II|I)(?![A-Za-z\u0400-\u04FF0-9])/g, (m, keep, eq, p, r) => (keep ? m : (eq || "") + p + (eq || p === "=" ? "боби " : "") + ROM[r])));
+  const plain = (s) => num(s).replace(/[‹›]/g, "").replace(/\s+/g, " ").replace(/\s+([,;.)])/g, "$1").replace(/\(\s+/g, "(").trim();
   function info(e) {
     if (e.I) return e.I;
     const F = Sarf.forms(e.h, e.b, X.k), f = F[0];
@@ -95,15 +98,15 @@ const VJ = (() => {
     main(`${head}<p class="muted">${status}</p>` + (L.slice(0, N).map((e) => card(e, a, t)).join("") || `<div class="note" style="margin:0">Ҳеҷ чиз ёфт нашуд</div>`) + (L.length > N ? `<button class="big" data-a="more">Боз нишон деҳ</button>` : ""));
   }
   function card(e, a, t) {
-    const I = info(e), c = I.c, f = I.f, other = I.F.filter((x) => x.form > 1 && x.form < 11 && x !== f).map((x) => Sarf.LAT[x.form]);
-    const fs = f ? [[f.form < 11 ? `<i>${Sarf.LAT[f.form]}</i>` : "", "боби феъл"], c && [c.pres[0], "музореъ"], c && [c.amr[0], "амр"], [f.form === 1 ? (f.masdar || []).slice(0, 2).join("، ") : c && c.masdar, "масдар"], c && [c.fail, "исми фоил"], [maful(f, c), "исми мафъул"]] : [[I.pl.slice(0, 3).join("، "), "ҷамъ"]];
+    const I = info(e), c = I.c, f = I.f, other = I.F.filter((x) => x.form > 1 && x.form < 11 && x !== f).map((x) => x.form);
+    const fs = f ? [[f.form < 11 ? `<i>${f.form}</i>` : "", "боби феъл"], c && [c.pres[0], "музореъ"], c && [c.amr[0], "амр"], [f.form === 1 ? (f.masdar || []).slice(0, 2).join("، ") : c && c.masdar, "масдар"], c && [c.fail, "исми фоил"], [maful(f, c), "исми мафъул"]] : [[I.pl.slice(0, 3).join("، "), "ҷамъ"]];
     fs.push([e.root ? sp(e.root) : "", "реша"]);
     const m4 = I.ms.slice(0, 4), x = I.ex[0];
     return `<article class="vjk" data-e="${e.i}"><div class="vj1"><div class="vjfs">${kv(fs)}</div><button class="vjw arx" data-e="${e.i}">${dcMark(e.h, a)}</button></div><div class="vj2"><div>${m4.length ? `<ul>${m4.map((m) => `<li>${dcMark(m.length > 130 ? m.slice(0, 120).replace(/\s\S*$/, "") + "…" : m, t)}</li>`).join("")}</ul>` : `<div>${rich(e.b.length > 160 ? e.b.slice(0, 160).replace(/⟦[^⟧]*$/, "") + "…" : e.b, e, a, t)}</div>`}${I.ms.length > 4 ? `<small>ва боз ${I.ms.length - 4} маъно</small>` : ""}${x ? `<p class="vjx">${ar(dcMark(x[0], a))} ${dcMark(x[1], t)}</p>` : ""}${other.length ? `<small>Бобҳои дигар: ${[...new Set(other)].join(", ")}</small>` : ""}</div><div class="vj3">${e.po ? `<span class="vjp ${isV(e) ? "v" : ""}">${["", "феъл", "исм", "ҳарф"][e.po]}</span>` : "<span></span>"}<button class="vjm ${inSet(FAV, e) ? "on" : ""}" data-fav="${e.i}" aria-label="Ба «Интихобшуда»">${icon.mark}</button></div></div></article>`;
   }
   /* the full text of the book: Arabic parts can be pressed, italics as in the book */
   function rich(b, e, a = "", t = "") {
-    let it = false;
+    let it = false; b = num(b);
     return b.split(/(⟦.*?⟧|[‹›])/s).map((x) => (x === "‹" ? ((it = true), "<i>") : x === "›" ? (it ? ((it = false), "</i>") : "") : x[0] === "⟦" ? `<button class="vja arx" dir="rtl" data-s="${esc(x.slice(1, -1).replace(/~/g, stem(e.h)))}">${dcMark(x.slice(1, -1), a)}</button>` : dcMark(x, t))).join("") + (it ? "</i>" : "");
   }
   const scoreAr = (e, a) => (e.a[0] === a ? 9 : e.a.includes(a) ? 8 : dcAr(e.root) === a ? 7 : e.a.some((x) => x.startsWith(a)) ? 4 : e.ph.includes(a) ? 3 : a.length > 2 && e.a.some((x) => x.includes(a)) ? 2 : a.length > 2 && e.ph.some((w) => (" " + w).includes(" " + a)) ? 1 : 0);
@@ -140,15 +143,15 @@ const VJ = (() => {
   function wordHtml(e) {
     const I = info(e), tw = (w, n) => (w ? `<span class="vjf">${has(w) && has(w) !== e ? `<button class="arx vjgo" data-e="${has(w).i}">${w}</button>` : ar(w)}<small>${n}</small></span>` : "");
     const table = (c) => { const A = [6, 7, 8, 9, 10, 11], ia = [0, 1, 2, 3, 1, 4]; return `<table dir="rtl"><tr><th></th><th>мозӣ</th><th>музореъ</th><th>амр</th></tr>${Sarf.PERSONS.map((p, k) => `<tr><th class="arx">${p}</th><td class="arx">${c.past[k]}</td><td class="arx">${c.pres[k]}</td><td class="arx">${A.includes(k) ? c.amr[ia[A.indexOf(k)]] : ""}</td></tr>`).join("")}</table>`; };
-    const conj = I.F.map((f) => { const c = f === I.f ? I.c : Sarf.run(f); return c || (f.masdar || []).length ? `<div class="vjcj"><div><b class="vjr">${f.form < 11 ? Sarf.LAT[f.form] : "рубоӣ"}</b> ${ar(Sarf.tidy(f.past))}</div><div class="vjfs">${f.form === 1 ? (f.masdar || []).map((m) => tw(m, "масдар")).join("") : tw(c && c.masdar, "масдар")}${tw(c && c.fail, "исми фоил")}${tw(maful(f, c), "исми мафъул")}</div>${c ? `<details><summary>Тасриф: ${ar(c.past[0] + "، " + c.pres[0])}</summary>${table(c)}</details>` : ""}</div>` : ""; }).join("");
+    const conj = I.F.map((f) => { const c = f === I.f ? I.c : Sarf.run(f); return c || (f.masdar || []).length ? `<div class="vjcj"><div><b class="vjr">${f.form < 11 ? f.form : "рубоӣ"}</b> ${ar(Sarf.tidy(f.past))}</div><div class="vjfs">${f.form === 1 ? (f.masdar || []).map((m) => tw(m, "масдар")).join("") : tw(c && c.masdar, "масдар")}${tw(c && c.fail, "исми фоил")}${tw(maful(f, c), "исми мафъул")}</div>${c ? `<details><summary>Тасриф: ${ar(c.past[0] + "، " + c.pres[0])}</summary>${table(c)}</details>` : ""}</div>` : ""; }).join("");
     const fam = E.filter((x) => x !== e && ((e.root && x.root === e.root) || x.r === e.r)).slice(0, 60), sets = Object.keys(sets_());
-    const pos = ["", "феъл", "исм", "ҳарф"][e.po] + (I.f && I.f.form < 11 ? `, боби ${Sarf.LAT[I.f.form]}` : "");
+    const pos = ["", "феъл", "исм", "ҳарф"][e.po] + (I.f && I.f.form < 11 ? `, боби ${I.f.form}` : "");
     return `<div class="vjbar"><button class="vjb" data-a="back">← Бозгашт</button><button class="vjb" data-copy="${e.i}">Нусха</button></div><div class="vjp0"><div class="vjH arx">${esc(e.h)}</div>
       <div class="vjcs">${e.w ? `<button class="vjc" data-w="${e.w}">Вазн: ${ar(e.w)}</button>` : ""}${e.root ? `<button class="vjc" data-root="${e.root}">Реша: ${ar(sp(e.root))}</button>` : ""}</div>${pos ? `<p class="muted">${pos}</p>` : ""}${e.x ? `<div class="note" style="margin:0 0 10px">Матни ин калима аз саҳифаи вайрон барқарор шудааст, эҳтимоли хато ҳаст.</div>` : ""}
       ${I.ex[0] ? `<div class="muted">Мисол</div><p class="vjx">${ar(esc(I.ex[0][0]))} ${esc(I.ex[0][1])}</p>` : ""}
-      <div class="vjbk">${parts(e.b).map(([c, t]) => (c === "f" ? `<p class="f">${t.replace(/^([IVX]+)(.*)$/s, (_, r, rest) => `<b class="vjr">${r}</b> ${FW[r] ? ar(FW[r], "vjg") + " " : ""}${rich(rest, e)}`)}</p>` : `<p class="${c}">${rich(t, e)}</p>`)).join("")}</div>
+      <div class="vjbk">${parts(e.b).map(([c, t]) => (c === "f" ? `<p class="f">${t.replace(/^([IVX]+)(.*)$/s, (_, r, rest) => `<b class="vjr">${ROM[r]}</b> ${FW[r] ? ar(FW[r], "vjg") + " " : ""}${rich(rest, e)}`)}</p>` : `<p class="${c}">${rich(t, e)}</p>`)).join("")}</div>
       ${(e.app || []).map(([ms, ph]) => `<div class="vjcj"><div class="muted">Дар дарсҳои мо</div><div>${esc(ms.join("; "))}</div>${ph.slice(0, 6).map((p) => `<p class="vjx">${ar(esc(unIso(p[0])))} ${esc(unIso(p[1]))}</p>`).join("")}</div>`).join("")}
-      ${conj ? `<h2>Масдар ва тасриф</h2>${conj}<p class="muted">Тасриф, исми фоил, исми мафъул ва масдари бобҳои II–X аз рӯйи қоидаи сарф сохта шудаанд, дар луғат нестанд.</p>` : ""}
+      ${conj ? `<h2>Масдар ва тасриф</h2>${conj}<p class="muted">Тасриф, исми фоил, исми мафъул ва масдари бобҳои 2–10 аз рӯйи қоидаи сарф сохта шудаанд, дар луғат нестанд.</p>` : ""}
       <h2>Ба маҷмӯа</h2>${sets.map((n) => `<label class="vjch"><input type="checkbox" data-set="${esc(n)}" ${inSet(n, e) ? "checked" : ""}> ${esc(n)}</label>`).join("")}
       ${fam.length ? `<h2>Калимаҳои ҳамреша</h2>${fam.map((x) => `<button class="vjrow" data-e="${x.i}"><span>${esc((info(x).ms.slice(0, 2).join("; ") || plain(x.b.replace(/[⟦⟧]/g, ""))).slice(0, 90))}</span><b class="arx">${esc(S0(x.h))}</b></button>`).join("")}` : ""}
       <p class="muted">Луғат, ҷилди ${e.v}, саҳ. ${e.p}</p></div>`;
@@ -206,7 +209,7 @@ const VJ = (() => {
     main(`<h2>Дар бораи «Вожаҷӯ»</h2><p>${E.length} калима аз 7 ҷилди луғат, ҳарфҳои ${ar(letters().join(" "))}.</p>
       <h2>Ҷустуҷӯ</h2><p>Калимаи арабиро бо ҳаракат ё бе ҳаракат, реша ё маънои тоҷикиро нависед. Ба ҷойи ӣ, ӯ, қ, ғ, ҳ, ҷ метавонед и, у, к, г, х, ч нависед.</p>
       <h2>Мавзӯъҳо ва калимаи рӯз</h2><p>Мавзӯъҳо аз рӯйи нишонаҳои худи луғат ҷудо шудаанд, мисли «тиб.» ё «гиёш.». Калимаи бенишона ба мавзӯъ намедарояд. Калимаи рӯз аз калимаҳои серистеъмол аст, маънояш аз луғат.</p>
-      <h2>Масдар ва тасриф</h2><p>Масдари боби I аз худи луғат аст. Тасриф, исми фоил, исми мафъул ва масдари бобҳои II–X аз рӯйи қоидаи сарф сохта шудаанд. Агар шакли феъл дар китоб норавшан бошад, тасриф нишон дода намешавад.</p>
+      <h2>Масдар ва тасриф</h2><p>Масдари боби 1 аз худи луғат аст. Тасриф, исми фоил, исми мафъул ва масдари бобҳои 2–10 аз рӯйи қоидаи сарф сохта шудаанд. Агар шакли феъл дар китоб норавшан бошад, тасриф нишон дода намешавад.</p>
       <h2>Вазн ва реша</h2><p>Вазн дар ${X.wi.filter((x) => x >= 0).length} ва реша дар ${E.filter((e) => e.root).length} калима ҳаст. Онҳоро барнома худкор ёфтааст, эҳтимоли хато ҳаст. Дар калимаҳои хориҷӣ ва ҷойҳои номуайян холӣ мондааст.</p>
       <h2>Ихтисораҳо</h2><p>${($("dcAbbr").textContent || "").replace(/^\s*Ихтисораҳо/, "")}</p>
       <h2>Саҳифаҳои вайрон</h2><p>Матни баъзе саҳифаҳои ҷилдҳои 1 ва 5 дар худи файлҳо вайрон буд. Калимаҳои барқароршудаи онҳо бо огоҳӣ нишон дода мешаванд ва ба машқ намедароянд.</p>`);
