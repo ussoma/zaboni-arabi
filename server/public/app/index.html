@@ -739,10 +739,10 @@ function dcMark(text, q) {
   }
   return out + esc(t.slice(from));
 }
-/* The book dictionary (one file a volume, in BKF: lughat.json has ا ب ت ث, lughat2.json has ج ح خ, lughat3.json has د ذ ر ز, lughat4.json has س ش ص ض, lughat5.json has ط ظ ع غ, lughat6.json has ف ق ك ل): h word, b full text (⟦Arabic⟧, ‹italic›), p page, r root entry, k root, x repaired from a damaged page.
+/* The book dictionary (one file a volume, in BKF: lughat.json has ا ب ت ث, lughat2.json has ج ح خ, lughat3.json has د ذ ر ز, lughat4.json has س ش ص ض, lughat5.json has ط ظ ع غ, lughat6.json has ف ق ك ل, lughat7.json has م ن و): h word, b full text (⟦Arabic⟧, ‹italic›), p page, r root entry, k root, x repaired from a damaged page.
    A word that the app has already keeps its own meaning and gets the book text in the same card; the rest become new cards.
    The app's own words that the book does not have are left out: «Вожаҷӯ» shows only words with the full text. The book is Tajik only, so Dari still shows the app's own words. */
-const BKF = ["lughat.json", "lughat2.json", "lughat3.json", "lughat4.json", "lughat5.json", "lughat6.json"];
+const BKF = ["lughat.json", "lughat2.json", "lughat3.json", "lughat4.json", "lughat5.json", "lughat6.json", "lughat7.json"];
 let BK = null, BKP = false;
 const bkKey = (w) => unIso(w).replace(/[¹²³⁴()]/g, "").replace(/\u0640/g, "").replace(/([\u064B-\u0650\u0652])\u0651/g, "\u0651$1").replace(/اَ/g, "ا").trim().replace(/[\u064B-\u064D\u064F\u0650\u0652]+$/, ""); // a past tense keeps its last fatha, so «بَاتَ» is not «بَاتٌ»
 async function loadBook() {
