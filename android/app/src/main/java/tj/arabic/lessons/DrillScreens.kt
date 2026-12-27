@@ -99,7 +99,7 @@ fun DrillsScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
                     Text(if (d.count > 0) "📝" else "✍️", fontSize = 22.sp)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(d.title, color = Ink, fontWeight = FontWeight.SemiBold)
+                        Text(d.title, color = Ink, fontSize = TjSize, lineHeight = TjLine, fontWeight = FontWeight.SemiBold)
                         Text(d.info.ifBlank { if (d.count > 0) "${d.count} савол · ҳар бор 30-тои нав" else "Ҳар бор 30 саволи нав" }, color = Muted, fontSize = 13.sp)
                     }
                 }
@@ -141,7 +141,7 @@ fun DrillScreen(id: String, onBack: () -> Unit) {
             }
             return@Column
         }
-        Text("📌 " + d.rule, color = Muted, fontSize = 14.sp, lineHeight = 20.sp,
+        Text("📌 " + d.rule, color = Muted, fontSize = TjSize, lineHeight = TjLine,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SearchBg).padding(14.dp))
         LinearProgressIndicator(progress = { index.toFloat() / n }, Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(6.dp).clip(CircleShape), color = Green, trackColor = Line)
         val q = d.questions[index]
@@ -159,20 +159,20 @@ fun DrillScreen(id: String, onBack: () -> Unit) {
         Card {
             Text("Саволи ${index + 1} аз $n", color = Muted, fontSize = 13.sp)
             Text(q.text, color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
-                style = androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Content))
+                style = TjText)
             q.options.forEachIndexed { k, o ->
                 val p = picked
                 val bg = when { p == null -> Color.White; k == q.correct -> Color(0xFFE3F4EA); k == p -> Color(0xFFFBE9E5); else -> Color.White }
                 val bd = when { p == null -> Color.Transparent; k == q.correct -> Color(0xFF1F8A5B); k == p -> Color(0xFFB4483A); else -> Color.Transparent }
                 val ar = isPureArabic(o)
-                Text(o, color = Ink, fontSize = if (ar) 25.sp else 17.sp, lineHeight = if (ar) 40.sp else 24.sp,
-                    style = if (ar) ArAuto else androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Content),
+                Text(o, color = Ink, fontSize = if (ar) 25.sp else TjSize, lineHeight = if (ar) 40.sp else TjLine,
+                    style = if (ar) ArAuto else TjText,
                     modifier = Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(bg).border(2.dp, bd, RoundedCornerShape(14.dp))
                         .clickable(enabled = p == null) { picked = k; if (k == q.correct) { right++; OkSound.play(ctx) } }.padding(horizontal = 14.dp, vertical = if (ar) 6.dp else 13.dp))
             }
             picked?.let { p ->
-                Text((if (p == q.correct) "✓ Дуруст! " else "✗ Нодуруст. ") + q.explanation, color = Ink, fontSize = 15.sp, lineHeight = 22.sp,
-                    modifier = Modifier.padding(top = 12.dp), style = androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Content))
+                Text((if (p == q.correct) "✓ Дуруст! " else "✗ Нодуруст. ") + q.explanation, color = Ink, fontSize = TjSize, lineHeight = TjLine,
+                    modifier = Modifier.padding(top = 12.dp), style = TjText)
                 Spacer(Modifier.height(12.dp))
                 BigButton(if (index + 1 < n) "Саволи навбатӣ" else "Натиҷа") { index++; picked = null; scope.launch { scroll.animateScrollTo(0) } }
             }
@@ -225,8 +225,8 @@ fun TashkilCard(q: DrillQ, key: Int, n: Int, onResult: (Boolean) -> Unit, onNext
     fun okAt(i: Int) = (if (sh[i]) "\u0651" else "") + vow[i] == units[i].a
     Card {
         Text("Саволи ${key + 1} аз $n", color = Muted, fontSize = 13.sp)
-        Text(q.text, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
-            style = androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Content))
+        Text(q.text, color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+            style = TjText)
         Text(units.indices.joinToString(q.sep) { cur(it) }, style = ArRtl.copy(fontSize = 38.sp, lineHeight = 70.sp, textAlign = TextAlign.Center), color = Ink,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White).padding(horizontal = 10.dp, vertical = 4.dp))
         CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
@@ -273,8 +273,8 @@ fun TashkilCard(q: DrillQ, key: Int, n: Int, onResult: (Boolean) -> Unit, onNext
             }
         } else {
             val all = units.indices.all { !units[it].e || okAt(it) }
-            Text((if (all) "✓ Дуруст! " else "✗ Нодуруст. ") + q.explanation, color = Ink, fontSize = 15.sp, lineHeight = 22.sp,
-                modifier = Modifier.padding(top = 12.dp), style = androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Content))
+            Text((if (all) "✓ Дуруст! " else "✗ Нодуруст. ") + q.explanation, color = Ink, fontSize = TjSize, lineHeight = TjLine,
+                modifier = Modifier.padding(top = 12.dp), style = TjText)
             Spacer(Modifier.height(12.dp))
             BigButton(if (key + 1 < n) "Саволи навбатӣ" else "Натиҷа") { onNext() }
         }
@@ -302,8 +302,8 @@ fun BuildCard(q: DrillQ, key: Int, n: Int, onResult: (Boolean) -> Unit, onNext: 
     val tileStyle = ArRtl.copy(fontSize = 28.sp, lineHeight = 48.sp, textAlign = TextAlign.Center)
     Card {
         Text("Саволи ${key + 1} аз $n", color = Muted, fontSize = 13.sp)
-        Text(q.text, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
-            style = androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Content))
+        Text(q.text, color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+            style = TjText)
         CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
             val bd = when { !done -> Line; ok -> Color(0xFF1F8A5B); else -> Color(0xFFB4483A) }
             val bg = when { !done -> Color.White; ok -> Color(0xFFE3F4EA); else -> Color(0xFFFBE9E5) }
@@ -329,9 +329,9 @@ fun BuildCard(q: DrillQ, key: Int, n: Int, onResult: (Boolean) -> Unit, onNext: 
             Spacer(Modifier.height(12.dp))
             BigButton("Санҷидан", enabled = pick.isNotEmpty()) { done = true; onResult(pick.map { q.tiles[it] } == q.answer) }
         } else {
-            Text((if (ok) "✓ Дуруст! " else "✗ Нодуруст. ") + "Ҷавоби дуруст:", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+            Text((if (ok) "✓ Дуруст! " else "✗ Нодуруст. ") + "Ҷавоби дуруст:", color = Ink, fontSize = TjSize, lineHeight = TjLine, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
             Text(q.full, style = ArRtl.copy(fontSize = 28.sp, lineHeight = 50.sp), color = Ink, modifier = Modifier.fillMaxWidth())
-            Text(q.explanation, color = Ink, fontSize = 15.sp, lineHeight = 22.sp, style = androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Content))
+            Text(q.explanation, color = Ink, fontSize = TjSize, lineHeight = TjLine, style = TjText)
             Spacer(Modifier.height(12.dp))
             BigButton(if (key + 1 < n) "Саволи навбатӣ" else "Натиҷа") { onNext() }
         }

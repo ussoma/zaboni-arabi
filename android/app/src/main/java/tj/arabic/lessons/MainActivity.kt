@@ -154,7 +154,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Green, onPrimary = Color.White, background = Bg, surface = CardC, onSurface = Ink, secondary = Gold)) {
+            MaterialTheme(colorScheme = lightColorScheme(primary = Green, onPrimary = Color.White, background = Bg, surface = CardC, onSurface = Ink, secondary = Gold), typography = AppTypography) {
                 Root(ui)
             }
         }
@@ -419,7 +419,7 @@ fun SearchField(query: String, placeholder: String = "Ҷустуҷӯи дарс�
         TextField(
             value = query, onValueChange = onChange, singleLine = true, modifier = Modifier.weight(1f),
             placeholder = { Text(placeholder, color = Muted, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 17.sp, color = Ink),
+            textStyle = TjText.copy(fontSize = 17.sp, color = Ink),
             colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
                 focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, cursorColor = Green),
         )
@@ -434,7 +434,7 @@ fun partName(title: String, series: String): String = "Китоби " + title.re
 
 @Composable
 fun BookTile(n: Int, title: String, sub: String, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.clip(RoundedCornerShape(18.dp)).background(CardC).clickable(onClick = onClick).padding(18.dp)) {
+    Column(modifier.clip(RoundedCornerShape(18.dp)).background(CardC).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.MenuBook, null, tint = Green, modifier = Modifier.size(30.dp))
             // the place of the book in the order of study (the order itself comes from the server)
@@ -443,7 +443,7 @@ fun BookTile(n: Int, title: String, sub: String, modifier: Modifier, onClick: ()
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text(title, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, color = Ink, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(sub, color = Muted, fontSize = 13.sp)
     }
 }
@@ -692,7 +692,7 @@ fun TestsScreen(onOpen: (LessonItem) -> Unit, onBack: () -> Unit) {
                     Icon(Icons.Outlined.Quiz, null, tint = Green)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(l.title, color = Ink, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(l.title, color = Ink, fontSize = TjSize, lineHeight = TjLine, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text("${l.questions} савол · барои гузаштан ${l.passPercent}%" + if (l.attempts > 0) " · кӯшишҳо: ${l.attempts}" else "", color = Muted, fontSize = 13.sp)
                     }
                     Text(status, color = if (ready || l.passed) Color.White else Green, fontWeight = FontWeight.Bold, fontSize = 13.sp,
@@ -722,7 +722,7 @@ fun LessonRow(l: LessonItem, number: Int, downloaded: Boolean, progress: Float?,
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(l.title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(l.title, fontWeight = FontWeight.SemiBold, fontSize = TjSize, lineHeight = TjLine, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(3.dp))
             val info = when {
                 l.state == "closed" -> "Ҳозир баста аст"
@@ -842,7 +842,7 @@ fun LessonScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (Int) -> Uni
                 else -> {
                     Text(if (d.materialRead) "Хонда шуд ✓" else "Маводро бодиққат хонед", color = Muted, fontSize = 13.sp)
                     SelectionContainer {
-                        Text(d.material, fontSize = 17.sp, lineHeight = 28.sp, color = Ink,
+                        Text(d.material, fontSize = TjSize, lineHeight = 31.sp, color = Ink,
                             modifier = Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFFCF5))
                                 .border(1.dp, Line, RoundedCornerShape(14.dp)).padding(14.dp))
                     }
@@ -861,7 +861,7 @@ fun LessonScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (Int) -> Uni
 
         if (d.task.isNotBlank()) Card {
             Text("✍️ Супориши амалӣ", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            SelectionContainer { Text(d.task, fontSize = 16.sp, lineHeight = 26.sp, color = Ink, modifier = Modifier.padding(top = 8.dp)) }
+            SelectionContainer { Text(d.task, fontSize = TjSize, lineHeight = TjLine, color = Ink, modifier = Modifier.padding(top = 8.dp)) }
         }
         if (d.files.isNotEmpty()) LessonFilesCard(d.id, d.files, onPdf)
 
@@ -938,7 +938,7 @@ fun QuizScreen(lesson: LessonDetail, onClose: () -> Unit, onNext: (Int) -> Unit)
                     !r.passed -> "Барои гузаштан ${r.passPercent}% лозим аст. Дарс ва маводро такрор кунед."
                     r.nextTitle != null -> "«${r.nextTitle}» кушода шуд."
                     else -> "Ин дарс тамом шуд!"
-                }, color = Muted, fontSize = 16.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                }, color = Muted, fontSize = TjSize, lineHeight = TjLine, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                     r.results.forEachIndexed { i, ok ->
@@ -951,7 +951,7 @@ fun QuizScreen(lesson: LessonDetail, onClose: () -> Unit, onNext: (Int) -> Unit)
                     r.review.forEach { w -> MistakeCard(w) }
                 }
                 r.explanations.forEachIndexed { i, e ->
-                    if (e.isNotBlank()) Text("${i + 1}. $e", fontSize = 14.sp, color = Ink,
+                    if (e.isNotBlank()) Text("${i + 1}. $e", fontSize = TjSize, lineHeight = TjLine, color = Ink,
                         modifier = Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CardC).padding(10.dp))
                 }
                 if (!r.passed && r.attemptsLeft != null) Text("Кӯшишҳои боқимонда: ${r.attemptsLeft}", color = Muted, fontSize = 14.sp,
@@ -969,7 +969,7 @@ fun QuizScreen(lesson: LessonDetail, onClose: () -> Unit, onNext: (Int) -> Unit)
             LinearProgressIndicator(progress = { index.toFloat() / n }, Modifier.fillMaxWidth().padding(vertical = 10.dp).height(5.dp).clip(CircleShape), color = Green, trackColor = Line)
             Spacer(Modifier.height(10.dp))
             Text(q.text, fontSize = if (isPureArabic(q.text) && q.text.length < 12) 34.sp else 20.sp, fontWeight = FontWeight.Bold, lineHeight = if (isPureArabic(q.text)) 44.sp else 30.sp,
-                style = if (isPureArabic(q.text)) ArRtl else androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
+                style = if (isPureArabic(q.text)) ArRtl else TjText)
             Spacer(Modifier.height(18.dp))
             q.options.forEachIndexed { k, opt ->
                 val sel = picked == k
@@ -978,7 +978,7 @@ fun QuizScreen(lesson: LessonDetail, onClose: () -> Unit, onNext: (Int) -> Unit)
                         .border(1.5.dp, if (sel) Green else Line, RoundedCornerShape(14.dp)).clickable { picked = k }
                         .padding(horizontal = 16.dp, vertical = if (isArabic(opt)) 8.dp else 15.dp),
                     contentAlignment = if (isArabic(opt)) Alignment.Center else Alignment.CenterStart,
-                ) { Text(opt, fontSize = if (isPureArabic(opt)) 28.sp else 16.sp, color = Ink, style = if (isPureArabic(opt)) ArRtl else androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content)) }
+                ) { Text(opt, fontSize = if (isPureArabic(opt)) 28.sp else TjSize, lineHeight = if (isPureArabic(opt)) 44.sp else TjLine, color = Ink, style = if (isPureArabic(opt)) ArRtl else TjText) }
             }
             Spacer(Modifier.height(16.dp))
             BigButton(if (sending) "Санҷида истодааст…" else if (index + 1 < n) "Саволи навбатӣ" else "Супоридан", enabled = picked != null && !sending) {
@@ -998,22 +998,22 @@ fun QuizScreen(lesson: LessonDetail, onClose: () -> Unit, onNext: (Int) -> Unit)
 
 @Composable
 fun MistakeCard(w: QuizMistake) {
-    val dir = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content)
+    val dir = TjText
     @Composable
     fun Answer(label: String, value: String, fg: Color, bg: Color) {
         Column(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(bg).padding(horizontal = 10.dp, vertical = 7.dp)) {
             Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = fg)
             val v = value.ifBlank { "—" }
-            Text(v, fontSize = if (isPureArabic(v)) 24.sp else 15.sp, color = fg, style = if (isPureArabic(v)) ArRtl else dir,
+            Text(v, fontSize = if (isPureArabic(v)) 24.sp else TjSize, lineHeight = if (isPureArabic(v)) 40.sp else TjLine, color = fg, style = if (isPureArabic(v)) ArRtl else dir,
                 modifier = Modifier.fillMaxWidth())
         }
     }
     Column(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White)
         .border(1.dp, Line, RoundedCornerShape(14.dp)).padding(12.dp)) {
-        Text("${w.n}. ${w.text}", fontSize = 15.sp, color = Ink, style = dir)
+        Text("${w.n}. ${w.text}", fontSize = TjSize, lineHeight = TjLine, color = Ink, style = dir)
         Answer("✗ Ҷавоби шумо", w.picked, WrongC, Color(0xFFFBE9E5))
         Answer("✓ Ҷавоби дуруст", w.correct, RightC, Color(0xFFE3F4EA))
-        if (w.explanation.isNotBlank()) Text(w.explanation, fontSize = 13.sp, color = Muted, style = dir, modifier = Modifier.padding(top = 6.dp))
+        if (w.explanation.isNotBlank()) Text(w.explanation, fontSize = TjSize, lineHeight = TjLine, color = Muted, style = dir, modifier = Modifier.padding(top = 6.dp))
     }
 }
 

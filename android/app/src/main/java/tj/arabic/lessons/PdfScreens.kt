@@ -76,7 +76,7 @@ fun PdfRow(p: PdfBook, progress: Float?, onClick: () -> Unit) {
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(p.title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(p.title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = TjSize, lineHeight = TjLine, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 (if (p.book.isNotEmpty()) p.book + " · " else "") + when {
                     progress != null -> "Зеркашӣ… ${(progress * 100).toInt()}%"

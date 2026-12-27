@@ -144,14 +144,14 @@ fun VerbScreen(id: Int, onBack: () -> Unit) {
                     repeat(3 - line.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            Card { Text(isoArabic("${cur.n}. ${cur.name} (${cur.ar}) — ${cur.desc}"), color = Muted) }
+            Card { Text(isoArabic("${cur.n}. ${cur.name} (${cur.ar}) — ${cur.desc}"), color = Muted, fontSize = TjSize, lineHeight = TjLine) }
             if (cur.j != null) Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 VoiceTab(isoArabic("Маълум · مَعْلُوم"), voice == "m", true, Modifier.weight(1f)) { voice = "m" }
                 VoiceTab(isoArabic("Маҷҳул · مَجْهُول"), voice == "j", true, Modifier.weight(1f)) { voice = "j" }
             }
             val t = if (voice == "j" && cur.j != null) cur.j else cur.m
             if (t != null) VerbTableView(t.title, t.rows)
-            if (cur.note.isNotEmpty()) Card { Text(cur.note, color = Muted) }
+            if (cur.note.isNotEmpty()) Card { Text(cur.note, color = Muted, fontSize = TjSize, lineHeight = TjLine) }
         } else {
             if (v.tables.isNotEmpty()) {
                 val hasJ = v.tables.any { it.voice == "j" }
@@ -161,7 +161,7 @@ fun VerbScreen(id: Int, onBack: () -> Unit) {
                 }
                 v.tables.filter { it.voice == voice }.forEach { VerbTableView(it.title, it.rows) }
             }
-            if (v.note.isNotEmpty()) Card { Text(v.note, color = Muted) }
+            if (v.note.isNotEmpty()) Card { Text(v.note, color = Muted, fontSize = TjSize, lineHeight = TjLine) }
         }
     }
 }
@@ -203,7 +203,7 @@ fun VerbTableView(title: String, rows: List<VerbRow>) {
                         }, color = Ink, fontSize = 13.sp)
                         Text(r.pronGram ?: "", color = Gold2, fontSize = 14.sp, style = ArStyle)
                     }
-                    Text(r.tj, color = Ink, fontSize = 14.sp)
+                    Text(r.tj, color = Ink, fontSize = TjSize, lineHeight = TjLine)
                 }
                 Spacer(Modifier.width(10.dp))
                 // the ending that marks the fāʿil is shown in gold

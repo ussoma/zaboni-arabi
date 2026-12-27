@@ -1,14 +1,32 @@
 package tj.arabic.lessons
 
+import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Noto Naskh Arabic (Arabic glyphs only, so Cyrillic and digits keep the system font). */
+/** Tajik text: Noto Serif. The same file also holds the Arabic letters of Noto Naskh Arabic, for Arabic words inside a Tajik sentence. */
+val TjFont = FontFamily(
+    Font(R.font.tajik_serif_regular, FontWeight.Normal),
+    Font(R.font.tajik_serif_bold, FontWeight.Bold),
+)
+/** the size of Tajik reading text: 14 pt (1 pt = 4/3 of a screen unit, as in the site's CSS); titles are larger, small captions smaller */
+val TjSize = 18.67.sp
+val TjLine = 28.sp
+/** Tajik text whose direction follows its first strong letter */
+val TjText = TextStyle(fontFamily = TjFont, textDirection = TextDirection.Content)
+val AppTypography = Typography().run {
+    fun TextStyle.tj() = copy(fontFamily = TjFont)
+    Typography(displayLarge.tj(), displayMedium.tj(), displaySmall.tj(), headlineLarge.tj(), headlineMedium.tj(), headlineSmall.tj(),
+        titleLarge.tj(), titleMedium.tj(), titleSmall.tj(), bodyLarge.tj(), bodyMedium.tj(), bodySmall.tj(), labelLarge.tj(), labelMedium.tj(), labelSmall.tj())
+}
+
+/** Noto Naskh Arabic: Arabic letters only. */
 val ArFont = FontFamily(
     Font(R.font.noto_naskh_arabic_regular, FontWeight.Normal),
     Font(R.font.noto_naskh_arabic_bold, FontWeight.Bold),
