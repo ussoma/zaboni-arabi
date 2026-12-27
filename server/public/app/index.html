@@ -740,7 +740,8 @@ function dcMark(text, q) {
   return out + esc(t.slice(from));
 }
 /* The book dictionary (one file a volume, in BKF: lughat.json has ا ب ت ث, lughat2.json has ج ح خ): h word, b full text (⟦Arabic⟧, ‹italic›), p page, r root entry, k root, x repaired from a damaged page.
-   A word that is here already keeps its own meaning and gets the book text in the same card; the rest become new cards. Tajik only, so it is not loaded for Dari. */
+   A word that the app has already keeps its own meaning and gets the book text in the same card; the rest become new cards.
+   The app's own words that the book does not have are left out: «Вожаҷӯ» shows only words with the full text. The book is Tajik only, so Dari still shows the app's own words. */
 const BKF = ["lughat.json", "lughat2.json"];
 let BK = null, BKP = false;
 const bkKey = (w) => unIso(w).replace(/[¹²³⁴()]/g, "").replace(/\u0640/g, "").replace(/([\u064B-\u0650\u0652])\u0651/g, "\u0651$1").replace(/اَ/g, "ا").trim().replace(/[\u064B-\u064D\u064F\u0650\u0652]+$/, ""); // a past tense keeps its last fatha, so «بَاتَ» is not «بَاتٌ»
@@ -764,9 +765,9 @@ async function loadBook() {
       if (!d) { d = { f, ms: [], ph: [], pa: [], pm: "", m: "", a: f.map((w) => dcAr(w).replace(/[()¹²³⁴]/g, "").trim()) }; DICT.push(d); by.set(bkKey(f[0]), d); }
       (d.bk = d.bk || []).push(x); e.d = d;
     });
-    DICT.sort((x, y) => (x.a[0] < y.a[0] ? -1 : x.a[0] > y.a[0] ? 1 : 0));
-    $("dcSub").textContent = `Калимаҳо: ${DICT.length}`; $("dcAbbr").classList.remove("hide"); dcDraw();
-  } catch { BKP = false; }
+    DICT = DICT.filter((d) => d.bk).sort((x, y) => (x.a[0] < y.a[0] ? -1 : x.a[0] > y.a[0] ? 1 : 0));
+    $("dcAbbr").classList.remove("hide"); dcHead(); dcDraw();
+  } catch { BKP = false; BK = DICT = null; $("dcSub").textContent = "Луғат бор нашуд. Интернетро санҷед ва бахшро аз нав кушоед."; }
 }
 function bkScore(d, ar, tj) {
   let s = 0;
@@ -812,11 +813,14 @@ $("dcList").addEventListener("click", (ev) => {
 async function openDict() {
   try {
     if (!DICT) DICT = (await api("/api/dict")).words.map(([ar, ms0, nt, ph = []]) => { const ms = ms0.flatMap((m) => m.split(/[;؛]\s*/)).filter(Boolean); const f = unIso(ar).split("،").map((x) => x.trim()).filter(Boolean); return { f, ms, nt, ph, pa: ph.map((x) => dcAr(x[0])), pm: ph.map((x) => dcTj(x[1])).join("; "), a: f.map((x) => dcAr(x).replace(/[()]/g, "").trim()), m: ms.map(dcTj).join("; ") }; });
-    const has = new Set(DICT.map((d) => d.a[0][0])), L = [..."ابتثجحخدذرزسشصضطظعغفقكلمنهوي"].filter((x) => has.has(x));
-    $("dcSub").textContent = `Калимаҳо: ${DICT.length}`;
-    $("dcLet").innerHTML = L.map((x) => `<button data-l="${x}">${x}</button>`).join("");
-    dcDraw(); view("vDict"); loadBook();
+    if (LANG !== "fa" && !BK) { if (!BKP) $("dcSub").textContent = "Луғат бор мешавад…"; view("vDict"); return loadBook(); }
+    dcHead(); dcDraw(); view("vDict");
   } catch (er) { toast(er.message); }
+}
+function dcHead() {
+  const has = new Set(DICT.map((d) => d.a[0][0])), L = [..."ابتثجحخدذرزسشصضطظعغفقكلمنهوي"].filter((x) => has.has(x));
+  $("dcSub").textContent = `Калимаҳо: ${DICT.length}`;
+  $("dcLet").innerHTML = L.map((x) => `<button data-l="${x}">${x}</button>`).join("");
 }
 function dcDraw() {
   const raw = $("dcq").value.trim(), ar = dcAr(raw).trim(), tj = dcTj(raw).trim(); let hits;
