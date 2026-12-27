@@ -433,15 +433,9 @@ fun seriesOf(title: String): String? = SERIES.firstOrNull { title.startsWith(it)
 fun partName(title: String, series: String): String = "Китоби " + title.removePrefix(series).trim()
 
 @Composable
-fun BookTile(n: Int, title: String, sub: String, modifier: Modifier, onClick: () -> Unit) {
+fun BookTile(title: String, sub: String, modifier: Modifier, onClick: () -> Unit) {
     Column(modifier.clip(RoundedCornerShape(18.dp)).background(CardC).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 16.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.MenuBook, null, tint = Green, modifier = Modifier.size(30.dp))
-            // the place of the book in the order of study (the order itself comes from the server)
-            Box(Modifier.clip(RoundedCornerShape(50)).background(Green).defaultMinSize(minWidth = 34.dp, minHeight = 34.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                Text("$n", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            }
-        }
+        Icon(Icons.Outlined.MenuBook, null, tint = Green, modifier = Modifier.size(30.dp))
         Spacer(Modifier.height(12.dp))
         Text(title, color = Ink, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(sub, color = Muted, fontSize = 13.sp)
@@ -458,16 +452,15 @@ fun BookGrid(books: List<Book>, onBook: (Int) -> Unit, onSeries: (String) -> Uni
         else { val i = tiles.indexOfFirst { it.first == sr }; if (i < 0) tiles.add(sr to listOf(b)) else tiles[i] = sr to (tiles[i].second + b) }
     }
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        tiles.chunked(2).forEachIndexed { r, row ->
+        tiles.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEachIndexed { c, (sr, list) ->
-                    val n = r * 2 + c + 1
+                row.forEach { (sr, list) ->
                     if (sr == null) {
                         val b = list[0]
-                        BookTile(n, b.title, if (b.lessons.isEmpty()) "Ба зудӣ" else "${b.lessons.count { it.passed }} / ${b.lessons.size} дарс", Modifier.weight(1f)) { onBook(b.id) }
+                        BookTile(b.title, if (b.lessons.isEmpty()) "Ба зудӣ" else "${b.lessons.count { it.passed }} / ${b.lessons.size} дарс", Modifier.weight(1f)) { onBook(b.id) }
                     } else {
                         val all = list.flatMap { it.lessons }
-                        BookTile(n, sr, "${list.size} китоб · ${all.count { it.passed }} / ${all.size} дарс", Modifier.weight(1f)) { onSeries(sr) }
+                        BookTile(sr, "${list.size} китоб · ${all.count { it.passed }} / ${all.size} дарс", Modifier.weight(1f)) { onSeries(sr) }
                     }
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))

@@ -27,7 +27,7 @@ const HEAD = "content:head", PART = "content:part:", PART_BYTES = 1000000;
 const BUCKET = 10;          // seconds of audio per listening bucket
 const LISTEN_NEEDED = 0.9;  // share of buckets that must really be heard
 const AVATARS = Array.from({ length: 16 }, (_, i) => `a${i + 1}`);
-// the order in which the books are studied (the number on every book card is its place in this order)
+// the order in which the books are studied
 const BOOK_ORDER = ["Амсила", "Бидон", "Муқаддимот", "Мутавассита", "Оҷуррумия", "Қасасу", "Мадинаҳ", "Дурусу Наҳвия", "Байна Ядайк", "Мабдаул", "Қавоидул", "Қатру", "Дурусул Бало"];
 const BOOKS = ["Амсила", "Бидон", "Муқаддимотӣ", "Мутавассита"];
 const APP_TITLE = "Забони Арабӣ";

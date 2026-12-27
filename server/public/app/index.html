@@ -130,8 +130,6 @@
   .bgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 16px 0}
   .bcard{background:var(--card);border-radius:18px;padding:16px 12px;cursor:pointer;border:0;text-align:left;font:inherit;color:var(--ink);overflow-wrap:anywhere}
   .bcard svg{color:var(--green)}
-  .bcard{position:relative}
-  .bcard .bn{position:absolute;top:14px;inset-inline-end:12px;min-width:34px;height:34px;padding:0 8px;box-sizing:border-box;border-radius:999px;background:var(--green);color:#fff;font-style:normal;font-weight:700;font-size:18px;line-height:34px;text-align:center}
   .bcard b{display:block;font-size:17px;margin-top:12px}
   .bcard span{font-size:13px;color:var(--muted)}
   .sgrid{margin:0;grid-template-columns:repeat(4,1fr);gap:10px}
@@ -674,9 +672,9 @@ function bookGrid(el) {
     if (!sr) return tiles.push({ b });
     const t = tiles.find((x) => x.sr === sr); if (t) t.list.push(b); else tiles.push({ sr, list: [b] });
   });
-  el.innerHTML = tiles.map((t, i) => t.b
-    ? `<button class="bcard" data-b="${t.b.id}"><i class="bn">${i + 1}</i>${BOOK_ICON}<b>${esc(t.b.title)}</b><span>${prog(t.b.lessons)}</span></button>`
-    : `<button class="bcard" data-sr="${esc(t.sr)}"><i class="bn">${i + 1}</i>${BOOK_ICON}<b>${esc(t.sr)}</b><span>${t.list.length} китоб · ${prog(t.list.flatMap((b) => b.lessons))}</span></button>`).join("");
+  el.innerHTML = tiles.map((t) => t.b
+    ? `<button class="bcard" data-b="${t.b.id}">${BOOK_ICON}<b>${esc(t.b.title)}</b><span>${prog(t.b.lessons)}</span></button>`
+    : `<button class="bcard" data-sr="${esc(t.sr)}">${BOOK_ICON}<b>${esc(t.sr)}</b><span>${t.list.length} китоб · ${prog(t.list.flatMap((b) => b.lessons))}</span></button>`).join("");
 }
 function openSeries(sr) {
   SER = sr; store.set("series", sr); BOOK = null; store.set("book", null);
