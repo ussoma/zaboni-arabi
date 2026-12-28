@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#0f5c4a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Забони Арабӣ">
+<link rel="apple-touch-icon" href="/app/icon-180.png">
 <title>Забони Арабӣ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&display=swap" rel="stylesheet">
@@ -218,6 +219,11 @@
   input.in:focus{outline:none;border-color:var(--green-2)}
   .big{width:100%;border:0;border-radius:14px;padding:15px;font:inherit;font-weight:700;font-size:16px;background:var(--green);color:#fff;cursor:pointer;margin-top:16px}
   .big:disabled{opacity:.45;cursor:default}
+  .inst{margin:12px 16px 0}.inst:empty{display:none}
+  .inst .ib{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:18px;padding:14px 16px;background:var(--green);color:#fff;font:inherit;text-align:start;text-decoration:none;cursor:pointer}
+  .inst .ib+.ib,.inst .istep+.ib{margin-top:8px}.inst .ib svg{flex:none}.inst .ib b{display:block;font-size:16px}.inst .ib span span{display:block;font-size:13px;color:var(--btext)}
+  .istep{background:var(--card);border-radius:18px;padding:14px 18px;margin-top:8px;font-size:15px;line-height:1.5}.istep ol{margin:0;padding-inline-start:22px}.istep li{margin:6px 0}
+  .istep svg{vertical-align:-4px;color:var(--green)}.istep .icode{display:inline-block;font-size:20px;font-weight:700;letter-spacing:1px;color:var(--green)}.istep .muted{margin-top:8px}
   .big.sec{background:#fff;color:var(--green)}
   .link{border:0;background:none;font:inherit;color:var(--green);font-weight:600;cursor:pointer;padding:8px}
   .seg2{display:flex;background:var(--search);border-radius:12px;padding:4px;margin-bottom:6px}
@@ -362,6 +368,7 @@
       <button type="button" class="link" id="toStart" style="width:100%;margin-top:8px">← Ба қафо</button>
     </form>
   </div>
+  <div class="inst"></div>
 </div>
 
 <!-- ===== HOME ===== -->
@@ -375,6 +382,7 @@
     <div class="extra">Ба саволҳое, ки ба забони арабӣ вобастагӣ надоранд, қатъан посух дода намешавад.</div>
     <div class="extra">Омӯзиш, фаҳмиш ва такмили дониши забони арабӣ.</div>
   </header>
+  <div class="inst"></div>
   <label class="search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#668071" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="q" type="search" placeholder="Ҷустуҷӯи дарсҳо…" autocomplete="off"></label>
   <div id="homeMain">
@@ -643,6 +651,33 @@ async function api(path, opts = {}) {
   if (!r.ok) throw new Error(d.error || "Хато " + r.status);
   return isoJson(d);
 }
+
+/* ---------- гирифтани барнома: Android — файли APK, iPhone — нишонаи сайт дар экрани асосӣ ---------- */
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const IS_ANDROID = /Android/i.test(navigator.userAgent);
+const INSTALLED = !!window.ZaApp || navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+const I_DOWN = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>`;
+const I_SHARE = (n) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 6.5 12 3l4 3.5M8 10H6v11h12V10h-2"/></svg>`;
+const instCode = () => TOKEN && RECOVERY ? `<div class="muted">Барои нигоҳ доштани пешрафт дар барнома «Ман аллакай ҳисоб дорам»-ро пахш кунед ва ин рамзро нависед:</div><div><b class="icode" dir="ltr">${esc(RECOVERY)}</b></div>` : "";
+const instSteps = {
+  a: () => `<ol><li>Файли боршударо кушоед.</li><li>Агар телефон иҷозат пурсад, иҷозат диҳед.</li><li>Тугмаи насбро пахш кунед.</li></ol>`,
+  i: () => `<ol><li>Ин саҳифаро дар Safari кушоед.</li><li><span>Тугмаи мубодиларо пахш кунед:</span> ${I_SHARE(20)}<br><span>Агар он намоён набошад, аввал «•••»-ро пахш кунед.</span></li><li><span>Инро интихоб кунед:</span><br><b dir="ltr">Add to Home Screen</b><br><b dir="ltr">На экран «Домой»</b></li><li><span>Дар боло тасдиқ кунед:</span><br><b dir="ltr">Add / Добавить</b></li></ol>`,
+};
+function drawInstall() {
+  if (INSTALLED) return;
+  const and = `<a class="ib" data-i="a" href="/download/zaboni-arabi.apk">${I_DOWN}<span><b>Боргирии барнома барои Android</b><span>Файли APK</span></span></a>`;
+  const ios = `<button type="button" class="ib" data-i="i">${I_SHARE(26)}<span><b>Гузоштани барнома дар iPhone</b><span>Ба экрани асосӣ, тавассути Safari</span></span></button>`;
+  document.querySelectorAll(".inst").forEach((box) => {
+    box.innerHTML = IS_IOS ? ios : IS_ANDROID ? and : and + ios;
+    box.querySelectorAll(".ib").forEach((b) => b.onclick = () => {
+      const k = b.dataset.i, old = box.querySelector(".istep"), same = old && old.dataset.k === k;
+      if (old) old.remove();
+      if (same && k === "i") return;
+      const d = document.createElement("div"); d.className = "istep"; d.dataset.k = k; d.innerHTML = instSteps[k]() + instCode(); b.after(d);
+    });
+  });
+}
+drawInstall();
 
 /* ---------- views ---------- */
 const VIEWS = ["vAuth", "vHome", "vBooks", "vBook", "vLesson", "vTests", "vVerb", "vDict", "vRating", "vProfile"];
