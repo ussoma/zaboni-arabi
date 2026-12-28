@@ -286,7 +286,7 @@ fun AuthScreen() {
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()) {
-        GreenHeader { BannerTitle("Забони Арабӣ", "Дарсҳои забони арабӣ аз китобҳои гуногун", "Омӯзиш, фаҳмиш ва такмили дониши забони арабӣ.") }
+        GreenHeader { BannerTitle("Забони Арабӣ", "Ба номи Аллоҳи бахшандаи меҳрубон.", "Ин барнома махсус барои омӯзиши забони арабӣ бо тарзи содда ва бисёр осон пешбинӣ шудааст ва ба ҳеҷ гурӯҳ ё ҳизбе алоқамандӣ надорад.\nБа саволҳое, ки ба забони арабӣ вобастагӣ надоранд, қатъан посух дода намешавад.\nОмӯзиш, фаҳмиш ва такмили дониши забони арабӣ.") }
         Card(Modifier.padding(top = 10.dp)) {
             if (!restore) {
                 Text("Хуш омадед! 👋", fontWeight = FontWeight.Bold, fontSize = 17.sp)
@@ -524,7 +524,7 @@ fun HomeScreen(ui: PlayerUi, onBook: (Int) -> Unit, onOpen: (LessonItem) -> Unit
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
         GreenHeader {
             RefreshButton(Modifier.align(Alignment.End))
-            BannerTitle(b.appTitle, "Дарсҳои забони арабӣ аз китобҳои гуногун", "Омӯзиш, фаҳмиш ва такмили дониши забони арабӣ.")
+            BannerTitle(b.appTitle, "Ба номи Аллоҳи бахшандаи меҳрубон.", "Ин барнома махсус барои омӯзиши забони арабӣ бо тарзи содда ва бисёр осон пешбинӣ шудааст ва ба ҳеҷ гурӯҳ ё ҳизбе алоқамандӣ надорад.\nБа саволҳое, ки ба забони арабӣ вобастагӣ надоранд, қатъан посух дода намешавад.\nОмӯзиш, фаҳмиш ва такмили дониши забони арабӣ.")
         }
         UpdateCard()
         SearchField(query) { query = it }
