@@ -1,7 +1,7 @@
 /* Маълумоти иловагии «Вожаҷӯ»: реша, вазн, навъ ва мавзӯи ҳар калима → public/app/voja.json. Run after any change of lughat*.json: node server/tools/voja.cjs */
 const fs = require("fs"), path = require("path"), D = path.join(__dirname, "../public/app/");
 const m = { exports: {} }; new Function("module", fs.readFileSync(D + "sarf.js", "utf8"))(m); const S = m.exports;
-let A = []; for (let v = 1; v <= 7; v++) { const d = JSON.parse(fs.readFileSync(D + (v === 1 ? "lughat.json" : `lughat${v}.json`))), b = A.length; d.forEach((e) => { e.r += b; A.push(e); }); }
+let A = []; for (let v = 1; v <= 8; v++) { const d = JSON.parse(fs.readFileSync(D + (v === 1 ? "lughat.json" : `lughat${v}.json`))), b = A.length; d.forEach((e) => { e.r += b; A.push(e); }); }
 const a = "\u064E", u = "\u064F", i = "\u0650", o = "\u0652", SH = "\u0651";
 // nouns: the template with ف ع ل; the end vowel is dropped before comparing
 const N = `فَعْلٌ فِعْلٌ فُعْلٌ فَعَلٌ فَعِلٌ فَعُلٌ فُعُلٌ فِعَلٌ فُعَلٌ فَعْلَةٌ فِعْلَةٌ فُعْلَةٌ فَعَلَةٌ فَعِلَةٌ فُعَلَةٌ فَعَالٌ فِعَالٌ فُعَالٌ فَعَالَةٌ فِعَالَةٌ فُعَالَةٌ فَعِيلٌ فُعَيْلٌ فَعِيلَةٌ فَعُولٌ فُعُولٌ فُعُولَةٌ فَعُولَةٌ

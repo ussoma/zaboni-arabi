@@ -169,7 +169,7 @@
       if (form === 14) md = str(T.slice(0, 2)) + T[2].c + i + T[3].c + o + L.c + a + "ا" + L.c + un;
       out.masdar = md && fixEnd(md);
     }
-    const fin = (x) => x && seat(fixY(x));
+    const y1 = (T[{ 1: 0, 4: 1, 10: 3 }[form]] || {}).c === "ي", fin = (x) => x && (y1 ? seat(fixY(x)).replace(/ي\u0652ئ\u064E/g, "ي\u0652أ\u064E") : seat(fixY(x))); // أَيْأَسَ, not أَيْئَسَ
     ["past", "pres", "amr"].forEach((k) => (out[k] = out[k].map(fin))); ["fail", "maful", "masdar"].forEach((k) => out[k] && (out[k] = fin(out[k])));
     return out;
   }
@@ -221,7 +221,7 @@
       if (f === 1) {
         const take = (past, txt, vs, ms) => {
           let vows = [...vs].filter((x) => CY[x]).map((x) => CY[x]); const T = parse(past || ""); if (!T) return;
-          if (/[а-я]\s*[/(]\s*[а-я]/.test(vs) && T.length === 2 && T[1].s) vows = vows.slice(1);
+          if (/[а-я]\s*[/(,]\s*[а-я]/.test(vs) && T.length === 2 && T[1].s) vows = vows.slice(1); // شَجَّ (а,у): first the vowel of the past, then of the present
           const w = strip(past); if (w === "رءى") vows = ["a"]; if (!vows.length && (w === "جزى" || w === "تاه")) vows = ["i"]; if (w === "وقع") vows = ["a"];
           if (!vows.length && T.length === 3 && T[1].v === "u") vows = ["u"];
           const masdar = ms.flatMap((x) => clean(x)).filter((x) => /[\u064B-\u064D]$|[اى]$|ة$/.test(x) && !/ /.test(x));

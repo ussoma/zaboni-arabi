@@ -1,6 +1,6 @@
 /* «Вожаҷӯ»: луғат, маҷмӯаҳо, машқ, маълумот. Runs inside #vj of index.html (Tajik only) and uses its helpers: $, esc, api, store, toast, dcAr, dcTj, dcMark, unIso. */
 const VJ = (() => {
-  const FILES = ["lughat.json", "lughat2.json", "lughat3.json", "lughat4.json", "lughat5.json", "lughat6.json", "lughat7.json"];
+  const FILES = ["lughat.json", "lughat2.json", "lughat3.json", "lughat4.json", "lughat5.json", "lughat6.json", "lughat7.json", "lughat8.json"];
   let E = null, X = null, TOP = null, busy = false, tab = "dict", N = 30, mode = null, kb = false, stack = [], game = null, timer = 0;
   const box = () => $("vj"), q = () => $("vjq"), ar = (s, c = "") => `<bdi class="arx ${c}" dir="rtl">${s}</bdi>`;
   const icon = { mark: '<svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 4h12v17l-6-4.5L6 21z"/></svg>' };
@@ -206,7 +206,7 @@ const VJ = (() => {
   function finish() { clearInterval(game.iv); game.end = true; if (tab === "game" && $("vjm")) drawGame(); }
 
   function infoPage() {
-    main(`<h2>Дар бораи «Вожаҷӯ»</h2><p>${E.length} калима аз 7 ҷилди луғат, ҳарфҳои ${ar(letters().join(" "))}.</p>
+    main(`<h2>Дар бораи «Вожаҷӯ»</h2><p>${E.length} калима аз 8 ҷилди луғат, ҳарфҳои ${ar(letters().join(" "))}.</p>
       <h2>Ҷустуҷӯ</h2><p>Калимаи арабиро бо ҳаракат ё бе ҳаракат, реша ё маънои тоҷикиро нависед. Ба ҷойи ӣ, ӯ, қ, ғ, ҳ, ҷ метавонед и, у, к, г, х, ч нависед.</p>
       <h2>Мавзӯъҳо ва калимаи рӯз</h2><p>Мавзӯъҳо аз рӯйи нишонаҳои худи луғат ҷудо шудаанд, мисли «тиб.» ё «гиёш.». Калимаи бенишона ба мавзӯъ намедарояд. Калимаи рӯз аз калимаҳои серистеъмол аст, маънояш аз луғат.</p>
       <h2>Масдар ва тасриф</h2><p>Масдари боби 1 аз худи луғат аст. Тасриф, исми фоил, исми мафъул ва масдари бобҳои 2–10 аз рӯйи қоидаи сарф сохта шудаанд. Агар шакли феъл дар китоб норавшан бошад, тасриф нишон дода намешавад.</p>
