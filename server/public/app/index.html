@@ -631,7 +631,11 @@ async function checkBuild() {
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkBuild(); });
 window.addEventListener("load", checkBuild);
-const isoJson = (o) => typeof o === "string" ? isoAr(o) : Array.isArray(o) ? o.map(isoJson) : o && typeof o === "object" ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, isoJson(v)])) : o;
+// Номи китобҳо, чунон ки дар барнома навишта мешавад. Сервер номҳои дохилиро нигоҳ медорад (саволҳо ва машқҳо бо онҳо пайвастанд).
+const BOOK_NAMES = {"Оҷуррумия": "Ал-Оҷуррумия", "Қасасу Набийин": "Қасас-ун-набийин", "Мадинаҳ": "Мадина", "Дурусу Наҳвия": "Ад-Дурус-ун-наҳвия", "Байна Ядайк": "Байна ядайк", "Мабдаул Қироат": "Мабдаъ-ул-қироат", "Қавоидул Эъроб": "Қавоид-ул-эъроб", "Қатру Надо": "Қатр-ун-надо", "Дурусул Балоға": "Дурус-ул-балоға"};
+const BOOK_RE = new RegExp("^(Саволу ҷавоб: )?(" + Object.keys(BOOK_NAMES).join("|") + ")(?=[ \\dАВ,]*$)");
+const bookName = (t) => typeof t === "string" ? t.replace(BOOK_RE, (m, a, b) => (a || "") + BOOK_NAMES[b]) : t;
+const isoJson = (o) => typeof o === "string" ? isoAr(o) : Array.isArray(o) ? o.map(isoJson) : o && typeof o === "object" ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, isoJson(k === "title" || k === "book" ? bookName(v) : v)])) : o;
 async function api(path, opts = {}) {
   const r = await fetch(path, { ...opts, headers: { "content-type": "application/json", ...(LANG === "fa" ? { "x-lang": "fa" } : {}), ...(TOKEN ? { authorization: "Bearer " + TOKEN } : {}), ...(opts.headers || {}) } });
   const d = await r.json().catch(() => ({}));
@@ -697,9 +701,9 @@ async function fetchAll() {
   document.title = b.app_title;
 }
 // Китобҳое, ки чанд қисм доранд («Байна Ядайк 1А», «Байна Ядайк 1В» ...), дар саҳифаи асосӣ як корт мешаванд
-const SERIES = ["Байна Ядайк", "بین یدیک", "Дурусу Наҳвия", "دروس نحویه", "Мадинаҳ", "مدینه", "Мабдаул Қироат", "مبدأ القراءة"];
+const SERIES = ["Байна ядайк", "بین یدیک", "Ад-Дурус-ун-наҳвия", "دروس نحویه", "Мадина", "مدینه", "Мабдаъ-ул-қироат", "مبدأ القراءة"];
 const seriesOf = (t) => SERIES.find((s) => t.startsWith(s)) || null;
-let SER = store.get("series", null);
+let SER = bookName(store.get("series", null));
 const prog = (ls) => ls.length ? `${ls.filter((l) => l.passed).length} / ${ls.length} дарс` : "Ба зудӣ";
 function bookGrid(el) {
   const tiles = [];

@@ -114,8 +114,8 @@ private fun parseUser(o: JSONObject) = User(o.getInt("id"), o.getString("usernam
 private fun parseBooks(o: JSONObject) = Books(
     o.optString("app_title", "Забони Арабӣ"),
     o.list("books").map { b ->
-        Book(b.getInt("id"), b.getString("title"), pdf = b.optJSONObject("pdf")?.let { p ->
-            PdfBook(p.getInt("id"), p.optString("title"), b.getString("title"), p.optLong("size"), p.getString("url"))
+        Book(b.getInt("id"), bookName(b.getString("title")), pdf = b.optJSONObject("pdf")?.let { p ->
+            PdfBook(p.getInt("id"), bookName(p.optString("title")), bookName(b.getString("title")), p.optLong("size"), p.getString("url"))
         }, lessons = b.list("lessons").map { l ->
             LessonItem(
                 id = l.getInt("id"), title = l.getString("title"), description = l.optString("description"),

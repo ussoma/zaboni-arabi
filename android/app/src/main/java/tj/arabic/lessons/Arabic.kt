@@ -52,8 +52,13 @@ fun isoArabic(s0: String): String {
     return s.split("\n").joinToString("\n") { l -> if (!ltrChar.containsMatchIn(l)) l else arRun.replace(l) { "\u2068" + it.value + "\u2069" } }
 }
 
+// Номи китобҳо, чунон ки дар барнома навишта мешавад (сервер номҳои дохилиро мефиристад).
+private val BOOK_NAMES = mapOf("Оҷуррумия" to "Ал-Оҷуррумия", "Қасасу Набийин" to "Қасас-ун-набийин", "Мадинаҳ" to "Мадина", "Дурусу Наҳвия" to "Ад-Дурус-ун-наҳвия", "Байна Ядайк" to "Байна ядайк", "Мабдаул Қироат" to "Мабдаъ-ул-қироат", "Қавоидул Эъроб" to "Қавоид-ул-эъроб", "Қатру Надо" to "Қатр-ун-надо", "Дурусул Балоға" to "Дурус-ул-балоға")
+private val bookRe = Regex("^(Саволу ҷавоб: )?(" + BOOK_NAMES.keys.joinToString("|") + ")(?=[ \\dАВ,]*$)")
+fun bookName(t: String): String = bookRe.replace(t) { it.groupValues[1] + BOOK_NAMES[it.groupValues[2]] }
+
 fun isoJson(o: Any?): Any? = when (o) {
-    is JSONObject -> { o.keys().asSequence().toList().forEach { k -> o.put(k, isoJson(o.get(k))) }; o }
+    is JSONObject -> { o.keys().asSequence().toList().forEach { k -> o.put(k, isoJson(o.get(k).let { v -> if ((k == "title" || k == "book") && v is String) bookName(v) else v })) }; o }
     is JSONArray -> { for (i in 0 until o.length()) o.put(i, isoJson(o.get(i))); o }
     is String -> isoArabic(o)
     else -> o
