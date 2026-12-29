@@ -156,6 +156,7 @@
   .note,.mat,.dq,.dexp,.info,.muted{unicode-bidi:plaintext}
   .langBtn{position:absolute;top:18px;inset-inline-end:62px;z-index:2;height:32px;padding:0 12px;border-radius:16px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font:600 14px "Noto Serif",NaskhAr,system-ui,sans-serif;cursor:pointer}
   .langBtn.solo{inset-inline-end:14px}
+  html[dir=rtl] #dcq:placeholder-shown{direction:rtl}
   html[dir=rtl] body{font-family:NaskhAr,"Noto Serif",system-ui,sans-serif}
   .refresh{position:absolute;top:14px;inset-inline-end:14px;z-index:2;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;cursor:pointer}
   .refresh.spin svg{animation:spin 1s linear infinite}
@@ -244,7 +245,7 @@
   .lcov{display:block;width:calc(100% - 32px);max-height:220px;object-fit:cover;margin:12px 16px 0;border-radius:18px}
   video.lv{width:100%;border-radius:14px;margin-top:10px;background:#000;max-height:60vh}
   .rvh{font-size:16px;margin:18px 0 4px;text-align:left;color:var(--ink)}
-  .rv{text-align:left;background:#fff;border:1px solid var(--line,#e2e8e5);border-radius:12px;padding:10px 12px;margin-top:8px}
+  .rv{text-align:start;background:#fff;border:1px solid var(--line,#e2e8e5);border-radius:12px;padding:10px 12px;margin-top:8px}
   .rvq{font-size:14px;color:var(--ink);margin-bottom:6px;unicode-bidi:plaintext;white-space:pre-line}
   .rvn,.rvy{font-size:14px;border-radius:8px;padding:6px 8px;margin-top:4px;unicode-bidi:plaintext}
   .rvn{background:#fbe9e5;color:#c2452d}.rvy{background:#e3f4ea;color:#1f8a5b}
@@ -502,7 +503,7 @@
   <div class="card">
     <h3>🔑 Рамзи барқарорсозӣ</h3>
     <div class="muted">Агар барномаро нест кунед ё телефонро иваз кунед, бо ин рамз пешрафти худро бармегардонед. Онро нависед ё скриншот гиред ва ба касе надиҳед.</div>
-    <div id="pCode" style="font-size:26px;font-weight:700;letter-spacing:2px;text-align:center;margin:14px 0 4px;color:var(--green)">—</div>
+    <div id="pCode" dir="ltr" style="font-size:26px;font-weight:700;letter-spacing:2px;text-align:center;margin:14px 0 4px;color:var(--green)">—</div>
     <button class="big sec" id="pCopy">Нусха бардоштан</button>
   </div>
   <div class="card"><h3>ℹ️ Версия</h3><div class="muted" id="pVer">—</div></div>
@@ -565,7 +566,7 @@ function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add(
 
 /* ---- language: Tajik (the app's own) or Dari. In Dari the server translates the lessons; the page's own labels
    are translated here from the same table (/api/i18n/fa). Switching reloads the page. ---- */
-const LANG = (() => { try { return JSON.parse(localStorage.getItem("za_lang")) === "fa" ? "fa" : "tj"; } catch { return "tj"; } })();
+const LANG = (() => { const q = window.ZaApp && new URLSearchParams(location.search).get("lang"); if (q) return q === "fa" ? "fa" : "tj"; try { return JSON.parse(localStorage.getItem("za_lang")) === "fa" ? "fa" : "tj"; } catch { return "tj"; } })();
 if (LANG === "fa") { document.documentElement.lang = "fa-AF"; document.documentElement.dir = "rtl"; }
 let FAMAP = null;
 const FA_READY = LANG !== "fa" ? Promise.resolve() : fetch("/api/i18n/fa").then((r) => r.json()).then((d) => {
@@ -1284,7 +1285,7 @@ function drawQ() {
     return;
   }
   const i = qz.i, q = qs[i];
-  box.innerHTML = `<div class="qhead"><span>${esc(L.title)} · Тест</span><span>${i + 1} / ${n}</span></div><div class="qprog"><i style="width:${i / n * 100}%"></i></div>
+  box.innerHTML = `<div class="qhead"><span>${esc(L.title)} · Тест</span><span dir="ltr">${i + 1} / ${n}</span></div><div class="qprog"><i style="width:${i / n * 100}%"></i></div>
     <h3 class="qq">${esc(q.text)}</h3><div class="opts">${q.options.map((a, k) => `<button class="opt ${isAr(a) ? "arx" : ""}" data-k="${k}">${esc(a)}</button>`).join("")}</div>
     <button class="qbtn" id="qGo" disabled>${i + 1 < n ? "Саволи навбатӣ" : "Супоридан"}</button>`;
   box.querySelectorAll(".opt").forEach((o) => (o.onclick = () => { box.querySelectorAll(".opt").forEach((x) => x.classList.remove("sel")); o.classList.add("sel"); qz.picked = +o.dataset.k; $("qGo").disabled = false; }));
@@ -1322,7 +1323,7 @@ async function loadProfile() {
     $("pAva").textContent = ava(ME.avatar); $("pName").textContent = ME.name; $("pUser").textContent = s.rank ? `${s.rank}-ум дар рейтинг` : "";
     $("pCode").textContent = RECOVERY || "—";
     $("pPts").textContent = s.points; $("pRank").textContent = s.rank ? `${s.rank}` : "—";
-    $("pDone").textContent = `${s.completed} / ${s.total_lessons}`; $("pPct").textContent = s.percent + "%"; $("pBar").style.width = s.percent + "%";
+    $("pDone").textContent = `\u2066${s.completed} / ${s.total_lessons}\u2069`; $("pPct").textContent = s.percent + "%"; $("pBar").style.width = s.percent + "%";
     $("pDays").textContent = s.active_days; $("pLast").textContent = ago(ME.last_active);
     $("pHist").innerHTML = d.history.length ? d.history.map((h) => `<div class="hist"><div><b>${esc(h.lesson)}</b><div class="muted">${esc(h.book)} · ${dt(h.created_at)}</div></div><div style="text-align:right;white-space:nowrap"><b style="color:${h.passed ? "#1f8a5b" : "#c2452d"}">${h.percent}%</b><div class="muted">${h.correct}/${h.total} ${h.passed ? "✓" : "✗"}</div></div></div>`).join("") : `<div class="muted">Ҳанӯз тест насупоридаед</div>`;
     $("eName").value = ME.name; editAva = ME.avatar; avatarGrid($("eAva"), editAva, (a) => (editAva = a));

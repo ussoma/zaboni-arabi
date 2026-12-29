@@ -205,12 +205,24 @@ object Repo {
 
     fun init(ctx: Context) {
         app = ctx.applicationContext
+        Fa.load(app); Fa.on = prefs.getString("lang", null) == "fa"
         token.value = prefs.getString("token", null)
         recovery.value = prefs.getString("recovery", null)
         runCatching { books.value = parseBooks(JSONObject(cacheFile().readText())) }
     }
 
-    private fun cacheFile() = File(app.filesDir, "books.json")
+    /** Tajik ↔ Dari: the lessons are asked again from the server in the new language; login, progress and downloaded files stay */
+    fun setLang(fa: Boolean) {
+        if (Fa.on == fa) return
+        prefs.edit().putString("lang", if (fa) "fa" else "tj").apply()
+        Fa.on = fa
+        pdfs.value = null
+        books.value = runCatching { parseBooks(JSONObject(cacheFile().readText())) }.getOrNull()
+        webVersion.update { it + 1 }
+        if (token.value != null) scope.launch { runCatching { loadBooks(); loadMe() }.onFailure { messages.tryEmit(it.message ?: "") } }
+    }
+
+    private fun cacheFile() = File(app.filesDir, if (Fa.on) "books_fa.json" else "books.json")
     private fun audioDir() = File(app.filesDir, "audio").apply { mkdirs() }
     fun audioFile(l: LessonItem) = File(audioDir(), l.fileName)
     fun isDownloaded(l: LessonItem) = audioFile(l).let { it.exists() && it.length() > 0 }
@@ -223,6 +235,7 @@ object Repo {
             connectTimeout = 15000; readTimeout = 20000
             setRequestProperty("content-type", "application/json")
             token.value?.let { setRequestProperty("authorization", "Bearer $it") }
+            if (Fa.on) setRequestProperty("x-lang", "fa")
             if (body != null) { doOutput = true; outputStream.use { it.write(body.toString().toByteArray()) } }
         }
         val code = conn.responseCode
@@ -250,7 +263,7 @@ object Repo {
     private fun clearLogin() {
         prefs.edit().remove("token").apply()
         token.value = null; me.value = null; books.value = null
-        cacheFile().delete()
+        File(app.filesDir, "books.json").delete(); File(app.filesDir, "books_fa.json").delete()
     }
     /** Stable id of this phone for this app (survives reinstall, because the app is always signed with the same key). */
     @android.annotation.SuppressLint("HardwareIds")
@@ -277,7 +290,9 @@ object Repo {
     // ---------- data ----------
     suspend fun loadBooks(): Books {
         flushQueue()
+        val fa = Fa.on
         val o = call("GET", "/api/books")
+        if (fa != Fa.on) return loadBooks() // the language was changed while the answer was on its way
         val b = parseBooks(o)
         withContext(Dispatchers.IO) { cacheFile().writeText(o.toString()); cleanupOldFiles(b) }
         books.value = b
