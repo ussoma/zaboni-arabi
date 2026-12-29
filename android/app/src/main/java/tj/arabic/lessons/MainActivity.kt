@@ -861,6 +861,8 @@ fun LessonScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (Int) -> Uni
                     Text(if (d.materialRead) "Хонда шуд ✓" else "Маводро бодиққат хонед", color = Muted, fontSize = 13.sp)
                     SelectionContainer {
                         Text(remember(d.material) { materialText(d.material) }, fontSize = TjSize, lineHeight = 31.sp, color = Ink,
+                            // every line goes in the direction of its own language, as on the site
+                            style = LocalTextStyle.current.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
                             modifier = Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFFCF5))
                                 .border(1.dp, Line, RoundedCornerShape(14.dp)).padding(14.dp))
                     }
