@@ -548,6 +548,20 @@ fun HomeScreen(ui: PlayerUi, onBook: (Int) -> Unit, onOpen: (LessonItem) -> Unit
     }
 }
 
+/** The lesson text with the speakers of the conversations in different colours (as on the site). */
+private val SPEAKERS = listOf(Color(0xFF1B5E9B), Color(0xFFA23E12), Color(0xFF6A3AA0), Color(0xFF0B7A75), Color(0xFF9B1B5A), Color(0xFF7A5C00))
+private fun materialText(m: String) = androidx.compose.ui.text.buildAnnotatedString {
+    dialogLines(m).forEachIndexed { i, line ->
+        if (i > 0) append("\n")
+        line.forEach { p ->
+            val from = length
+            append(p.t)
+            if (p.c >= 0) addStyle(androidx.compose.ui.text.SpanStyle(color = SPEAKERS[p.c]), from, from + p.t.length)
+            if (p.n > 0) addStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold), from, from + p.n)
+        }
+    }
+}
+
 /** Tajik ↔ Dari, as on the site: the button names the other language. */
 @Composable
 fun LangChip(modifier: Modifier = Modifier) {
@@ -846,7 +860,7 @@ fun LessonScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (Int) -> Uni
                 else -> {
                     Text(if (d.materialRead) "Хонда шуд ✓" else "Маводро бодиққат хонед", color = Muted, fontSize = 13.sp)
                     SelectionContainer {
-                        Text(d.material, fontSize = TjSize, lineHeight = 31.sp, color = Ink,
+                        Text(remember(d.material) { materialText(d.material) }, fontSize = TjSize, lineHeight = 31.sp, color = Ink,
                             modifier = Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFFCF5))
                                 .border(1.dp, Line, RoundedCornerShape(14.dp)).padding(14.dp))
                     }
