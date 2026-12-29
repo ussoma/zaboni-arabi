@@ -565,7 +565,7 @@ function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add(
 
 /* ---- language: Tajik (the app's own) or Dari. In Dari the server translates the lessons; the page's own labels
    are translated here from the same table (/api/i18n/fa). Switching reloads the page. ---- */
-const LANG = (() => { try { return JSON.parse(localStorage.getItem("za_lang")) === "fa" ? "fa" : "tj"; } catch { return "tj"; } })();
+const LANG = (() => { const q = window.ZaApp && new URLSearchParams(location.search).get("lang"); if (q) return q === "fa" ? "fa" : "tj"; try { return JSON.parse(localStorage.getItem("za_lang")) === "fa" ? "fa" : "tj"; } catch { return "tj"; } })();
 if (LANG === "fa") { document.documentElement.lang = "fa-AF"; document.documentElement.dir = "rtl"; }
 let FAMAP = null;
 const FA_READY = LANG !== "fa" ? Promise.resolve() : fetch("/api/i18n/fa").then((r) => r.json()).then((d) => {

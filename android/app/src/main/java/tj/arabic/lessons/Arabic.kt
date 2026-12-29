@@ -47,6 +47,7 @@ private val ltrChar = Regex("[A-Za-z\\u0400-\\u04FF0-9]")
  */
 fun isoArabic(s0: String): String {
     val s = s0.replace("\u2068", "").replace("\u2069", "")
+    if (Fa.on) return s // the whole Dari page runs right-to-left: nothing to isolate
     if (!ltrChar.containsMatchIn(s) || !arRun.containsMatchIn(s)) return s
     // line by line: a line that is only Arabic needs no isolates
     return s.split("\n").joinToString("\n") { l -> if (!ltrChar.containsMatchIn(l)) l else arRun.replace(l) { "\u2068" + it.value + "\u2069" } }

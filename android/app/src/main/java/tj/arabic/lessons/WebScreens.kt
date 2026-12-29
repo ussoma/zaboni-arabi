@@ -38,7 +38,7 @@ class WebPages(private val ctx: Context) {
     val failed = mutableStateMapOf<String, Boolean>()
     var onBack: () -> Unit = {}
 
-    private fun pageUrl(page: String) = "${BuildConfig.SERVER_URL}/app/?app=$page"
+    private fun pageUrl(page: String) = "${BuildConfig.SERVER_URL}/app/?app=$page&lang=${if (Fa.on) "fa" else "tj"}"
 
     private inner class Bridge {
         @JavascriptInterface fun token(): String = Repo.token.value ?: ""
@@ -96,20 +96,21 @@ class WebPages(private val ctx: Context) {
             val u = request.url
             if (request.method != "GET" || u.host != Uri.parse(BuildConfig.SERVER_URL).host) return null
             val path = u.path ?: return null
-            if (!path.startsWith("/app/") && path != "/api/dict") return null
-            return runCatching { kept(path) }.getOrNull()
+            if (!path.startsWith("/app/") && path != "/api/dict" && path != "/api/i18n/fa") return null
+            return runCatching { kept(path, Fa.on) }.getOrNull()
         }
     }
 
     /** the file from the phone, after asking the server whether there is a newer one */
-    private fun kept(path: String): WebResourceResponse? {
-        val name = if (path == "/app/") "index.html" else path.trim('/').replace(Regex("[^A-Za-z0-9._-]"), "_")
+    private fun kept(path: String, fa: Boolean): WebResourceResponse? {
+        val name = if (path == "/app/") "index.html" else (if (fa && path == "/api/dict") "fa_" else "") + path.trim('/').replace(Regex("[^A-Za-z0-9._-]"), "_")
         val file = File(dir, name)
         val tag = File(dir, "$name.tag")
         synchronized(LOCKS.getOrPut(name) { Any() }) {
             try {
                 val c = (URL(BuildConfig.SERVER_URL + path).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 10000; readTimeout = 30000; useCaches = false
+                    if (fa) setRequestProperty("x-lang", "fa")
                     if (file.exists() && tag.exists()) setRequestProperty("If-None-Match", tag.readText())
                 }
                 val code = c.responseCode

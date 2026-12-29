@@ -155,7 +155,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = Green, onPrimary = Color.White, background = Bg, surface = CardC, onSurface = Ink, secondary = Gold), typography = AppTypography) {
-                Root(ui)
+                // Dari is written from right to left
+                CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides if (Fa.on) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr) { Root(ui) }
             }
         }
     }
@@ -197,7 +198,7 @@ sealed interface Screen {
 fun Root(ui: PlayerUi) {
     val token by Repo.token.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { Repo.messages.collect { snack.showSnackbar(it) } }
+    LaunchedEffect(Unit) { Repo.messages.collect { snack.showSnackbar(Fa.tr(it)) } }
     Box(Modifier.fillMaxSize().background(Bg)) {
         if (token == null) {
             // same phone → same account: try to sign back in automatically before asking for a name
@@ -286,7 +287,7 @@ fun AuthScreen() {
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()) {
-        GreenHeader { BannerTitle("Забони Арабӣ", "Ба номи Аллоҳи бахшандаи меҳрубон.", "Ин барнома махсус барои омӯзиши забони арабӣ бо тарзи содда ва бисёр осон пешбинӣ шудааст ва ба ҳеҷ гурӯҳ ё ҳизбе алоқамандӣ надорад.\nБа саволҳое, ки ба забони арабӣ вобастагӣ надоранд, қатъан посух дода намешавад.\nОмӯзиш, фаҳмиш ва такмили дониши забони арабӣ.") }
+        GreenHeader { LangChip(Modifier.align(Alignment.End)); BannerTitle("Забони Арабӣ", "Ба номи Аллоҳи бахшандаи меҳрубон.", "Ин барнома махсус барои омӯзиши забони арабӣ бо тарзи содда ва бисёр осон пешбинӣ шудааст ва ба ҳеҷ гурӯҳ ё ҳизбе алоқамандӣ надорад.\nБа саволҳое, ки ба забони арабӣ вобастагӣ надоранд, қатъан посух дода намешавад.\nОмӯзиш, фаҳмиш ва такмили дониши забони арабӣ.") }
         Card(Modifier.padding(top = 10.dp)) {
             if (!restore) {
                 Text("Хуш омадед! 👋", fontWeight = FontWeight.Bold, fontSize = 17.sp)
@@ -428,7 +429,7 @@ fun SearchField(query: String, placeholder: String = "Ҷустуҷӯи дарс�
 }
 
 // Китобҳое, ки чанд қисм доранд (масалан «Байна Ядайк 1А», «Байна Ядайк 1В»), дар саҳифаи асосӣ як корт мешаванд
-val SERIES = listOf("Байна ядайк", "Ад-Дурус-ун-наҳвия", "Мадина", "Мабдаъ-ул-қироат")
+val SERIES = listOf("Байна ядайк", "Ад-Дурус-ун-наҳвия", "Мадина", "Мабдаъ-ул-қироат", "بین یدیک", "دروس نحویه", "مدینه", "مبدأ القراءة")
 fun seriesOf(title: String): String? = SERIES.firstOrNull { title.startsWith(it) }
 fun partName(title: String, series: String): String = "Китоби " + title.removePrefix(series).trim()
 
@@ -523,7 +524,7 @@ fun HomeScreen(ui: PlayerUi, onBook: (Int) -> Unit, onOpen: (LessonItem) -> Unit
     var query by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
         GreenHeader {
-            RefreshButton(Modifier.align(Alignment.End))
+            Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { LangChip(); RefreshButton() }
             BannerTitle(b.appTitle, "Ба номи Аллоҳи бахшандаи меҳрубон.", "Ин барнома махсус барои омӯзиши забони арабӣ бо тарзи содда ва бисёр осон пешбинӣ шудааст ва ба ҳеҷ гурӯҳ ё ҳизбе алоқамандӣ надорад.\nБа саволҳое, ки ба забони арабӣ вобастагӣ надоранд, қатъан посух дода намешавад.\nОмӯзиш, фаҳмиш ва такмили дониши забони арабӣ.")
         }
         UpdateCard()
@@ -543,6 +544,14 @@ fun HomeScreen(ui: PlayerUi, onBook: (Int) -> Unit, onOpen: (LessonItem) -> Unit
             }
         }
     }
+}
+
+/** Tajik ↔ Dari, as on the site: the button names the other language. */
+@Composable
+fun LangChip(modifier: Modifier = Modifier) {
+    androidx.compose.material3.Text(if (Fa.on) "Тоҷикӣ" else "دری", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+        modifier = modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .12f)).border(1.dp, Color.White.copy(alpha = .35f), RoundedCornerShape(50))
+            .clickable { Repo.setLang(!Fa.on) }.padding(horizontal = 14.dp, vertical = 7.dp))
 }
 
 /** Refresh: loads the newest lessons, books and tests from the server and checks for a new app version. */
