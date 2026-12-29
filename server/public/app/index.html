@@ -615,7 +615,8 @@ document.addEventListener("DOMContentLoaded", async () => {
    right-to-left order and never mix with the surrounding words, numbers or brackets. Letters are never reordered by code. */
 const AR_RUN = /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿](?:[^\n\rA-Za-zЀ-ӿ0-9⁨⁩()\[\]«»·—–|/+]*[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿])?/g; // an Arabic phrase: Arabic letters with the spaces, signs and arrows between them
 const LTR_CH = /[A-Za-z\u0400-\u04FF0-9]/;
-const isoAr = (t) => { if (typeof t !== "string") return t; t = t.replace(/[\u2068\u2069]/g, ""); return LTR_CH.test(t) ? t.split("\n").map((l) => LTR_CH.test(l) ? l.replace(AR_RUN, (m) => "\u2068" + m + "\u2069") : l).join("\n") : t; }; // line by line: a line that is only Arabic needs no isolates
+const LTR_L = LANG === "fa" ? /[A-Za-z\u0400-\u04FF]/ : LTR_CH; // in Dari a line with only digits («واحد 6 · درس 1») needs no isolation: the whole line is right-to-left
+const isoAr = (t) => { if (typeof t !== "string") return t; t = t.replace(/[\u2068\u2069]/g, ""); return LTR_L.test(t) ? t.split("\n").map((l) => LTR_L.test(l) ? l.replace(AR_RUN, (m) => "\u2068" + m + "\u2069") : l).join("\n") : t; }; // line by line: a line that is only Arabic needs no isolates
 /* safety net: any text that appears on the page (also hard-coded labels) gets the same isolation */
 function isoNode(root) {
   faNode(root);
