@@ -39,6 +39,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -82,7 +83,8 @@ fun fmt(ms: Long): String {
 fun mb(b: Long) = "%.1f МБ".format(b / 1048576.0)
 fun isArabic(s: String) = s.any { it in '؀'..'ۿ' }
 /** Arabic text without Cyrillic/Latin letters */
-fun isPureArabic(s: String) = isArabic(s) && s.none { it in 'A'..'z' || it in 'Ѐ'..'ӿ' }
+/** In Dari the meanings are written with the same letters, so there only a text with vowel signs counts as Arabic. */
+fun isPureArabic(s: String) = isArabic(s) && (!Fa.on || s.count { it in '\u064B'..'\u0652' } > 1) && s.none { it in 'A'..'z' || it in 'Ѐ'..'ӿ' }
 fun ago(t: Long): String {
     if (t <= 0) return "—"
     val d = System.currentTimeMillis() / 1000 - t
@@ -487,10 +489,10 @@ fun SeriesScreen(name: String, onBack: () -> Unit, onBook: (Int) -> Unit) {
                     row.forEach { p ->
                         Column(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(CardC).clickable { onBook(p.id) }.padding(6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Icon(Icons.Outlined.MenuBook, null, tint = Green, modifier = Modifier.size(22.dp))
-                            Spacer(Modifier.height(4.dp))
-                            Text(p.title.removePrefix(name).trim(), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                            Text(if (p.lessons.isEmpty()) "Ба зудӣ" else "${p.lessons.size} дарс", color = Muted, fontSize = 11.sp, maxLines = 1)
+                            Icon(Icons.Outlined.MenuBook, null, tint = Green, modifier = Modifier.size(if (Fa.on) 18.dp else 22.dp))
+                            Spacer(Modifier.height(if (Fa.on) 0.dp else 4.dp))
+                            Text(p.title.removePrefix(name).trim(), color = Ink, fontSize = if (Fa.on) 17.sp else 20.sp, lineHeight = if (Fa.on) 26.sp else TextUnit.Unspecified, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(if (p.lessons.isEmpty()) "Ба зудӣ" else "${p.lessons.size} дарс", color = Muted, fontSize = 11.sp, lineHeight = if (Fa.on) 18.sp else TextUnit.Unspecified, maxLines = 1)
                         }
                     }
                     repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -979,7 +981,7 @@ fun QuizScreen(lesson: LessonDetail, onClose: () -> Unit, onNext: (Int) -> Unit)
                     Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(14.dp)).background(if (sel) CardC else Color.White)
                         .border(1.5.dp, if (sel) Green else Line, RoundedCornerShape(14.dp)).clickable { picked = k }
                         .padding(horizontal = 16.dp, vertical = if (isArabic(opt)) 8.dp else 15.dp),
-                    contentAlignment = if (isArabic(opt)) Alignment.Center else Alignment.CenterStart,
+                    contentAlignment = if (if (Fa.on) isPureArabic(opt) else isArabic(opt)) Alignment.Center else Alignment.CenterStart,
                 ) { Text(opt, fontSize = if (isPureArabic(opt)) 28.sp else TjSize, lineHeight = if (isPureArabic(opt)) 44.sp else TjLine, color = Ink, style = if (isPureArabic(opt)) ArRtl else TjText) }
             }
             Spacer(Modifier.height(16.dp))

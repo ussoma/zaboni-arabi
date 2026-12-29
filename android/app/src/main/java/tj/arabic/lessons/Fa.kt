@@ -36,8 +36,10 @@ object Fa {
             patterns = (0 until p.length()).mapNotNull { i -> val a = p.getJSONArray(i); runCatching { Regex(a.getString(0)) to a.getString(1) }.getOrNull() }
         }
     }
+    /** a text without letters of a right-to-left script («1 / 5», «12-K7P9QX») is read from left to right in Dari too */
     fun tr(s: String): String {
-        if (!on || !cyr.containsMatchIn(s)) return s
+        if (!on) return s
+        if (!cyr.containsMatchIn(s)) return if (s.length < 40 && s.any { it.isLetterOrDigit() } && !isArabic(s)) "\u2066$s\u2069" else s
         memo[s]?.let { return it }
         val r = exact[s] ?: s.split("\n").joinToString("\n") { line(it, 0) }
         if (memo.size > 2000) memo.clear()
