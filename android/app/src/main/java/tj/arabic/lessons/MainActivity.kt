@@ -852,11 +852,12 @@ fun LessonScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (Int) -> Uni
                         Column(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFFCF5))
                             .border(1.dp, Line, RoundedCornerShape(14.dp)).padding(14.dp)) {
                             if (info.isNotEmpty()) {
-                                Text(info, fontSize = 15.sp, lineHeight = 25.sp, color = Muted, style = dir,
+                                Text(info, fontSize = 15.sp, lineHeight = 25.sp, color = Color(0xFF555555), style = dir,
                                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFFEEF5F1)).padding(horizontal = 12.dp, vertical = 10.dp))
                                 Spacer(Modifier.height(18.dp))
                             }
-                            Text(body, fontSize = TjSize, lineHeight = 31.sp, color = Ink, style = dir, modifier = Modifier.fillMaxWidth())
+                            Text(body, fontSize = TjSize, lineHeight = 31.sp, color = if (info.isEmpty()) Ink else Color(0xFF111111), // «Байна ядайк»: black, only the names are coloured
+                                style = dir, modifier = Modifier.fillMaxWidth())
                         }
                     }
                     if (!d.materialRead) {

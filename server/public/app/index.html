@@ -252,7 +252,8 @@
   .rvn .arx,.rvy .arx{font-size:20px}
   .rve{font-size:13px;color:var(--muted,#5d6b66);margin-top:6px}
   .expl{font-size:14px;text-align:left;background:var(--card);border-radius:12px;padding:10px 12px;margin-top:8px;color:var(--ink)}
-  .mati{white-space:pre-wrap;unicode-bidi:plaintext;font-size:15px;line-height:1.6;color:var(--muted,#5d6b66);background:#EEF5F1;border-radius:10px;padding:10px 12px;margin-bottom:18px}
+  .mati{white-space:pre-wrap;unicode-bidi:plaintext;font-size:15px;line-height:1.6;color:#555;background:#EEF5F1;border-radius:10px;padding:10px 12px;margin-bottom:18px}
+  .matb{color:#111;unicode-bidi:plaintext}
   .dl0{color:#1B5E9B}.dl1{color:#B23A0E}.dl2{color:#6A3AA0}.dl3{color:#0B7A55}.dl4{color:#B0185E}.dl5{color:#7A5C00}.dl6{color:#00707F}.dl7{color:#6D4C41}
   .mat{white-space:pre-wrap;font-size:17px;line-height:1.7;margin-top:12px;padding:14px;background:#fff;border-radius:14px;unicode-bidi:plaintext}
   .dclet{display:flex;flex-wrap:wrap;direction:rtl;gap:6px;justify-content:center;margin:10px 16px}
@@ -684,7 +685,7 @@ function drawInstall() {
 drawInstall();
 
 /* ---------- танҳо «Байна Ядайк»: маълумот дар чорчӯбаи алоҳида, баъд ҳивор; танҳо номи гӯяндаҳо ранга ---------- */
-const MAT_BOOK = /Байна Ядайк|بین یدیک/, MAT_HEAD = /^[\d۰-۹]+\. (?:(ҲИВОР:|МУКОЛАМАИ (?:ЯКУМ|ДУЮМ|СЕЮМ)|گفتگو:|گفتگوی (?:اول|دوم|سوم))|МАТН:|متن:)/,
+const MAT_BOOK = /Байна [Яя]дайк|بین یدیک/, MAT_HEAD = /^[\d۰-۹]+\. (?:(ҲИВОР:|МУКОЛАМАИ (?:ЯКУМ|ДУЮМ|СЕЮМ)|گفتگو:|گفتگوی (?:اول|دوم|سوم))|МАТН:|متن:)/,
   MAT_SRC = /^\(.*[\d۰-۹].*\)$/, MAT_WHO = /^(?!Таваҷҷ|Эзоҳ|توجه|توضیح)([^:«»؟?!.,،\[\]]{1,60}):(?!\d)/;
 function matHtml(text, book) {
   if (!MAT_BOOK.test(book || "")) return esc(text);
@@ -703,7 +704,7 @@ function matHtml(text, book) {
       if (c >= 0) out[i] = `<b class="dl${c}">${esc(w[0])}</b>${esc(t[i].slice(w[0].length))}`;
     }
   }
-  return box < 0 ? out.join("\n") : `<div class="mati">${out.slice(0, box + 1).join("\n")}</div>${out.slice(box + 1).join("\n").replace(/^\n+/, "")}`;
+  return box < 0 ? out.join("\n") : `<div class="mati">${out.slice(0, box + 1).join("\n")}</div><div class="matb">${out.slice(box + 1).join("\n").replace(/^\n+/, "")}</div>`;
 }
 
 /* ---------- views ---------- */

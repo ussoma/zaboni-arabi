@@ -8,7 +8,7 @@ import androidx.compose.ui.text.font.FontWeight
 
 // Only for the books «Байна Ядайк»: the information at the top is shown apart from the conversation,
 // and only the names of the speakers are coloured. The same algorithm as matHtml() of the site (server/public/app/index.html).
-private val MAT_BOOK = Regex("Байна Ядайк|بین یدیک")
+private val MAT_BOOK = Regex("Байна [Яя]дайк|بین یدیک")
 private val MAT_HEAD = Regex("^[\\d۰-۹]+\\. (?:(ҲИВОР:|МУКОЛАМАИ (?:ЯКУМ|ДУЮМ|СЕЮМ)|گفتگو:|گفتگوی (?:اول|دوم|سوم))|МАТН:|متن:)")
 private val MAT_SRC = Regex("^\\(.*[\\d۰-۹].*\\)$")
 private val MAT_WHO = Regex("^(?!Таваҷҷ|Эзоҳ|توجه|توضیح)([^:«»؟?!.,،\\[\\]]{1,60}):(?!\\d)")
