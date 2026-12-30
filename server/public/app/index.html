@@ -252,7 +252,6 @@
   .rvn .arx,.rvy .arx{font-size:20px}
   .rve{font-size:13px;color:var(--muted,#5d6b66);margin-top:6px}
   .expl{font-size:14px;text-align:left;background:var(--card);border-radius:12px;padding:10px 12px;margin-top:8px;color:var(--ink)}
-  .dl0{color:#1B5E9B}.dl1{color:#A23E12}.dl2{color:#6A3AA0}.dl3{color:#0B7A75}.dl4{color:#9B1B5A}.dl5{color:#7A5C00}
   .mat{white-space:pre-wrap;font-size:17px;line-height:1.7;margin-top:12px;padding:14px;background:#fff;border-radius:14px;unicode-bidi:plaintext}
   .dclet{display:flex;flex-wrap:wrap;direction:rtl;gap:6px;justify-content:center;margin:10px 16px}
   .dclet button{font-family:NaskhAr,Amiri,serif;font-size:19px;line-height:1.5;min-width:38px;padding:1px 6px;border-radius:10px;border:1.5px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
@@ -681,47 +680,6 @@ function drawInstall() {
   });
 }
 drawInstall();
-
-/* ---------- ҳивор: ҳар гӯянда бо ранги худ (ном ва ҷумлаҳо, арабӣ ва тарҷума) ---------- */
-const DLG_H = /^[\d۰-۹]+\. (МУКОЛАМА|ҲИВОР|گفتگو|حوار)/, DLG_S = /^([^:«»؟?!()]{1,32}?) ?: ?(?=\S)/, DLG_NOTE = /^(این همان|Таваҷҷ|Хулоса|Эзоҳ|توجه|خلاصه|توضیح)/, DLG_N = 6,
-  DLG_IN = /^[\d۰-۹]+\. .*(ҲИВОР|МАТНҲО|گفتگو|متن‌ها)/, DLG_T = /(^|[.؟?!…] ?|— )([^\s:.؟?!…«»()—،,]{2,14}(?: [^\s:.؟?!…«»()—،,]{2,14})?) ?: /g, DLG_NOT = /^(قال|هم$|هي$|وهي$)|гуфт|(^| )گفت/;
-function dialogLines(text) {
-  const out = String(text).split("\n").map((t) => ({ t, c: -1, n: 0 })), bare = (s) => s.replace(/[\u064B-\u0652\u0670\u0640\u2066-\u2069\s]/g, "");
-  const isArLine = (s) => !/[\u0400-\u04FF]/.test(s) && (s.match(/[\u064B-\u0652]/g) || []).length > 1; // vowel signs: Arabic, not Dari
-  const start = (t) => { const s = t.replace(/[\u2066-\u2069]/g, ""), m = DLG_NOTE.test(s) ? null : DLG_S.exec(t); return m && { n: m[0].length, who: bare(m[1]), ar: isArLine(t.slice(m[0].length)) }; };
-  for (let i = 0; i < out.length; i++) {
-    const head = out[i].t.replace(/[\u2066-\u2069]/g, "");
-    if (!DLG_H.test(head)) {
-      if (!DLG_IN.test(head)) continue;
-      const col = new Map(); let count = 0; // remarks written one after another in a line, sometimes with the translation after «—»
-      for (let k = i + 1; k < out.length && out[k].t.trim() && !/^[\u2066-\u2069]*[\d۰-۹]+\. /.test(out[k].t); k++) {
-        const t = out[k].t, x = []; let m, j = 0; DLG_T.lastIndex = 0;
-        while ((m = DLG_T.exec(t))) if (!DLG_NOT.test(bare(m[2]))) x.push({ at: m.index + m[1].length, n: m[0].length - m[1].length, who: bare(m[2]), tr: m[1] === "— " || (x.length > 0 && x[x.length - 1].tr) });
-        const src = x.filter((y) => !y.tr), dst = x.filter((y) => y.tr);
-        if (!src.length || (src.length < 2 && !dst.length) || (dst.length && dst.length !== src.length)) continue;
-        src.forEach((y) => { if (!col.has(y.who)) col.set(y.who, count++ % DLG_N); y.c = col.get(y.who); }); dst.forEach((y, z) => { y.c = src[z].c; });
-        const p = []; x.forEach((y, z) => { if (y.at > j) p.push([t.slice(j, y.at), 0, -1]); j = z + 1 < x.length ? x[z + 1].at : t.length; if (z + 1 < x.length && x[z + 1].tr && !y.tr) j -= 2; p.push([t.slice(y.at, j), y.n, y.c]); });
-        out[k].p = p;
-      }
-      continue;
-    }
-    const col = new Map(); let cur = -1, tr = false, count = 0, k = i + 1;
-    for (; k < out.length && out[k].t.trim() && !/^[\u2066-\u2069]*[\d۰-۹]+\. /.test(out[k].t); k++) {
-      const L = out[k], s = start(L.t);
-      if (s && (s.ar || (tr && !/[\u0400-\u04FF]/.test(L.t)))) { // a new remark: the colour goes by the person; the translated name helps when the Arabic one is spelled differently
-        let j = k + 1; while (j < out.length && out[j].t.trim() && !start(out[j].t) && isArLine(out[j].t)) j++;
-        const x = j < out.length && start(out[j].t), who = x && !x.ar ? x.who : "";
-        cur = col.has(s.who) ? col.get(s.who) : col.has(who) ? col.get(who) : count++ % DLG_N;
-        col.set(s.who, cur); if (who) col.set(who, cur); tr = false; L.n = s.n; L.c = cur;
-      } else if (s && cur >= 0) { L.n = s.n; L.c = cur; tr = true; }
-      else if (cur >= 0 && !L.t.includes("«") && (tr || (!/[\u0400-\u04FF]/.test(L.t) && /[\u064B-\u0652]/.test(L.t)))) L.c = cur;
-      else if (cur >= 0) cur = -1;
-    }
-    i = k - 1;
-  }
-  return out.map((l) => l.p || [[l.t, l.n, l.c]]); // a line → its parts [text, length of the name, colour or -1]
-}
-const matHtml = (t) => dialogLines(t).map((p) => p.map(([x, n, c]) => c < 0 ? esc(x) : `<span class="dl${c}">${n ? `<b>${esc(x.slice(0, n))}</b>` : ""}${esc(x.slice(n))}</span>`).join("")).join("\n");
 
 /* ---------- views ---------- */
 const VIEWS = ["vAuth", "vHome", "vBooks", "vBook", "vLesson", "vTests", "vVerb", "vDict", "vRating", "vProfile"];
@@ -1201,7 +1159,7 @@ function renderSteps23(L, p, s) {
   $("st2").classList.toggle("ok", !!p.material_read);
   $("st2").classList.remove("off");
   if (!L.has_material) { $("st2info").textContent = "Ин дарс маводи иловагӣ надорад"; $("st2mat").classList.add("hide"); $("st2go").classList.add("hide"); }
-  else { $("st2info").textContent = p.material_read ? "Хонда шуд ✓" : "Маводро бодиққат хонед"; $("st2mat").innerHTML = matHtml(L.material); $("st2mat").classList.remove("hide"); $("st2go").classList.toggle("hide", p.material_read); }
+  else { $("st2info").textContent = p.material_read ? "Хонда шуд ✓" : "Маводро бодиққат хонед"; $("st2mat").textContent = L.material; $("st2mat").classList.remove("hide"); $("st2go").classList.toggle("hide", p.material_read); }
   // test
   const testReady = true; // listening and reading are optional
   $("st3").classList.toggle("ok", p.passed);
