@@ -683,23 +683,27 @@ function drawInstall() {
 }
 drawInstall();
 
-/* ---------- матни китоб: маълумот дар чорчӯбаи алоҳида, баъд ҳивор; танҳо номи гӯяндаҳо ранга ---------- */
-const MAT_SRC = /^[\u2066-\u2069]*\((Матни китоб|متن کتاب)[^\n]*$/m, MAT_DLG = /^[\u2066-\u2069]*[\d۰-۹]+\. (ҲИВОР|گفتگو)/m, MAT_WHO = /^([^:«»؟?!.()\[\]]{1,60}):(?=\s)/;
-function matHtml(text) {
-  const t = String(text), m = MAT_SRC.exec(t);
-  if (!m) return esc(t);
-  const at = m.index + m[0].length, info = t.slice(0, at), body = t.slice(at).replace(/^\n+/, ""), end = body.indexOf("\n\n");
-  let out = esc(body);
-  if (MAT_DLG.test(info)) {
-    const col = new Map(), key = (s) => s.replace(/[\u064B-\u0652\u0670\u2066-\u2069\s]/g, "");
-    let c = -1; // the Arabic remark chooses the colour, its translation on the next line takes the same one
-    out = (end < 0 ? body : body.slice(0, end)).split("\n").map((l, i) => {
-      const w = MAT_WHO.exec(l);
-      if (i % 2 === 0) { c = -1; if (w) { const k = key(w[1]); if (!col.has(k)) col.set(k, col.size % 8); c = col.get(k); } }
-      return w && c >= 0 ? `<b class="dl${c}">${esc(w[0])}</b>${esc(l.slice(w[0].length))}` : esc(l);
-    }).join("\n") + (end < 0 ? "" : esc(body.slice(end)));
+/* ---------- танҳо «Байна Ядайк»: маълумот дар чорчӯбаи алоҳида, баъд ҳивор; танҳо номи гӯяндаҳо ранга ---------- */
+const MAT_BOOK = /Байна Ядайк|بین یدیک/, MAT_HEAD = /^[\d۰-۹]+\. (?:(ҲИВОР:|МУКОЛАМАИ (?:ЯКУМ|ДУЮМ|СЕЮМ)|گفتگو:|گفتگوی (?:اول|دوم|سوم))|МАТН:|متن:)/,
+  MAT_SRC = /^\(.*[\d۰-۹].*\)$/, MAT_WHO = /^(?!Таваҷҷ|Эзоҳ|توجه|توضیح)([^:«»؟?!.,،\[\]]{1,60}):(?!\d)/;
+function matHtml(text, book) {
+  if (!MAT_BOOK.test(book || "")) return esc(text);
+  const t = String(text).split("\n"), out = t.map(esc), iso = (s) => (s || "").replace(/[\u2066-\u2069]/g, ""), key = (s) => iso(s).replace(/[\u064B-\u0652\u0670\u0640\s]/g, "");
+  let box = -1;
+  for (let i = 0; i < t.length; i++) {
+    const h = MAT_HEAD.exec(iso(t[i])); if (!h) continue;
+    if (MAT_SRC.test(iso(t[i + 1]))) i++;
+    if (box < 0) box = i;
+    if (!h[1]) continue;
+    const col = new Map(); let c = -1; // the Arabic remark chooses the colour, its translation takes the same one
+    for (i++; i < t.length && t[i].trim(); i++) {
+      const w = MAT_WHO.exec(t[i]); if (!w) continue; const k = key(w[1]);
+      if (!/[\u0400-\u04FF]/.test(t[i]) && (t[i].match(/[\u064B-\u0652]/g) || []).length > 1) if (!col.has(k)) col.set(k, col.size % 8);
+      if (col.has(k)) c = col.get(k);
+      if (c >= 0) out[i] = `<b class="dl${c}">${esc(w[0])}</b>${esc(t[i].slice(w[0].length))}`;
+    }
   }
-  return `<div class="mati">${esc(info)}</div>${out}`;
+  return box < 0 ? out.join("\n") : `<div class="mati">${out.slice(0, box + 1).join("\n")}</div>${out.slice(box + 1).join("\n").replace(/^\n+/, "")}`;
 }
 
 /* ---------- views ---------- */
@@ -1180,7 +1184,7 @@ function renderSteps23(L, p, s) {
   $("st2").classList.toggle("ok", !!p.material_read);
   $("st2").classList.remove("off");
   if (!L.has_material) { $("st2info").textContent = "Ин дарс маводи иловагӣ надорад"; $("st2mat").classList.add("hide"); $("st2go").classList.add("hide"); }
-  else { $("st2info").textContent = p.material_read ? "Хонда шуд ✓" : "Маводро бодиққат хонед"; $("st2mat").innerHTML = matHtml(L.material); $("st2mat").classList.remove("hide"); $("st2go").classList.toggle("hide", p.material_read); }
+  else { $("st2info").textContent = p.material_read ? "Хонда шуд ✓" : "Маводро бодиққат хонед"; $("st2mat").innerHTML = matHtml(L.material, L.book); $("st2mat").classList.remove("hide"); $("st2go").classList.toggle("hide", p.material_read); }
   // test
   const testReady = true; // listening and reading are optional
   $("st3").classList.toggle("ok", p.passed);

@@ -848,7 +848,7 @@ fun LessonScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (Int) -> Uni
                     SelectionContainer {
                         // every line goes in the direction of its own language, as on the site
                         val dir = LocalTextStyle.current.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content)
-                        val (info, body) = remember(d.material) { materialParts(d.material) }
+                        val (info, body) = remember(d.material) { materialParts(d.material, d.book) }
                         Column(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFFCF5))
                             .border(1.dp, Line, RoundedCornerShape(14.dp)).padding(14.dp)) {
                             if (info.isNotEmpty()) {
