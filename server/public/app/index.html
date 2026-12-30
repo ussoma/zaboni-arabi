@@ -252,6 +252,8 @@
   .rvn .arx,.rvy .arx{font-size:20px}
   .rve{font-size:13px;color:var(--muted,#5d6b66);margin-top:6px}
   .expl{font-size:14px;text-align:left;background:var(--card);border-radius:12px;padding:10px 12px;margin-top:8px;color:var(--ink)}
+  .mati{white-space:pre-wrap;unicode-bidi:plaintext;font-size:15px;line-height:1.6;color:var(--muted,#5d6b66);background:#EEF5F1;border-radius:10px;padding:10px 12px;margin-bottom:18px}
+  .dl0{color:#1B5E9B}.dl1{color:#B23A0E}.dl2{color:#6A3AA0}.dl3{color:#0B7A55}.dl4{color:#B0185E}.dl5{color:#7A5C00}.dl6{color:#00707F}.dl7{color:#6D4C41}
   .mat{white-space:pre-wrap;font-size:17px;line-height:1.7;margin-top:12px;padding:14px;background:#fff;border-radius:14px;unicode-bidi:plaintext}
   .dclet{display:flex;flex-wrap:wrap;direction:rtl;gap:6px;justify-content:center;margin:10px 16px}
   .dclet button{font-family:NaskhAr,Amiri,serif;font-size:19px;line-height:1.5;min-width:38px;padding:1px 6px;border-radius:10px;border:1.5px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
@@ -680,6 +682,25 @@ function drawInstall() {
   });
 }
 drawInstall();
+
+/* ---------- матни китоб: маълумот дар чорчӯбаи алоҳида, баъд ҳивор; танҳо номи гӯяндаҳо ранга ---------- */
+const MAT_SRC = /^[\u2066-\u2069]*\((Матни китоб|متن کتاب)[^\n]*$/m, MAT_DLG = /^[\u2066-\u2069]*[\d۰-۹]+\. (ҲИВОР|گفتگو)/m, MAT_WHO = /^([^:«»؟?!.()\[\]]{1,60}):(?=\s)/;
+function matHtml(text) {
+  const t = String(text), m = MAT_SRC.exec(t);
+  if (!m) return esc(t);
+  const at = m.index + m[0].length, info = t.slice(0, at), body = t.slice(at).replace(/^\n+/, ""), end = body.indexOf("\n\n");
+  let out = esc(body);
+  if (MAT_DLG.test(info)) {
+    const col = new Map(), key = (s) => s.replace(/[\u064B-\u0652\u0670\u2066-\u2069\s]/g, "");
+    let c = -1; // the Arabic remark chooses the colour, its translation on the next line takes the same one
+    out = (end < 0 ? body : body.slice(0, end)).split("\n").map((l, i) => {
+      const w = MAT_WHO.exec(l);
+      if (i % 2 === 0) { c = -1; if (w) { const k = key(w[1]); if (!col.has(k)) col.set(k, col.size % 8); c = col.get(k); } }
+      return w && c >= 0 ? `<b class="dl${c}">${esc(w[0])}</b>${esc(l.slice(w[0].length))}` : esc(l);
+    }).join("\n") + (end < 0 ? "" : esc(body.slice(end)));
+  }
+  return `<div class="mati">${esc(info)}</div>${out}`;
+}
 
 /* ---------- views ---------- */
 const VIEWS = ["vAuth", "vHome", "vBooks", "vBook", "vLesson", "vTests", "vVerb", "vDict", "vRating", "vProfile"];
@@ -1159,7 +1180,7 @@ function renderSteps23(L, p, s) {
   $("st2").classList.toggle("ok", !!p.material_read);
   $("st2").classList.remove("off");
   if (!L.has_material) { $("st2info").textContent = "Ин дарс маводи иловагӣ надорад"; $("st2mat").classList.add("hide"); $("st2go").classList.add("hide"); }
-  else { $("st2info").textContent = p.material_read ? "Хонда шуд ✓" : "Маводро бодиққат хонед"; $("st2mat").textContent = L.material; $("st2mat").classList.remove("hide"); $("st2go").classList.toggle("hide", p.material_read); }
+  else { $("st2info").textContent = p.material_read ? "Хонда шуд ✓" : "Маводро бодиққат хонед"; $("st2mat").innerHTML = matHtml(L.material); $("st2mat").classList.remove("hide"); $("st2go").classList.toggle("hide", p.material_read); }
   // test
   const testReady = true; // listening and reading are optional
   $("st3").classList.toggle("ok", p.passed);

@@ -846,11 +846,18 @@ fun LessonScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (Int) -> Uni
                 else -> {
                     Text(if (d.materialRead) "Хонда шуд ✓" else "Маводро бодиққат хонед", color = Muted, fontSize = 13.sp)
                     SelectionContainer {
-                        Text(d.material, fontSize = TjSize, lineHeight = 31.sp, color = Ink,
-                            // every line goes in the direction of its own language, as on the site
-                            style = LocalTextStyle.current.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
-                            modifier = Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFFCF5))
-                                .border(1.dp, Line, RoundedCornerShape(14.dp)).padding(14.dp))
+                        // every line goes in the direction of its own language, as on the site
+                        val dir = LocalTextStyle.current.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content)
+                        val (info, body) = remember(d.material) { materialParts(d.material) }
+                        Column(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFFCF5))
+                            .border(1.dp, Line, RoundedCornerShape(14.dp)).padding(14.dp)) {
+                            if (info.isNotEmpty()) {
+                                Text(info, fontSize = 15.sp, lineHeight = 25.sp, color = Muted, style = dir,
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFFEEF5F1)).padding(horizontal = 12.dp, vertical = 10.dp))
+                                Spacer(Modifier.height(18.dp))
+                            }
+                            Text(body, fontSize = TjSize, lineHeight = 31.sp, color = Ink, style = dir, modifier = Modifier.fillMaxWidth())
+                        }
                     }
                     if (!d.materialRead) {
                         Spacer(Modifier.height(14.dp))
