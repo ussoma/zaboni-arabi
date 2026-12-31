@@ -1,17 +1,31 @@
-import json, os, subprocess
+# Савтҳои нав: калид танҳо дар ҳамин иҷро сохта мешавад, файлҳо рамзгузорӣ шуда меоянд.
+import json, os, subprocess, time, urllib.parse
 S, P = os.environ["SERVER"], os.environ["ADMIN_PASSWORD"]
-def api(method, path, data=None):
+sh = lambda *a, **k: subprocess.run(a, check=True, capture_output=True, **k).stdout
+def api(method, path, data=None, file=None, hdr=()):
     c = ["curl", "-sf", "-A", "Mozilla/5.0", "-X", method, "-H", f"x-admin-key: {P}", S + path]
+    for h in hdr: c += ["-H", h]
     if data is not None: c += ["-H", "content-type: application/json", "--data-binary", "@-"]
-    return json.loads(subprocess.run(c, check=True, capture_output=True, input=None if data is None else json.dumps(data).encode()).stdout)
-D = json.load(open("mavod/change.json"))
-get = lambda: {l["id"]: l for c in api("GET", "/api/admin/content")["chapters"] if c["title"] == "Дурусу Наҳвия 2" for l in c["lessons"]}
-b = get()
-for x in D["lessons"]:
-    l = b[x["id"]]; assert l["title"] == x["old_title"] and not l["material"] and not l["questions"] and l["audio"], x["old_title"]
-api("PUT", "/api/admin/i18n/fa", {"exact": D["fa"]}); print("дарӣ:", len(D["fa"]))
-for x in D["lessons"]:
-    api("PUT", f"/api/admin/lessons/{x['id']}", {k: x[k] for k in ("title", "description", "material", "questions")} | {"status": "published"})
-a = get()
-print("дуруст:", all(a[x["id"]]["material"] == x["material"] and a[x["id"]]["title"] == x["title"] and len(a[x["id"]]["questions"]) == len(x["questions"]) and a[x["id"]]["status"] == "published" and a[x["id"]]["audio"] == b[x["id"]]["audio"] for x in D["lessons"]))
-json.dump(list(a.values()), open("/tmp/out.json", "w"), ensure_ascii=False)
+    if file: c += ["-T", file]
+    return json.loads(sh(*c, input=None if data is None else json.dumps(data).encode()))
+L = json.load(open("mavod/audio.json"))
+sh("openssl", "req", "-x509", "-newkey", "rsa:3072", "-nodes", "-keyout", "/tmp/hs.key", "-out", "mavod/hs.pem", "-days", "2", "-subj", "/CN=mavod")
+sh("git", "config", "user.name", "github-actions[bot]"); sh("git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
+sh("git", "add", "mavod/hs.pem"); sh("git", "commit", "-qm", "mavod: калиди муваққатӣ [skip ci]"); sh("git", "push", "-q", "origin", "HEAD:mavod")
+for _ in range(150):
+    time.sleep(10); sh("git", "pull", "-q", "--ff-only", "origin", "mavod")
+    if all(os.path.exists(f"mavod/a{x['n']}.enc") for x in L): break
+else: raise SystemExit("файлҳо наомаданд")
+content = lambda: next(c for c in api("GET", "/api/admin/content")["chapters"] if c["title"] == "Дурусу Наҳвия 2")
+ch = content()
+for x in L:
+    f = f"/tmp/{x['n']}.m4a"
+    sh("openssl", "smime", "-decrypt", "-binary", "-inform", "DER", "-in", f"mavod/a{x['n']}.enc", "-inkey", "/tmp/hs.key", "-out", f)
+    assert sh("sha256sum", f).decode().split()[0] == x["sha"]
+    t = f"Дарси {x['n']}"
+    old = next((l for l in ch["lessons"] if l["title"] == t or f"n{x['n']}" == l.get("description")), None)
+    if old and old.get("audio"): print(t, "аллакай ҳаст"); continue
+    i = old["id"] if old else api("POST", "/api/admin/lessons", {"chapter_id": ch["id"], "title": t, "kind": "audio"})["id"]
+    api("PUT", f"/api/admin/lessons/{i}/audio", file=f, hdr=["content-type: audio/mp4", "x-name: " + urllib.parse.quote(t + ".m4a"), f"x-duration: {x['dur']}"])
+    print(t, "сабт шуд", i)
+json.dump([{k: v for k, v in l.items() if k != "questions"} for l in content()["lessons"]], open("/tmp/out.json", "w"), ensure_ascii=False)
