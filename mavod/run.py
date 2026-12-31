@@ -24,7 +24,7 @@ for x in L:
     assert sh("sha256sum", f).decode().split()[0] == x["sha"]
     t = f"Дарси {x['n']}"
     old = next((l for l in ch["lessons"] if l["title"] == t or f"n{x['n']}" == l.get("description")), None)
-    if old and old.get("audio"): print(t, "аллакай ҳаст"); continue
+    assert old and old["id"] == 519 + x["n"] and not old.get("material")
     i = old["id"] if old else api("POST", "/api/admin/lessons", {"chapter_id": ch["id"], "title": t, "kind": "audio"})["id"]
     api("PUT", f"/api/admin/lessons/{i}/audio", file=f, hdr=["content-type: audio/mp4", "x-name: " + urllib.parse.quote(t + ".m4a"), f"x-duration: {x['dur']}"])
     print(t, "сабт шуд", i)
