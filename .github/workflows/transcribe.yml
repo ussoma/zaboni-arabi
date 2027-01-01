@@ -123,7 +123,7 @@ jobs:
         with:
           path: ~/.cache/huggingface
           key: whisper-${{ inputs.model }}
-      - run: pip install -q faster-whisper==1.1.1 requests
+      - run: pip install -q faster-whisper==1.1.1 av==14.4.0 requests
       - name: Whisper
         env:
           CHUNK: ${{ matrix.chunk }}
