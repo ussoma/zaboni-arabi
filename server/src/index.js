@@ -91,6 +91,12 @@ function hasMain(l) {
   return k === "video" ? String(l.media_type || "").startsWith("video/") : l.media_type === "application/pdf";
 }
 const fileUrl = (key) => (key ? `/file/${key}` : null);
+/** «Мадина 1» + «Дарси 1 · …» → «Мадина 1 - Дарси 01 · ….m4a»: no vowel signs, at most ~200 bytes (the same rule as in the Android app) */
+const audioName = (book, title, key) => {
+  let s = `${book} - ${title.replace(/^Дарси (\d)(?!\d)/, "Дарси 0$1")}`.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u0640]/g, "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim();
+  while (new TextEncoder().encode(s).length > 200) s = s.slice(0, -1);
+  return s.replace(/[\s.,;·]+$/, "") + "." + key.split(".").pop();
+};
 const FILE_KINDS = ["video", "audio", "doc", "extra"];
 const ALLOWED = /^(audio\/|video\/|image\/|application\/pdf|text\/plain|application\/(msword|vnd\.openxmlformats|vnd\.ms-|vnd\.oasis|zip|epub|octet-stream))/;
 const EXT2 = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov", "video/x-matroska": "mkv", "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
@@ -390,7 +396,14 @@ export class Store extends DurableObject {
           if (!lesson) return err("Ёфт нашуд", 404);
           if (this.lessonStates(db, u.id).get(lesson.id)?.state !== "open") return err("Ин дарс ҳанӯз қулф аст", 403);
         }
-        return await this.serveAudio(request, key);
+        const res = await this.serveAudio(request, key);
+        // ?dl=1: «Зеркашӣ ба худи телефон» — the browser saves the file under the lesson's name instead of playing it
+        if (url.searchParams.get("dl") === "1" && res.status < 300) {
+          let name = `dars.${key.split(".").pop()}`;
+          for (const c of db.chapters) for (const l of c.lessons) if (l.audio_key === key) name = audioName(c.title, l.title, key);
+          res.headers.set("content-disposition", `attachment; filename="dars.${key.split(".").pop()}"; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (x) => "%" + x.charCodeAt(0).toString(16).toUpperCase())}`);
+        }
+        return res;
       }
       if (path.startsWith("/file/")) {
         const key = decodeURIComponent(path.slice(6));

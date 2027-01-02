@@ -329,6 +329,7 @@
   .vjgo{border:0;border-bottom:2px solid var(--green);background:none;color:var(--green);padding:0;cursor:pointer}
   .vjch{display:flex;align-items:center;gap:10px;min-height:44px}.vjch input{width:22px;height:22px;accent-color:var(--green)}
   .vjrow{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;font-size:16px;color:var(--ink);text-align:start;padding:8px 0;cursor:pointer}.vjrow b{font-size:25px;color:var(--green);flex:none}
+  .big.sv{background:#fff;color:var(--ink);border:1px solid var(--green);margin-top:12px}
   .vjadd{display:flex;gap:8px}.vjadd .big{width:auto;margin:0;padding:12px 18px}.vjset .vjb{font-size:14px;padding:9px 11px}.vjb.sure{background:#b4483a;color:#fff}.vjset{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:10px 0}.vjset b{flex:1;min-width:0;font-size:16px;overflow-wrap:break-word}.vjset span{color:var(--muted)}
   .vjgs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}.vjgs button{border:0;border-radius:16px;background:var(--card);color:var(--ink);font:inherit;text-align:start;padding:16px 14px;cursor:pointer}.vjgs b{display:block;font-size:17px}.vjgs span{font-size:14px;color:var(--muted)}
   .vjq{background:var(--card);border-radius:16px;text-align:center;padding:22px 12px;margin-bottom:12px;font-size:22px;font-weight:700}.vjq.arx{font-size:44px;line-height:1.6;padding:10px}
@@ -451,6 +452,8 @@
     <div class="info" id="st1info"></div>
     <div class="bar"><i id="st1bar"></i></div>
     <button class="big" id="st1go">▶ Гӯш кардан</button>
+    <button class="big sv" id="st1sv">⬇ Зеркашӣ ба худи телефон</button>
+    <div class="info" id="st1svi" style="margin-top:8px"></div>
   </div></div>
   <div class="card step" id="st2"><div class="snum">2</div><div class="meta">
     <h3>Маводи таълимӣ</h3>
@@ -1159,7 +1162,7 @@ function renderLesson() {
   $("lTask").classList.toggle("hide", !L.task); $("lTaskText").textContent = L.task || "";
   if (k !== "audio") {
     $("st1h").textContent = k === "video" ? "Тамошои видео" : k === "pdf" ? "Хондани дарс (PDF)" : "Дарс";
-    $("st1").classList.add("ok"); $("st1go").classList.add("hide"); $("st1bar").parentElement.classList.add("hide");
+    $("st1").classList.add("ok"); $("st1go").classList.add("hide"); $("st1sv").classList.add("hide"); $("st1svi").classList.add("hide"); $("st1bar").parentElement.classList.add("hide");
     $("st1info").textContent = k === "text" ? "Матни дарс дар қадами 2 аст" : "";
     const box = $("st1media");
     if (box.dataset.id != L.id) {
@@ -1169,7 +1172,7 @@ function renderLesson() {
     }
   } else {
     $("st1h").textContent = "Гӯш кардани дарс"; $("st1media").innerHTML = ""; $("st1media").dataset.id = "";
-    $("st1go").classList.remove("hide"); $("st1bar").parentElement.classList.remove("hide");
+    $("st1go").classList.remove("hide"); renderSave(L); $("st1bar").parentElement.classList.remove("hide");
   }
   if (k !== "audio") { renderSteps23(L, p, s); return; }
   const heard = s.heard ?? s.listened;
@@ -1202,6 +1205,48 @@ function renderSteps23(L, p, s) {
 }
 $("lBack").onclick = async () => { if (ROOT === "vTests") return loadTests(); await fetchAll().catch(() => {}); if (BOOK) openBook(BOOK); else loadHome(); };
 $("st1go").onclick = () => { if (cur && cur.id === LESSON.id) { audio.paused ? audio.play().catch(() => {}) : audio.pause(); } else startAudio(LESSON); };
+/* ---------- дарс ба худи телефон: iPhone — «Файлы» (Files), дигарон — папкаи боргириҳо ----------
+   Safari худаш файлро ба «Файлы» мегузорад. Барномаи дар экрани асосӣ буда зеркашӣ надорад: он ҷо файл гирифта мешавад
+   ва бо равзанаи «Share» ба «Файлы» захира мешавад (тугма бори дуюм пахш мешавад, зеро иҷозаи пахш зуд мегузарад). */
+const SV = { id: 0, pct: -1, file: null };
+const svShare = () => IS_IOS && INSTALLED && !!navigator.canShare;
+function renderSave(L) {
+  const b = $("st1sv"), i = $("st1svi"), mine = SV.id === L.id;
+  b.classList.toggle("hide", !L.audio); i.classList.toggle("hide", !L.audio);
+  b.disabled = SV.pct >= 0;
+  if (mine && SV.pct >= 0) b.replaceChildren("Ба телефон зеркашӣ…", ` ${SV.pct}%`); // two pieces, so the words are found in the Dari table
+  else b.textContent = mine && SV.file ? "⬇ Захира дар «Файлы» (Files)" : "⬇ Зеркашӣ ба худи телефон";
+  i.textContent = mine && SV.file ? "Файл омода аст. Тугмаро пахш карда, «Сохранить в Файлы» (Save to Files)-ро интихоб кунед."
+    : svShare() ? "Баъди зеркашӣ «Сохранить в Файлы» (Save to Files)-ро интихоб кунед."
+    : IS_IOS ? "Файл дар барномаи «Файлы» (Files) → «Загрузки» (Downloads) пайдо мешавад."
+    : "Файл дар папкаи боргириҳо (Download) пайдо мешавад.";
+}
+async function svSend() {
+  try { await navigator.share({ files: [SV.file] }); SV.file = null; SV.id = 0; } catch (e) { if (e && e.name === "AbortError") return; }
+  if (LESSON) renderSave(LESSON);
+}
+$("st1sv").onclick = async () => {
+  const L = LESSON; if (!L || !L.audio || SV.pct >= 0) return;
+  const url = `${withT(L.audio)}&dl=1`;
+  if (!svShare()) {
+    const a = document.createElement("a"); a.href = url; a.download = ""; document.body.appendChild(a); a.click(); a.remove();
+    return toast("Зеркашӣ оғоз шуд");
+  }
+  if (SV.file && SV.id === L.id) return svSend();
+  Object.assign(SV, { id: L.id, pct: 0, file: null }); renderSave(L);
+  const show = () => { if (LESSON && LESSON.id === L.id) renderSave(LESSON); };
+  try {
+    const r = await fetch(url); if (!r.ok) throw 0;
+    const total = +r.headers.get("content-length") || 0, rd = r.body.getReader(), parts = []; let got = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; const n = total ? Math.min(99, Math.floor(got / total * 100)) : 0; if (n !== SV.pct) { SV.pct = n; show(); } }
+    if (!got || (total && got !== total)) throw 0;
+    const m = /filename\*=UTF-8''([^;]+)/.exec(r.headers.get("content-disposition") || "");
+    SV.file = new File(parts, m ? decodeURIComponent(m[1]) : "dars.m4a", { type: r.headers.get("content-type") || "audio/mp4" });
+    SV.pct = -1; show();
+    if (navigator.canShare({ files: [SV.file] })) { if (LESSON && LESSON.id === L.id) svSend(); }
+    else { SV.file = null; SV.id = 0; show(); toast("Дарс зеркашӣ нашуд. Интернетро санҷед."); }
+  } catch { Object.assign(SV, { id: 0, pct: -1, file: null }); show(); toast("Дарс зеркашӣ нашуд. Интернетро санҷед."); }
+};
 $("st2go").onclick = async () => {
   try { const d = await api(`/api/lessons/${LESSON.id}/material`, { method: "POST" }); LESSON = await api(`/api/lessons/${LESSON.id}`); LESSON.audio = BOOKS.books.flatMap((b) => b.lessons).find((l) => l.id === LESSON.id).audio; renderLesson(); if (d.passed) toast("Дарс тамом шуд ✓"); }
   catch (er) { toast(er.message); }

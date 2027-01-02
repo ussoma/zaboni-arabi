@@ -527,6 +527,45 @@ object Repo {
         }
     }
 
+    // ---------- saving into the phone itself (music folder) ----------
+    val saving = MutableStateFlow<Map<Int, Float>>(emptyMap())
+    private fun bookOf(l: LessonItem) = books.value?.books?.firstOrNull { b -> b.lessons.any { it.id == l.id } }?.title ?: ""
+    fun isSavedToPhone(l: LessonItem): Boolean =
+        prefs.getString("phone:" + l.fileName, null)?.let { PhoneSave.exists(app, android.net.Uri.parse(it)) } ?: false
+
+    fun saveToPhone(l: LessonItem) {
+        if (l.audio == null || saving.value.containsKey(l.id)) return
+        saving.update { it + (l.id to 0f) }
+        scope.launch {
+            try {
+                val book = bookOf(l)
+                val name = PhoneSave.fileName(book, l.title, l.fileName.substringAfterLast('.', "m4a").lowercase())
+                val progress = { f: Float -> saving.update { it + (l.id to f) } }
+                val uri = if (isDownloaded(l)) { // already in the app: no internet is needed
+                    val f = audioFile(l)
+                    PhoneSave.save(app, book, name) { out -> f.inputStream().use { PhoneSave.copy(it, out, f.length(), progress) } }
+                } else gate.withPermit {
+                    val conn = (URL(BuildConfig.SERVER_URL + l.audio).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 15000; readTimeout = 30000
+                        token.value?.let { setRequestProperty("authorization", "Bearer $it") }
+                    }
+                    if (conn.responseCode != 200) throw IllegalStateException("HTTP ${conn.responseCode}")
+                    val total = conn.contentLengthLong.takeIf { it > 0 } ?: l.audioSize
+                    PhoneSave.save(app, book, name) { out ->
+                        val done = conn.inputStream.use { PhoneSave.copy(it, out, total, progress) }
+                        if (total > 0 && done != total) throw IllegalStateException("incomplete $done/$total")
+                    }
+                }
+                prefs.edit().putString("phone:" + l.fileName, uri.toString()).apply()
+                messages.tryEmit("Дарс дар телефон захира шуд ✓ Онро дар плеери мусиқӣ ёбед")
+            } catch (e: Exception) {
+                messages.tryEmit("Дарс дар телефон захира нашуд. Интернет ва ҷойи холии телефонро санҷед.")
+            } finally {
+                saving.update { it - l.id }
+            }
+        }
+    }
+
     fun deleteFile(l: LessonItem) {
         audioFile(l).delete()
         filesVersion.update { it + 1 }
