@@ -240,6 +240,31 @@ fun Card(modifier: Modifier = Modifier, alpha: Float = 1f, content: @Composable 
     )
 }
 
+/** The second download button of a lesson: the file goes into the phone itself (music player, file manager), not into the app. */
+@Composable
+fun SaveToPhone(item: LessonItem) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val saving by Repo.saving.collectAsStateWithLifecycle()
+    val progress = saving[item.id]
+    val saved by produceState(false, item.id, progress == null) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Repo.isSavedToPhone(item) } }
+    // only Android 8–9 ask for a permission to write into the music folder
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) Repo.saveToPhone(item) else Repo.messages.tryEmit("Барои захира кардан дар телефон иҷозат лозим аст")
+    }
+    Spacer(Modifier.height(12.dp))
+    if (progress != null) {
+        Text("Ба телефон зеркашӣ… ${(progress * 100).toInt()}%", color = Green, fontSize = 14.sp)
+        LinearProgressIndicator(progress = { progress }, Modifier.fillMaxWidth().padding(top = 6.dp).height(6.dp).clip(CircleShape), color = Green, trackColor = Line)
+        return
+    }
+    BigButton(if (saved) "Дар телефон захира шудааст ✓" else "⬇ Зеркашӣ ба худи телефон", enabled = !saved, secondary = true) {
+        val perm = android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+        if (android.os.Build.VERSION.SDK_INT < 29 && ContextCompat.checkSelfPermission(ctx, perm) != android.content.pm.PackageManager.PERMISSION_GRANTED) ask.launch(perm)
+        else Repo.saveToPhone(item)
+    }
+    Text("Файл дар плеери мусиқии телефон ва дар папкаи «Music» → «Забони Арабӣ» пайдо мешавад.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+}
+
 @Composable
 fun BigButton(text: String, enabled: Boolean = true, secondary: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Button(
@@ -835,6 +860,7 @@ fun LessonScreen(id: Int, ui: PlayerUi, onBack: () -> Unit, onOpen: (Int) -> Uni
                             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp).clickable { if (ui.lessonId == id) ui.stop(); Repo.deleteFile(item) })
                     }
                 }
+                if (item?.audio != null) SaveToPhone(item)
             }
         }
 
