@@ -257,12 +257,20 @@ fun SaveToPhone(item: LessonItem) {
         LinearProgressIndicator(progress = { progress }, Modifier.fillMaxWidth().padding(top = 6.dp).height(6.dp).clip(CircleShape), color = Green, trackColor = Line)
         return
     }
-    BigButton(if (saved) "Дар телефон захира шудааст ✓" else "⬇ Зеркашӣ ба худи телефон", enabled = !saved, secondary = true) {
-        val perm = android.Manifest.permission.WRITE_EXTERNAL_STORAGE
-        if (android.os.Build.VERSION.SDK_INT < 29 && ContextCompat.checkSelfPermission(ctx, perm) != android.content.pm.PackageManager.PERMISSION_GRANTED) ask.launch(perm)
-        else Repo.saveToPhone(item)
+    // small and in the middle: the main button of the card stays «Зеркашӣ ва гӯш кардан»
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        OutlinedButton(
+            onClick = {
+                val perm = android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+                if (android.os.Build.VERSION.SDK_INT < 29 && ContextCompat.checkSelfPermission(ctx, perm) != android.content.pm.PackageManager.PERMISSION_GRANTED) ask.launch(perm)
+                else Repo.saveToPhone(item)
+            },
+            enabled = !saved, modifier = Modifier.height(36.dp), shape = CircleShape, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, if (saved) Line else Green),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Green, disabledContentColor = Green),
+        ) { Text(if (saved) "Дар телефон захира шудааст ✓" else "⬇ Зеркашӣ ба худи телефон", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
     }
-    Text("Файл дар плеери мусиқии телефон ва дар папкаи «Music» → «Забони Арабӣ» пайдо мешавад.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+    Text("Файл дар плеери мусиқии телефон ва дар папкаи «Music» → «Забони Арабӣ» пайдо мешавад.", color = Muted, fontSize = 12.sp, lineHeight = 16.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
 }
 
 @Composable
